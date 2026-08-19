@@ -128,6 +128,14 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
+# Custom User Model and Auth Backends
+AUTH_USER_MODEL = 'accounts.Usuario'
+
+AUTHENTICATION_BACKENDS = [
+    'apps.accounts.backends.MultiLoginBackend',
+    'django.contrib.auth.backends.ModelBackend',
+]
+
 # Internationalization
 LANGUAGE_CODE = 'pt-br'
 TIME_ZONE = 'America/Sao_Paulo'

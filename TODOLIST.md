@@ -53,14 +53,14 @@
 
 ### 2.1 Backend — Modelos de usuário
 
-- [ ] Criar `AbstractBaseUser` customizado (`Usuario`) com campos: `tipo`, `nome`, `email`, `ativo`, preferências de notificação (8 campos boolean)
-- [ ] Criar modelo `Engenheiro` com OneToOne → `Usuario` e campo `siape`
-- [ ] Criar modelo `Empresa` com OneToOne → `Usuario` e campo `cnpj`
-- [ ] Configurar `AUTH_USER_MODEL = 'accounts.Usuario'` nas settings
-- [ ] Criar `UserManager` customizado
-- [ ] Criar `MultiLoginBackend` em `accounts/backends.py` para autenticar por SIAPE, CNPJ ou username
-- [ ] Criar management command `create_admin` que cria superusuário PROINFRA a partir de variáveis do `.env`
-- [ ] Criar migrations e rodar
+- [x] Criar `AbstractBaseUser` customizado (`Usuario`) com campos: `tipo`, `nome`, `email`, `ativo`, preferências de notificação (8 campos boolean)
+- [x] Criar modelo `Engenheiro` com OneToOne → `Usuario` e campo `siape`
+- [x] Criar modelo `Empresa` com OneToOne → `Usuario` e campo `cnpj`
+- [x] Configurar `AUTH_USER_MODEL = 'accounts.Usuario'` nas settings
+- [x] Criar `UserManager` customizado
+- [x] Criar `MultiLoginBackend` em `accounts/backends.py` para autenticar por SIAPE, CNPJ ou username
+- [x] Criar management command `create_admin` que cria superusuário PROINFRA a partir de variáveis do `.env`
+- [x] Criar migrations e rodar
 
 ### 2.2 Backend — JWT e endpoints de auth
 
