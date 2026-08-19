@@ -1,2 +1,341 @@
-# ddo-ufsm
- Diário de Obras PROINFA UFSM
+<div align="center">
+
+<img src="https://www.ufsm.br/app/themes/ufsm/images/brasao.svg" width="80" alt="Brasão UFSM" />
+
+# Diário de Obras PROINFRA UFSM
+
+**Sistema de fiscalização e acompanhamento de obras da Universidade Federal de Santa Maria**
+
+[![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white)](https://python.org)
+[![Django](https://img.shields.io/badge/Django-5.x-092E20?style=flat-square&logo=django&logoColor=white)](https://djangoproject.com)
+[![Vue.js](https://img.shields.io/badge/Vue-3.x-4FC08D?style=flat-square&logo=vue.js&logoColor=white)](https://vuejs.org)
+[![Quasar](https://img.shields.io/badge/Quasar-2.x-1976D2?style=flat-square&logo=quasar&logoColor=white)](https://quasar.dev)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791?style=flat-square&logo=postgresql&logoColor=white)](https://postgresql.org)
+[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white)](https://docker.com)
+[![License](https://img.shields.io/badge/License-Privado-red?style=flat-square)](.)
+
+</div>
+
+---
+
+## 📌 Sobre o Projeto
+
+O **Diário de Obras PROINFRA UFSM** é um sistema web desenvolvido para a Pró-Reitoria de Infraestrutura (PROINFRA) da Universidade Federal de Santa Maria, com o objetivo de digitalizar e centralizar a fiscalização de obras contratadas pela universidade.
+
+O sistema permite que empresas contratadas publiquem diários de obra, medições e vistorias, enquanto engenheiros da PROINFRA fiscalizam, aprovam e geram relatórios — tudo em um ambiente seguro, rastreável e acessível via web e dispositivos móveis (PWA).
+
+### Principais Funcionalidades
+
+- 📒 **Diário de Obras Digital** — publicação diária com fotos, vídeos e áudios
+- 📊 **Medições com fluxo de aprovação** — submissão pela empresa, aprovação pelo engenheiro
+- 🏗️ **Importação de Orçamento e Cronograma** — via arquivos Excel exportados do OrcaFascio
+- 📋 **Vistorias de campo** — publicação pelo engenheiro com fotos e registro de clima
+- 📈 **Dashboards e KPIs** — % executado, valor acumulado, cronograma previsto vs real
+- 🔔 **Notificações in-app + e-mail** — alertas para cada evento relevante
+- 📄 **Exportação em PDF** — diário de obras, medições, orçamento e vistorias
+- 🌐 **Painel público** — transparência com dados e fotos das obras sem necessidade de login
+
+---
+
+## 👥 Atores do Sistema
+
+| Perfil | Login | Acesso |
+|--------|-------|--------|
+| **PROINFRA** | Username | Superadmin — cadastra tudo, vê tudo |
+| **Engenheiro** | SIAPE | Vê todas as obras, edita apenas as vinculadas |
+| **Empresa** | CNPJ | Vê e publica apenas nas obras vinculadas |
+| **Público** | — | Dados básicos e fotos públicas (sem login) |
+
+---
+
+## 🛠️ Stack Tecnológica
+
+### Backend
+| Tecnologia | Versão | Uso |
+|-----------|--------|-----|
+| Python | 3.12+ | Runtime |
+| Django | 5.x | Framework web |
+| Django REST Framework | 3.15+ | API REST |
+| simplejwt | 5.x | Autenticação JWT |
+| Celery + Redis | 5.x / 7.x | Tarefas assíncronas e e-mails |
+| WeasyPrint | latest | Geração de PDFs |
+| openpyxl | latest | Importação de Excel |
+| django-storages + MinIO | latest | Armazenamento de arquivos |
+| PostgreSQL | 16+ | Banco de dados |
+
+### Frontend
+| Tecnologia | Versão | Uso |
+|-----------|--------|-----|
+| Vue 3 | 3.4+ | Framework reativo |
+| Quasar Framework | 2.x | UI components + PWA |
+| Pinia | 2.x | Estado global |
+| Axios | latest | Cliente HTTP |
+| Chart.js + vue-chartjs | latest | Gráficos e dashboards |
+
+### Infraestrutura
+| Tecnologia | Uso |
+|-----------|-----|
+| Docker + Docker Compose | Containerização |
+| Nginx | Proxy reverso + servir frontend |
+| MinIO | Armazenamento S3-compatible (self-hosted) |
+| Redis | Broker Celery + cache |
+
+---
+
+## 🏛️ Arquitetura
+
+```
+                          ┌─────────────────┐
+                          │      Nginx       │
+                          │  :80 / :443      │
+                          └────────┬────────┘
+                                   │
+                 ┌─────────────────┼─────────────────┐
+                 │                 │                   │
+        ┌────────▼────────┐  ┌────▼────┐     estáticos Vue
+        │  Django (API)    │  │  /admin │     servidos pelo Nginx
+        │  Gunicorn :8000  │  │         │
+        └────────┬────────┘  └─────────┘
+                 │
+      ┌──────────┼──────────────────┐
+      │          │                  │
+  ┌───▼───┐ ┌────▼────┐  ┌────────▼────────┐
+  │  PG   │ │  Redis  │  │     MinIO        │
+  │  DB   │ │ +Celery │  │ (fotos, docs,    │
+  └───────┘ └─────────┘  │  orçamentos)     │
+                          └─────────────────┘
+```
+
+---
+
+## 🚀 Instalação e Deploy
+
+### Pré-requisitos
+
+- [Docker](https://docs.docker.com/get-docker/) 24+
+- [Docker Compose](https://docs.docker.com/compose/) 2.x
+- Git
+
+### 1. Clone o repositório
+
+```bash
+git clone https://github.com/seu-usuario/ddo-ufsm.git
+cd ddo-ufsm
+```
+
+### 2. Configure o ambiente
+
+```bash
+cp .env.example .env
+```
+
+Edite o `.env` com suas configurações (veja a seção [Variáveis de Ambiente](#-variáveis-de-ambiente)).
+
+### 3. Verifique antes de subir *(recomendado)*
+
+```bash
+chmod +x check.sh
+./check.sh
+```
+
+### 4. Suba os containers
+
+```bash
+# Produção
+docker compose up -d --build
+
+# Desenvolvimento (com hot-reload)
+docker compose -f docker-compose.dev.yml up -d
+```
+
+### 5. Inicialize o banco e o admin
+
+```bash
+# Aplicar migrations
+docker compose exec backend python manage.py migrate
+
+# Coletar estáticos
+docker compose exec backend python manage.py collectstatic --noinput
+
+# Criar usuário PROINFRA inicial (usa ADMIN_USERNAME, ADMIN_PASSWORD, ADMIN_EMAIL do .env)
+docker compose exec backend python manage.py create_admin
+```
+
+### 6. (Opcional) Criar bucket no MinIO
+
+```bash
+# Acessar console MinIO em http://localhost:9001 e criar bucket "ddo-ufsm"
+# Ou via CLI:
+docker compose exec minio mc alias set local http://localhost:9000 $MINIO_ACCESS_KEY $MINIO_SECRET_KEY
+docker compose exec minio mc mb local/ddo-ufsm
+```
+
+### 7. Acesse o sistema
+
+| Serviço | URL padrão |
+|---------|-----------|
+| Frontend (produção) | `http://localhost` ou `http://seu-dominio` |
+| Frontend (dev) | `http://localhost:9000` |
+| API Django | `http://localhost/api/v1/` |
+| Django Admin | `http://localhost/admin/` |
+| MinIO Console | `http://localhost:9001` |
+
+---
+
+## 🖥️ Desenvolvimento Frontend (sem Docker)
+
+Para hot-reload no frontend com backend já rodando:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+---
+
+## 🔧 Variáveis de Ambiente
+
+Copie `.env.example` para `.env` e ajuste os valores:
+
+```dotenv
+# ── Django ──────────────────────────────────────────────────────────────
+SECRET_KEY=django-insecure-troque-em-producao
+DEBUG=False
+ALLOWED_HOSTS=obras.ufsm.br,localhost
+HOST=localhost          # domínio usado no Nginx
+
+# ── Banco de Dados ───────────────────────────────────────────────────────
+DB_NAME=ddo_ufsm
+DB_USER=ddo_user
+DB_PASSWORD=senha_forte
+DB_HOST=db
+DB_PORT=5432
+
+# ── MinIO (armazenamento de arquivos) ────────────────────────────────────
+MINIO_ENDPOINT=http://minio:9000
+MINIO_ACCESS_KEY=minioadmin
+MINIO_SECRET_KEY=minioadmin
+MINIO_BUCKET=ddo-ufsm
+
+# ── E-mail ───────────────────────────────────────────────────────────────
+EMAIL_HOST=smtp.ufsm.br
+EMAIL_PORT=587
+EMAIL_USE_TLS=True
+EMAIL_HOST_USER=ddo@ufsm.br
+EMAIL_HOST_PASSWORD=senha_email
+DEFAULT_FROM_EMAIL=Diário de Obras PROINFRA <ddo@ufsm.br>
+
+# ── Celery ───────────────────────────────────────────────────────────────
+CELERY_BROKER_URL=redis://redis:6379/0
+
+# ── Admin inicial ────────────────────────────────────────────────────────
+ADMIN_USERNAME=proinfra
+ADMIN_PASSWORD=troque_em_producao
+ADMIN_EMAIL=proinfra@ufsm.br
+
+# ── Upload ───────────────────────────────────────────────────────────────
+MAX_UPLOAD_SIZE_MB=50
+```
+
+---
+
+## ✅ Script `check.sh`
+
+Execute antes de qualquer rebuild para detectar erros antecipadamente:
+
+```bash
+./check.sh        # apenas verificar
+./check.sh run    # verificar + subir containers ao final
+```
+
+O script verifica: sintaxe Python, configuração Django, migrations pendentes, variáveis do `.env`, nginx.conf, build do frontend e validade do `docker-compose.yml`.
+
+---
+
+## 📁 Estrutura do Repositório
+
+```
+ddo-ufsm/
+├── backend/
+│   ├── config/                 # Settings Django (base, dev, prod)
+│   └── apps/
+│       ├── accounts/           # Usuários (PROINFRA, Engenheiro, Empresa)
+│       ├── obras/              # Obras e documentos
+│       ├── diarios/            # Diários, anexos, comentários
+│       ├── medicoes/           # Medições e fluxo de aprovação
+│       ├── orcamentos/         # Orçamento + importer Excel (OrcaFascio)
+│       ├── cronogramas/        # Cronograma + importer Excel
+│       ├── vistorias/          # Vistorias de campo
+│       ├── colaboradores/      # Colaboradores da empresa
+│       ├── notificacoes/       # Notificações in-app + e-mail (Celery)
+│       └── relatorios/         # Geração PDF (WeasyPrint)
+├── frontend/
+│   └── src/
+│       ├── layouts/            # MainLayout, AuthLayout, PublicLayout
+│       ├── pages/
+│       │   ├── admin/          # Páginas PROINFRA
+│       │   ├── engenheiro/     # Páginas Engenheiro
+│       │   ├── empresa/        # Páginas Empresa
+│       │   └── publico/        # Painel público sem login
+│       ├── stores/             # Pinia (auth, obras, notificacoes)
+│       └── services/           # Axios wrappers por recurso
+├── nginx/nginx.conf
+├── docker-compose.yml          # Produção
+├── docker-compose.dev.yml      # Desenvolvimento
+├── .env.example
+├── check.sh                    # Verificação pré-deploy
+├── AGENTS.md                   # Guidelines para agentes de IA
+├── PROJECT.md                  # Especificação técnica completa
+└── TODOLIST.md                 # Lista de tarefas por fase
+```
+
+---
+
+## 📚 Documentação
+
+| Arquivo | Conteúdo |
+|---------|----------|
+| [`PROJECT.md`](./PROJECT.md) | Especificação técnica completa: modelos, API, frontend, infra, identidade visual |
+| [`TODOLIST.md`](./TODOLIST.md) | Lista de tarefas em 13 fases para implementação do sistema |
+| [`AGENTS.md`](./AGENTS.md) | Guidelines e convenções para agentes de IA que trabalharão no projeto |
+
+---
+
+## 🎨 Identidade Visual
+
+O sistema segue a identidade visual oficial da UFSM (extraída do CSS oficial em `ufsm.br`):
+
+| Token | Hex | Uso |
+|-------|-----|-----|
+| Primary — Azul Marinho | `#21376b` | Navbar, botões, destaques |
+| Secondary — Azul Info | `#007abb` | Links, informações |
+| Positive — Verde | `#198754` | Aprovado, sucesso |
+| Negative — Vermelho | `#dc3545` | Erro, cancelado |
+| Warning — Amarelo | `#ffc107` | Alerta, retornado |
+
+**Fonte:** [Rawline](https://rawline.netlify.app/) (fonte oficial da UFSM, SIL OFL 1.1)
+
+---
+
+## 🤝 Contribuindo
+
+Este é um sistema interno da UFSM/PROINFRA. Para contribuir:
+
+1. Leia [`AGENTS.md`](./AGENTS.md) e [`PROJECT.md`](./PROJECT.md) antes de qualquer alteração
+2. Consulte [`TODOLIST.md`](./TODOLIST.md) para ver o que está pendente
+3. Execute `./check.sh` antes de qualquer commit
+4. Siga as convenções de código descritas no `AGENTS.md`
+
+---
+
+## 📄 Licença
+
+Sistema de uso interno — Universidade Federal de Santa Maria / PROINFRA.  
+Todos os direitos reservados.
+
+---
+
+<div align="center">
+  <sub>Desenvolvido para a Pró-Reitoria de Infraestrutura (PROINFRA) — UFSM • Santa Maria, RS</sub>
+</div>
