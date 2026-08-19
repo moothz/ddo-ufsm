@@ -9,43 +9,43 @@
 
 ### 1.1 Repositório e Docker
 
-- [ ] Criar repositório Git com estrutura base (`backend/`, `frontend/`, `nginx/`, `.env.example`)
-- [ ] Criar `docker-compose.yml` com serviços: `db`, `redis`, `minio`, `backend`, `celery`, `celery-beat`, `nginx`
-- [ ] Criar `docker-compose.dev.yml` com volumes de código para hot-reload
-- [ ] Criar `backend/Dockerfile` (Python 3.12 slim, instala deps do WeasyPrint: pango, cairo, etc.)
-- [ ] Criar `frontend/Dockerfile` (node:20-alpine, build Quasar para `/dist`)
-- [ ] Criar `nginx/Dockerfile` com `envsubst` no entrypoint para substituir `${HOST}` no nginx.conf
-- [ ] Criar `nginx/nginx.conf` com rotas para `/api/`, `/admin/`, `/static/`, `/` (Vue SPA)
-- [ ] Criar `.env.example` com todas as variáveis documentadas
-- [ ] Testar `docker compose up` e verificar todos os serviços sobem sem erro
-- [ ] Criar script `create_bucket.sh` para inicializar bucket MinIO `ddo-ufsm` no primeiro deploy
+- [x] Criar repositório Git com estrutura base (`backend/`, `frontend/`, `nginx/`, `.env.example`)
+- [x] Criar `docker-compose.yml` com serviços: `db`, `redis`, `minio`, `backend`, `celery`, `celery-beat`, `nginx`
+- [x] Criar `docker-compose.dev.yml` com volumes de código para hot-reload
+- [x] Criar `backend/Dockerfile` (Python 3.12 slim, instala deps do WeasyPrint: pango, cairo, etc.)
+- [x] Criar `frontend/Dockerfile` (node:20-alpine, build Quasar para `/dist`)
+- [x] Criar `nginx/Dockerfile` com `envsubst` no entrypoint para substituir `${HOST}` no nginx.conf
+- [x] Criar `nginx/nginx.conf` com rotas para `/api/`, `/admin/`, `/static/`, `/` (Vue SPA)
+- [x] Criar `.env.example` com todas as variáveis documentadas
+- [x] Testar `docker compose up` e verificar todos os serviços sobem sem erro
+- [x] Criar script `create_bucket.sh` para inicializar bucket MinIO `ddo-ufsm` no primeiro deploy
 
 ### 1.2 Projeto Django
 
-- [ ] Inicializar projeto Django com estrutura `config/settings/base.py`, `development.py`, `production.py`
-- [ ] Configurar `python-decouple` para leitura do `.env`
-- [ ] Configurar PostgreSQL via `psycopg2-binary` (settings lendo `DB_*` do `.env`)
-- [ ] Configurar Redis como cache (`CACHES`) e broker Celery
-- [ ] Configurar MinIO via `django-storages` (`S3Boto3Storage`)
-- [ ] Configurar `django-cors-headers` com `CORS_ALLOWED_ORIGINS` do `.env`
-- [ ] Configurar `INSTALLED_APPS` com todas as apps + DRF + simplejwt + auditlog + storages
-- [ ] Criar `requirements.txt` com todas as dependências pinadas
-- [ ] Criar app skeleton para cada módulo: `accounts`, `obras`, `diarios`, `medicoes`, `orcamentos`, `cronogramas`, `vistorias`, `colaboradores`, `notificacoes`, `relatorios`
-- [ ] Configurar `urls.py` raiz com `api/v1/` e `api/auth/`
-- [ ] Rodar `python manage.py migrate` e verificar banco criado corretamente
+- [x] Inicializar projeto Django com estrutura `config/settings/base.py`, `development.py`, `production.py`
+- [x] Configurar `python-decouple` para leitura do `.env`
+- [x] Configurar PostgreSQL via `psycopg2-binary` (settings lendo `DB_*` do `.env`)
+- [x] Configurar Redis como cache (`CACHES`) e broker Celery
+- [x] Configurar MinIO via `django-storages` (`S3Boto3Storage`)
+- [x] Configurar `django-cors-headers` com `CORS_ALLOWED_ORIGINS` do `.env`
+- [x] Configurar `INSTALLED_APPS` com todas as apps + DRF + simplejwt + auditlog + storages
+- [x] Criar `requirements.txt` com todas as dependências pinadas
+- [x] Criar app skeleton para cada módulo: `accounts`, `obras`, `diarios`, `medicoes`, `orcamentos`, `cronogramas`, `vistorias`, `colaboradores`, `notificacoes`, `relatorios`
+- [x] Configurar `urls.py` raiz com `api/v1/` e `api/auth/`
+- [x] Rodar `python manage.py migrate` e verificar banco criado corretamente
 
 ### 1.3 Projeto Vue/Quasar
 
-- [ ] Inicializar projeto Quasar CLI com Vue 3 + TypeScript opcional + Pinia + Vue Router
-- [ ] Ativar modo PWA no Quasar
-- [ ] Instalar dependências: `axios`, `dayjs`, `chart.js`, `vue-chartjs`, `pinia`
-- [ ] Configurar tema de cores UFSM no `quasar.config.js` (brand: `#21376b`, `#007abb`, etc.)
-- [ ] Baixar fonte Rawline (woff2) e configurar `@font-face` em `src/assets/fonts/`
-- [ ] Criar estrutura de layouts: `MainLayout.vue`, `AuthLayout.vue`, `PublicLayout.vue`
-- [ ] Criar estrutura de pastas: `pages/admin/`, `pages/engenheiro/`, `pages/empresa/`, `pages/publico/`
-- [ ] Configurar Axios com `baseURL` do backend e interceptor para refresh de token JWT
-- [ ] Criar `src/boot/axios.js` e `src/boot/pinia.js`
-- [ ] Configurar `manifest.json` PWA com nome "Diário de Obras PROINFRA UFSM", cor `#21376b`
+- [x] Inicializar projeto Quasar CLI com Vue 3 + TypeScript opcional + Pinia + Vue Router
+- [x] Ativar modo PWA no Quasar
+- [x] Instalar dependências: `axios`, `dayjs`, `chart.js`, `vue-chartjs`, `pinia`
+- [x] Configurar tema de cores UFSM no `quasar.config.js` (brand: `#21376b`, `#007abb`, etc.)
+- [x] Baixar fonte Rawline (woff2) e configurar `@font-face` em `src/assets/fonts/`
+- [x] Criar estrutura de layouts: `MainLayout.vue`, `AuthLayout.vue`, `PublicLayout.vue`
+- [x] Criar estrutura de pastas: `pages/admin/`, `pages/engenheiro/`, `pages/empresa/`, `pages/publico/`
+- [x] Configurar Axios com `baseURL` do backend e interceptor para refresh de token JWT
+- [x] Criar `src/boot/axios.js` e `src/boot/pinia.js`
+- [x] Configurar `manifest.json` PWA com nome "Diário de Obras PROINFRA UFSM", cor `#21376b`
 
 ---
 
