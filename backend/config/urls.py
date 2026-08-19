@@ -21,7 +21,7 @@ api_v1_patterns = [
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-    path('api/auth/', include('apps.accounts.urls')),
+    path('api/auth/', include('apps.accounts.urls_auth')),
     path('api/v1/', include(api_v1_patterns)),
 ]
 

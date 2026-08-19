@@ -64,23 +64,23 @@
 
 ### 2.2 Backend — JWT e endpoints de auth
 
-- [ ] Configurar `djangorestframework-simplejwt` com blacklist
-- [ ] Configurar `SIMPLE_JWT` (access 15min, refresh 7d, rotate, blacklist after rotation)
-- [ ] Criar view customizada `CustomTokenObtainPairView` que aceita `{ login, senha, tipo }` e chama `MultiLoginBackend`
-- [ ] Criar endpoint `POST /api/auth/login/`
-- [ ] Criar endpoint `POST /api/auth/token/refresh/`
-- [ ] Criar endpoint `POST /api/auth/logout/` (blacklist do refresh token)
-- [ ] Criar endpoint `GET /api/auth/me/` retornando dados do usuário logado + tipo
-- [ ] Criar endpoint `PATCH /api/auth/me/` para atualizar nome, email, senha, preferências de notificação
-- [ ] Criar classes de permissão DRF: `IsProinfra`, `IsEngenheiro`, `IsEmpresa`, `IsEngenheiroVinculado`, `IsEmpresaVinculada`
+- [x] Configurar `djangorestframework-simplejwt` com blacklist
+- [x] Configurar `SIMPLE_JWT` (access 15min, refresh 7d, rotate, blacklist after rotation)
+- [x] Criar view customizada `CustomTokenObtainPairView` que aceita `{ login, senha, tipo }` e chama `MultiLoginBackend`
+- [x] Criar endpoint `POST /api/auth/login/`
+- [x] Criar endpoint `POST /api/auth/token/refresh/`
+- [x] Criar endpoint `POST /api/auth/logout/` (blacklist do refresh token)
+- [x] Criar endpoint `GET /api/auth/me/` retornando dados do usuário logado + tipo
+- [x] Criar endpoint `PATCH /api/auth/me/` para atualizar nome, email, senha, preferências de notificação
+- [x] Criar classes de permissão DRF: `IsProinfra`, `IsEngenheiro`, `IsEmpresa`, `IsEngenheiroVinculado`, `IsEmpresaVinculada`
 
 ### 2.3 Backend — CRUD de usuários (PROINFRA)
 
-- [ ] Criar serializers para `Engenheiro` e `Empresa` (criação com senha hasheada)
-- [ ] Criar ViewSet `EngenheiroViewSet` (list, create, retrieve, partial_update, destroy) — IsProinfra
-- [ ] Criar ViewSet `EmpresaViewSet` (idem) — IsProinfra
-- [ ] Criar actions `@action` para `toggle-ativo` em ambos os ViewSets
-- [ ] Registrar rotas em `api/v1/`
+- [x] Criar serializers para `Engenheiro` e `Empresa` (criação com senha hasheada)
+- [x] Criar ViewSet `EngenheiroViewSet` (list, create, retrieve, partial_update, destroy) — IsProinfra
+- [x] Criar ViewSet `EmpresaViewSet` (idem) — IsProinfra
+- [x] Criar actions `@action` para `toggle-ativo` em ambos os ViewSets
+- [x] Registrar rotas em `api/v1/`
 
 ### 2.4 Frontend — Autenticação
 

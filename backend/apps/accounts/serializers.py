@@ -1,3 +1,306 @@
+import re
+from django.contrib.auth import get_user_model, authenticate
+from django.db import transaction
 from rest_framework import serializers
+from rest_framework_simplejwt.tokens import RefreshToken, TokenError
+from .models import Engenheiro, Empresa
 
-# Serializers defined here
+Usuario = get_user_model()
+
+
+class UsuarioSerializer(serializers.ModelSerializer):
+    siape = serializers.SerializerMethodField()
+    cnpj = serializers.SerializerMethodField()
+    razao_social = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Usuario
+        fields = [
+            'id',
+            'username',
+            'email',
+            'nome',
+            'tipo',
+            'ativo',
+            'is_staff',
+            'siape',
+            'cnpj',
+            'razao_social',
+            'notif_medicao_retornada',
+            'notif_medicao_aprovada',
+            'notif_nova_vistoria',
+            'notif_diario_visto',
+            'notif_diario_comentado',
+            'notif_alerta_diario',
+            'notif_nova_medicao',
+            'notif_novo_diario',
+            'criado_em',
+            'atualizado_em',
+        ]
+        read_only_fields = ['id', 'username', 'tipo', 'is_staff', 'criado_em', 'atualizado_em']
+
+    def get_siape(self, obj):
+        if obj.tipo == 'engenheiro' and hasattr(obj, 'engenheiro'):
+            return obj.engenheiro.siape
+        return None
+
+    def get_cnpj(self, obj):
+        if obj.tipo == 'empresa' and hasattr(obj, 'empresa'):
+            return obj.empresa.cnpj
+        return None
+
+    def get_razao_social(self, obj):
+        if obj.tipo == 'empresa' and hasattr(obj, 'empresa'):
+            return obj.empresa.razao_social
+        return None
+
+
+class UsuarioMeUpdateSerializer(serializers.ModelSerializer):
+    senha_atual = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    nova_senha = serializers.CharField(write_only=True, required=False, allow_blank=True, min_length=6)
+
+    class Meta:
+        model = Usuario
+        fields = [
+            'nome',
+            'email',
+            'senha_atual',
+            'nova_senha',
+            'notif_medicao_retornada',
+            'notif_medicao_aprovada',
+            'notif_nova_vistoria',
+            'notif_diario_visto',
+            'notif_diario_comentado',
+            'notif_alerta_diario',
+            'notif_nova_medicao',
+            'notif_novo_diario',
+        ]
+
+    def validate(self, attrs):
+        nova_senha = attrs.get('nova_senha')
+        senha_atual = attrs.get('senha_atual')
+
+        if nova_senha:
+            if not senha_atual:
+                raise serializers.ValidationError({'senha_atual': 'A senha atual é obrigatória para definir uma nova senha.'})
+            if not self.instance.check_password(senha_atual):
+                raise serializers.ValidationError({'senha_atual': 'A senha atual informada está incorreta.'})
+
+        return attrs
+
+    def update(self, instance, validated_data):
+        senha_atual = validated_data.pop('senha_atual', None)
+        nova_senha = validated_data.pop('nova_senha', None)
+
+        if nova_senha:
+            instance.set_password(nova_senha)
+
+        return super().update(instance, validated_data)
+
+
+class CustomTokenObtainPairSerializer(serializers.Serializer):
+    login = serializers.CharField(required=True, write_only=True)
+    senha = serializers.CharField(required=True, write_only=True, style={'input_type': 'password'})
+    tipo = serializers.CharField(required=False, allow_blank=True, write_only=True)
+
+    def validate(self, attrs):
+        login = attrs.get('login')
+        senha = attrs.get('senha')
+        tipo = attrs.get('tipo') or None
+
+        request = self.context.get('request')
+        user = authenticate(request=request, login=login, senha=senha, tipo=tipo)
+
+        if not user:
+            raise serializers.ValidationError({
+                'detail': 'Credenciais inválidas ou conta inativa.'
+            })
+
+        if not user.ativo:
+            raise serializers.ValidationError({
+                'detail': 'Esta conta de usuário foi desativada pela administração.'
+            })
+
+        refresh = RefreshToken.for_user(user)
+
+        return {
+            'access': str(refresh.access_token),
+            'refresh': str(refresh),
+            'user': UsuarioSerializer(user).data
+        }
+
+
+class LogoutSerializer(serializers.Serializer):
+    refresh = serializers.CharField(required=True)
+
+    def validate(self, attrs):
+        self.token = attrs['refresh']
+        return attrs
+
+    def save(self, **kwargs):
+        try:
+            token = RefreshToken(self.token)
+            token.blacklist()
+        except TokenError:
+            raise serializers.ValidationError({'refresh': 'Token inválido ou expirado.'})
+
+
+class EngenheiroSerializer(serializers.ModelSerializer):
+    nome = serializers.CharField(source='usuario.nome')
+    email = serializers.EmailField(source='usuario.email', required=False, allow_null=True, allow_blank=True)
+    ativo = serializers.BooleanField(source='usuario.ativo', required=False, default=True)
+    senha = serializers.CharField(write_only=True, required=False, allow_blank=True, min_length=6)
+    usuario_id = serializers.IntegerField(source='usuario.id', read_only=True)
+
+    class Meta:
+        model = Engenheiro
+        fields = [
+            'id',
+            'usuario_id',
+            'siape',
+            'nome',
+            'email',
+            'ativo',
+            'senha',
+            'criado_em',
+            'atualizado_em',
+        ]
+        read_only_fields = ['id', 'usuario_id', 'criado_em', 'atualizado_em']
+
+    def validate_siape(self, value):
+        value = str(value).strip()
+        qs = Engenheiro.objects.filter(siape=value)
+        if self.instance:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise serializers.ValidationError('Já existe um engenheiro cadastrado com este SIAPE.')
+        return value
+
+    def create(self, validated_data):
+        usuario_data = validated_data.pop('usuario', {})
+        senha = validated_data.pop('senha', None)
+        siape = validated_data['siape']
+
+        with transaction.atomic():
+            usuario = Usuario.objects.create(
+                username=siape,
+                nome=usuario_data.get('nome', ''),
+                email=usuario_data.get('email') or None,
+                tipo='engenheiro',
+                ativo=usuario_data.get('ativo', True)
+            )
+            if senha:
+                usuario.set_password(senha)
+            else:
+                usuario.set_unusable_password()
+            usuario.save()
+
+            engenheiro = Engenheiro.objects.create(usuario=usuario, **validated_data)
+            return engenheiro
+
+    def update(self, instance, validated_data):
+        usuario_data = validated_data.pop('usuario', {})
+        senha = validated_data.pop('senha', None)
+        siape = validated_data.get('siape', instance.siape)
+
+        with transaction.atomic():
+            usuario = instance.usuario
+            if 'nome' in usuario_data:
+                usuario.nome = usuario_data['nome']
+            if 'email' in usuario_data:
+                usuario.email = usuario_data['email'] or None
+            if 'ativo' in usuario_data:
+                usuario.ativo = usuario_data['ativo']
+            if siape != instance.siape:
+                usuario.username = siape
+            if senha:
+                usuario.set_password(senha)
+            usuario.save()
+
+            instance.siape = siape
+            instance.save()
+            return instance
+
+
+class EmpresaSerializer(serializers.ModelSerializer):
+    cnpj = serializers.CharField(max_length=20)
+    nome = serializers.CharField(source='usuario.nome')
+    email = serializers.EmailField(source='usuario.email', required=False, allow_null=True, allow_blank=True)
+    ativo = serializers.BooleanField(source='usuario.ativo', required=False, default=True)
+    senha = serializers.CharField(write_only=True, required=False, allow_blank=True, min_length=6)
+    usuario_id = serializers.IntegerField(source='usuario.id', read_only=True)
+
+    class Meta:
+        model = Empresa
+        fields = [
+            'id',
+            'usuario_id',
+            'cnpj',
+            'razao_social',
+            'nome',
+            'email',
+            'ativo',
+            'senha',
+            'criado_em',
+            'atualizado_em',
+        ]
+        read_only_fields = ['id', 'usuario_id', 'criado_em', 'atualizado_em']
+
+    def validate_cnpj(self, value):
+        cnpj_clean = re.sub(r'\D', '', str(value))
+        if len(cnpj_clean) != 14:
+            raise serializers.ValidationError('O CNPJ deve conter exatamente 14 dígitos.')
+        qs = Empresa.objects.filter(cnpj=cnpj_clean)
+        if self.instance:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise serializers.ValidationError('Já existe uma empresa cadastrada com este CNPJ.')
+        return cnpj_clean
+
+    def create(self, validated_data):
+        usuario_data = validated_data.pop('usuario', {})
+        senha = validated_data.pop('senha', None)
+        cnpj = validated_data['cnpj']
+        razao_social = validated_data.get('razao_social', '')
+
+        with transaction.atomic():
+            usuario = Usuario.objects.create(
+                username=cnpj,
+                nome=usuario_data.get('nome') or razao_social or f"Empresa {cnpj}",
+                email=usuario_data.get('email') or None,
+                tipo='empresa',
+                ativo=usuario_data.get('ativo', True)
+            )
+            if senha:
+                usuario.set_password(senha)
+            else:
+                usuario.set_unusable_password()
+            usuario.save()
+
+            empresa = Empresa.objects.create(usuario=usuario, **validated_data)
+            return empresa
+
+    def update(self, instance, validated_data):
+        usuario_data = validated_data.pop('usuario', {})
+        senha = validated_data.pop('senha', None)
+        cnpj = validated_data.get('cnpj', instance.cnpj)
+
+        with transaction.atomic():
+            usuario = instance.usuario
+            if 'nome' in usuario_data:
+                usuario.nome = usuario_data['nome']
+            if 'email' in usuario_data:
+                usuario.email = usuario_data['email'] or None
+            if 'ativo' in usuario_data:
+                usuario.ativo = usuario_data['ativo']
+            if cnpj != instance.cnpj:
+                usuario.username = cnpj
+            if senha:
+                usuario.set_password(senha)
+            usuario.save()
+
+            if 'razao_social' in validated_data:
+                instance.razao_social = validated_data['razao_social']
+            instance.cnpj = cnpj
+            instance.save()
+            return instance
