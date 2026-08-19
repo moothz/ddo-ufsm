@@ -1,0 +1,109 @@
+/* eslint-env node */
+
+const { configure } = require('quasar/wrappers')
+
+module.exports = configure(function (/* ctx */) {
+  return {
+    boot: [
+      'axios',
+      'pinia'
+    ],
+
+    css: [
+      'app.scss'
+    ],
+
+    extras: [
+      'roboto-font',
+      'material-icons',
+      'material-icons-outlined'
+    ],
+
+    build: {
+      target: {
+        browser: ['es2019', 'edge88', 'firefox78', 'chrome87', 'safari13.1'],
+        node: 'node20'
+      },
+      vueRouterMode: 'history',
+      env: {
+        VITE_API_URL: process.env.VITE_API_URL || 'http://localhost:8000'
+      }
+    },
+
+    devServer: {
+      open: false,
+      port: 8080
+    },
+
+    framework: {
+      config: {
+        brand: {
+          primary: '#21376b',
+          secondary: '#007abb',
+          accent: '#198754',
+          dark: '#1c1c1c',
+          positive: '#198754',
+          negative: '#dc3545',
+          info: '#007abb',
+          warning: '#ffc107'
+        },
+        notify: {
+          position: 'top-right',
+          timeout: 3000
+        }
+      },
+
+      plugins: [
+        'Notify',
+        'Dialog',
+        'Loading'
+      ]
+    },
+
+    animations: [],
+
+    pwa: {
+      workboxMode: 'generateSW',
+      injectPwaMetaTags: true,
+      swFilename: 'sw.js',
+      manifestFilename: 'manifest.json',
+      useCredentialsForManifestTag: false,
+      manifest: {
+        name: 'Diário de Obras PROINFRA UFSM',
+        short_name: 'DDO UFSM',
+        description: 'Sistema web para fiscalização e registro de obras da UFSM',
+        display: 'standalone',
+        orientation: 'portrait',
+        background_color: '#21376b',
+        theme_color: '#21376b',
+        icons: [
+          {
+            src: 'icons/icon-128x128.png',
+            sizes: '128x128',
+            type: 'image/png'
+          },
+          {
+            src: 'icons/icon-192x192.png',
+            sizes: '192x192',
+            type: 'image/png'
+          },
+          {
+            src: 'icons/icon-256x256.png',
+            sizes: '256x256',
+            type: 'image/png'
+          },
+          {
+            src: 'icons/icon-384x384.png',
+            sizes: '384x384',
+            type: 'image/png'
+          },
+          {
+            src: 'icons/icon-512x512.png',
+            sizes: '512x512',
+            type: 'image/png'
+          }
+        ]
+      }
+    }
+  }
+})

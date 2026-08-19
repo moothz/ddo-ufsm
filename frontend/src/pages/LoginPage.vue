@@ -1,0 +1,138 @@
+<template>
+  <q-card class="q-pa-lg shadow-3 card-rounded" style="width: 100%; max-width: 420px;">
+    <q-card-section class="text-center q-pb-none">
+      <q-avatar size="56px" square class="q-mb-sm">
+        <q-icon name="apartment" size="48px" color="primary" />
+      </q-avatar>
+      <div class="text-h6 text-weight-bold text-primary">Diário de Obras</div>
+      <div class="text-caption text-grey-7">Pró-Reitoria de Infraestrutura — UFSM</div>
+    </q-card-section>
+
+    <q-card-section class="q-pt-md">
+      <q-tabs
+        v-model="tipoUsuario"
+        dense
+        class="text-grey"
+        active-color="primary"
+        indicator-color="primary"
+        align="justify"
+        narrow-indicator
+      >
+        <q-tab name="engenheiro" label="Engenheiro" icon="engineering" no-caps />
+        <q-tab name="empresa" label="Empresa" icon="business" no-caps />
+        <q-tab name="proinfra" label="PROINFRA" icon="admin_panel_settings" no-caps />
+      </q-tabs>
+
+      <q-separator class="q-my-md" />
+
+      <q-form @submit="onSubmit" class="q-gutter-md">
+        <!-- Campo de Login Dinâmico -->
+        <q-input
+          v-if="tipoUsuario === 'engenheiro'"
+          v-model="loginField"
+          label="SIAPE"
+          outlined
+          dense
+          lazy-rules
+          :rules="[val => !!val || 'Informe seu número de SIAPE']"
+        >
+          <template v-slot:prepend><q-icon name="badge" /></template>
+        </q-input>
+
+        <q-input
+          v-else-if="tipoUsuario === 'empresa'"
+          v-model="loginField"
+          label="CNPJ (apenas números)"
+          outlined
+          dense
+          mask="##.###.###/####-##"
+          unmasked-value
+          lazy-rules
+          :rules="[val => !!val || 'Informe o CNPJ da empresa']"
+        >
+          <template v-slot:prepend><q-icon name="business" /></template>
+        </q-input>
+
+        <q-input
+          v-else
+          v-model="loginField"
+          label="Usuário Administrador"
+          outlined
+          dense
+          lazy-rules
+          :rules="[val => !!val || 'Informe o usuário']"
+        >
+          <template v-slot:prepend><q-icon name="person" /></template>
+        </q-input>
+
+        <!-- Senha -->
+        <q-input
+          v-model="senha"
+          type="password"
+          label="Senha"
+          outlined
+          dense
+          lazy-rules
+          :rules="[val => !!val || 'Informe a senha']"
+        >
+          <template v-slot:prepend><q-icon name="lock" /></template>
+        </q-input>
+
+        <div class="q-mt-lg">
+          <q-btn
+            type="submit"
+            color="primary"
+            label="Entrar"
+            class="full-width"
+            unelevated
+            :loading="authStore.loading"
+          />
+        </div>
+      </q-form>
+    </q-card-section>
+
+    <q-card-section class="text-center q-pt-none">
+      <q-btn flat dense no-caps label="Voltar ao Painel Público" to="/obras" color="secondary" />
+    </q-card-section>
+  </q-card>
+</template>
+
+<script setup>
+import { ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { useAuthStore } from 'src/stores/auth'
+import { useQuasar } from 'quasar'
+
+const $q = useQuasar()
+const router = useRouter()
+const authStore = useAuthStore()
+
+const tipoUsuario = ref('engenheiro')
+const loginField = ref('')
+const senha = ref('')
+
+async function onSubmit() {
+  try {
+    const payload = {
+      login: loginField.value,
+      senha: senha.value,
+      tipo: tipoUsuario.value,
+    }
+    const response = await authStore.login(payload)
+    $q.notify({
+      type: 'positive',
+      message: `Bem-vindo(a), ${response.user?.nome || 'Usuário'}!`,
+    })
+
+    if (tipoUsuario.value === 'proinfra') router.push('/admin/dashboard')
+    else if (tipoUsuario.value === 'engenheiro') router.push('/engenheiro/obras')
+    else if (tipoUsuario.value === 'empresa') router.push('/empresa/obras')
+    else router.push('/obras')
+  } catch (error) {
+    $q.notify({
+      type: 'negative',
+      message: error.response?.data?.detail || 'Erro ao autenticar. Verifique suas credenciais.',
+    })
+  }
+}
+</script>

@@ -1,0 +1,71 @@
+// Rawline Typography
+@font-face {
+  font-family: 'rawline';
+  src: url('../assets/fonts/rawline-400.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'rawline';
+  src: url('../assets/fonts/rawline-500.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'rawline';
+  src: url('../assets/fonts/rawline-600.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'rawline';
+  src: url('../assets/fonts/rawline-700.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+body {
+  font-family: 'rawline', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: #1c1c1c;
+  background-color: #f8f9fa;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+// UFSM Links
+a {
+  color: #204c90;
+  text-decoration: none;
+  &:hover {
+    color: #1a3d73;
+    text-decoration: underline;
+  }
+}
+
+// UFSM Custom Utility Classes
+.bg-ufsm-primary {
+  background-color: #21376b !important;
+}
+
+.text-ufsm-primary {
+  color: #21376b !important;
+}
+
+.bg-ufsm-secondary {
+  background-color: #007abb !important;
+}
+
+.text-ufsm-secondary {
+  color: #007abb !important;
+}
+
+.card-rounded {
+  border-radius: 4px;
+}
