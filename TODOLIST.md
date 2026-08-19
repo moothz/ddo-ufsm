@@ -84,12 +84,12 @@
 
 ### 2.4 Frontend — Autenticação
 
-- [ ] Criar Pinia store `auth.js` com: `user`, `accessToken`, `refreshToken`, `login()`, `logout()`, `refreshAccessToken()`, `fetchMe()`
-- [ ] Criar página `LoginPage.vue` com campos dinâmicos por tipo (SIAPE / CNPJ / Username) e selector de tipo de usuário
-- [ ] Implementar guard de rota em `router/index.js` — redireciona `/login` se não autenticado
-- [ ] Implementar interceptor Axios: adiciona `Authorization: Bearer` e faz refresh automático em 401
-- [ ] Criar página de perfil do usuário com form de edição de dados + toggles de notificações
-- [ ] Testar login para os 3 tipos de usuário
+- [x] Criar Pinia store `auth.js` com: `user`, `accessToken`, `refreshToken`, `login()`, `logout()`, `refreshAccessToken()`, `fetchMe()`
+- [x] Criar página `LoginPage.vue` com campos dinâmicos por tipo (SIAPE / CNPJ / Username) e selector de tipo de usuário
+- [x] Implementar guard de rota em `router/index.js` — redireciona `/login` se não autenticado
+- [x] Implementar interceptor Axios: adiciona `Authorization: Bearer` e faz refresh automático em 401
+- [x] Criar página de perfil do usuário com form de edição de dados + toggles de notificações
+- [x] Testar login para os 3 tipos de usuário
 
 ---
 

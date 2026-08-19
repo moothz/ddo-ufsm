@@ -26,6 +26,11 @@ export default route(function (/* { store, ssrContext } */) {
       else if (user?.tipo === 'engenheiro') next('/engenheiro/obras')
       else if (user?.tipo === 'empresa') next('/empresa/obras')
       else next('/obras')
+    } else if (to.meta.role && user && user.tipo !== to.meta.role && user.tipo !== 'proinfra') {
+      // Impede que Empresa acesse rotas de Engenheiro e vice-versa
+      if (user.tipo === 'engenheiro') next('/engenheiro/obras')
+      else if (user.tipo === 'empresa') next('/empresa/obras')
+      else next('/obras')
     } else {
       next()
     }

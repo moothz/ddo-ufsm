@@ -98,18 +98,23 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from 'src/stores/auth'
 import { useQuasar } from 'quasar'
 
 const $q = useQuasar()
+const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
 
 const tipoUsuario = ref('engenheiro')
 const loginField = ref('')
 const senha = ref('')
+
+watch(tipoUsuario, () => {
+  loginField.value = ''
+})
 
 async function onSubmit() {
   try {
@@ -124,14 +129,26 @@ async function onSubmit() {
       message: `Bem-vindo(a), ${response.user?.nome || 'Usuário'}!`,
     })
 
-    if (tipoUsuario.value === 'proinfra') router.push('/admin/dashboard')
-    else if (tipoUsuario.value === 'engenheiro') router.push('/engenheiro/obras')
-    else if (tipoUsuario.value === 'empresa') router.push('/empresa/obras')
-    else router.push('/obras')
+    const redirect = route.query.redirect
+    if (redirect && !redirect.includes('/login')) {
+      router.push(redirect)
+    } else if (response.user?.tipo === 'proinfra') {
+      router.push('/admin/dashboard')
+    } else if (response.user?.tipo === 'engenheiro') {
+      router.push('/engenheiro/obras')
+    } else if (response.user?.tipo === 'empresa') {
+      router.push('/empresa/obras')
+    } else {
+      router.push('/obras')
+    }
   } catch (error) {
+    const errorMsg =
+      error.response?.data?.detail ||
+      (error.response?.data?.non_field_errors && error.response.data.non_field_errors[0]) ||
+      'Erro ao autenticar. Verifique suas credenciais.'
     $q.notify({
       type: 'negative',
-      message: error.response?.data?.detail || 'Erro ao autenticar. Verifique suas credenciais.',
+      message: errorMsg,
     })
   }
 }

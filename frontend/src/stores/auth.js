@@ -58,6 +58,26 @@ export const useAuthStore = defineStore('auth', {
       localStorage.removeItem('user')
     },
 
+    async refreshAccessToken() {
+      if (!this.refreshToken) {
+        this.clearAuth()
+        return null
+      }
+      try {
+        const response = await apiService.refreshToken(this.refreshToken)
+        this.accessToken = response.data.access
+        localStorage.setItem('access_token', response.data.access)
+        if (response.data.refresh) {
+          this.refreshToken = response.data.refresh
+          localStorage.setItem('refresh_token', response.data.refresh)
+        }
+        return response.data.access
+      } catch (error) {
+        this.clearAuth()
+        throw error
+      }
+    },
+
     async fetchMe() {
       if (!this.accessToken) return null
       try {
@@ -68,6 +88,18 @@ export const useAuthStore = defineStore('auth', {
       } catch (error) {
         this.clearAuth()
         throw error
+      }
+    },
+
+    async updateProfile(data) {
+      this.loading = true
+      try {
+        const response = await apiService.updateMe(data)
+        this.user = response.data
+        localStorage.setItem('user', JSON.stringify(response.data))
+        return response.data
+      } finally {
+        this.loading = false
       }
     },
   },

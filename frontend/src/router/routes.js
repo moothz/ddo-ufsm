@@ -30,6 +30,16 @@ const routes = [
     ]
   },
 
+  // Perfil do Usuário (Comum a todos autenticados)
+  {
+    path: '/perfil',
+    component: () => import('layouts/MainLayout.vue'),
+    meta: { requiresAuth: true },
+    children: [
+      { path: '', component: () => import('pages/PerfilPage.vue') }
+    ]
+  },
+
   // Páginas do Administrador PROINFRA
   {
     path: '/admin',
