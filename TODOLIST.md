@@ -434,23 +434,23 @@
 
 ### 11.1 Backend — API Pública
 
-- [ ] Criar `publico/` viewset sem autenticação:
-  - [ ] `GET /api/v1/publico/obras/`: lista obras ativas com ID, objeto, endereço, status, % executado
-  - [ ] `GET /api/v1/publico/obras/{id}/`: detalhes (sem dados financeiros, sem usuários)
-  - [ ] `GET /api/v1/publico/obras/{id}/fotos/`: fotos com `publico=True` de diários e vistorias
-- [ ] Configurar `DEFAULT_PERMISSION_CLASSES` para não exigir autenticação nessas rotas
+- [x] Criar `publico/` viewset sem autenticação:
+  - [x] `GET /api/v1/publico/obras/`: lista obras ativas com ID, objeto, endereço, status, % executado
+  - [x] `GET /api/v1/publico/obras/{id}/`: detalhes (sem dados financeiros, sem usuários)
+  - [x] `GET /api/v1/publico/obras/{id}/fotos/`: fotos com `publico=True` de diários e vistorias
+- [x] Configurar `DEFAULT_PERMISSION_CLASSES` para não exigir autenticação nessas rotas
 
 ### 11.2 Frontend — Painel Público
 
-- [ ] Criar `PublicLayout.vue` com header simples (brasão UFSM + título, sem sidebar)
-- [ ] Criar `pages/publico/ObrasPublicasPage.vue`:
-  - [ ] Cards/lista de obras com status badge e % executado como barra de progresso
-  - [ ] Busca por nome/objeto/endereço
-  - [ ] Filtro por status
-- [ ] Criar `pages/publico/ObraPublicaDetalhe.vue`:
-  - [ ] Dados da obra: nome, objeto, endereço, área, status, data início, previsão término, % executado
-  - [ ] Galeria de fotos públicas em grid com lightbox
-- [ ] Configurar rotas públicas (`/obras`, `/obras/:id`) sem guard de autenticação
+- [x] Criar `PublicLayout.vue` com header simples (brasão UFSM + título, sem sidebar)
+- [x] Criar `pages/publico/ObrasPublicasPage.vue`:
+  - [x] Cards/lista de obras com status badge e % executado como barra de progresso
+  - [x] Busca por nome/objeto/endereço
+  - [x] Filtro por status
+- [x] Criar `pages/publico/ObraPublicaDetalhe.vue`:
+  - [x] Dados da obra: nome, objeto, endereço, área, status, data início, previsão término, % executado
+  - [x] Galeria de fotos públicas em grid com lightbox
+- [x] Configurar rotas públicas (`/obras`, `/obras/:id`) sem guard de autenticação
 
 ---
 
