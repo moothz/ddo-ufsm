@@ -135,24 +135,24 @@
 
 ### 4.2 Backend — Importador Excel
 
-- [ ] Criar `orcamentos/importers.py` com classe `OrcamentoImporter`
-  - [ ] Ler arquivo xlsx com `openpyxl`
-  - [ ] Detectar cabeçalho nas linhas 4-5
-  - [ ] Mapear colunas pelo texto (case-insensitive, strip, suportar variações do OrcaFascio)
-  - [ ] Identificar hierarquia pelo código (`"1"` vs `"1.1"`)
-  - [ ] Criar/atualizar `ItemOrcamento` com todos os campos (valor, MO, MAT, BDI, unidade, quantidade)
-  - [ ] Retornar relatório: `{ itens_importados, erros, avisos }`
-- [ ] Criar endpoint `POST /api/v1/obras/{id}/orcamento/importar/` com suporte a `?substituir=true`
-- [ ] Salvar arquivo Excel original no MinIO em `orcamentos/{obra_id}/`
+- [x] Criar `orcamentos/importers.py` com classe `OrcamentoImporter`
+  - [x] Ler arquivo xlsx com `openpyxl`
+  - [x] Detectar cabeçalho nas linhas 4-5
+  - [x] Mapear colunas pelo texto (case-insensitive, strip, suportar variações do OrcaFascio)
+  - [x] Identificar hierarquia pelo código (`"1"` vs `"1.1"`)
+  - [x] Criar/atualizar `ItemOrcamento` com todos os campos (valor, MO, MAT, BDI, unidade, quantidade)
+  - [x] Retornar relatório: `{ itens_importados, erros, avisos }`
+- [x] Criar endpoint `POST /api/v1/obras/{id}/orcamento/importar/` com suporte a `?substituir=true`
+- [x] Salvar arquivo Excel original no MinIO em `orcamentos/{obra_id}/`
 
 ### 4.3 Backend — API de Orçamento
 
-- [ ] Criar serializer `OrcamentoSerializer` com itens aninhados
-- [ ] Criar serializer `ItemOrcamentoSerializer` com campo calculado `valor_unitario_reajustado`
-- [ ] Criar endpoint `GET /api/v1/obras/{id}/orcamento/` (lista hierárquica)
-- [ ] Criar endpoint `PATCH /api/v1/obras/{id}/orcamento/reajuste/` (define % e data base)
-- [ ] Criar endpoint `GET/PATCH/DELETE /api/v1/orcamentos/itens/{item_id}/` (edição manual)
-- [ ] Criar endpoint `GET /api/v1/obras/{id}/orcamento/resumo/` — itens com quantidade acumulada por medição e saldo restante
+- [x] Criar serializer `OrcamentoSerializer` com itens aninhados
+- [x] Criar serializer `ItemOrcamentoSerializer` com campo calculado `valor_unitario_reajustado`
+- [x] Criar endpoint `GET /api/v1/obras/{id}/orcamento/` (lista hierárquica)
+- [x] Criar endpoint `PATCH /api/v1/obras/{id}/orcamento/reajuste/` (define % e data base)
+- [x] Criar endpoint `GET/PATCH/DELETE /api/v1/orcamentos/itens/{item_id}/` (edição manual)
+- [x] Criar endpoint `GET /api/v1/obras/{id}/orcamento/resumo/` — itens com quantidade acumulada por medição e saldo restante
 
 ### 4.4 Frontend — Visualização de Orçamento
 
