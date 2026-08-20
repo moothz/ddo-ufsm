@@ -1,3 +1,132 @@
+import datetime
 from django.db import models
 
-# Models will be defined in Phase 3
+
+class Obra(models.Model):
+    STATUS_ATIVA = 'ativa'
+    STATUS_PARALISADA = 'paralisada'
+    STATUS_CONCLUIDA = 'concluida'
+    STATUS_CANCELADA = 'cancelada'
+
+    STATUS_CHOICES = [
+        (STATUS_ATIVA, 'Ativa'),
+        (STATUS_PARALISADA, 'Paralisada'),
+        (STATUS_CONCLUIDA, 'Concluída'),
+        (STATUS_CANCELADA, 'Cancelada'),
+    ]
+
+    id_obra = models.CharField(
+        max_length=20,
+        unique=True,
+        blank=True,
+        verbose_name='Identificador da Obra',
+        help_text='Ex: 001/2026. Gerado automaticamente caso não informado.'
+    )
+    nome = models.CharField(
+        max_length=255,
+        blank=True,
+        verbose_name='Nome da Obra',
+        help_text='Título descritivo resumido da obra'
+    )
+    numero_contrato = models.CharField(
+        max_length=100,
+        verbose_name='Número do Contrato'
+    )
+    numero_processo = models.CharField(
+        max_length=100,
+        verbose_name='Número do Processo'
+    )
+    objeto_contratado = models.TextField(
+        verbose_name='Objeto Contratado'
+    )
+    cnpj_empresa = models.CharField(
+        max_length=14,
+        blank=True,
+        verbose_name='CNPJ da Empresa'
+    )
+    endereco = models.TextField(
+        verbose_name='Endereço da Obra'
+    )
+    area_total = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        verbose_name='Área Total (m²)'
+    )
+    valor_contrato = models.DecimalField(
+        max_digits=15,
+        decimal_places=2,
+        verbose_name='Valor do Contrato (R$)'
+    )
+    data_inicio = models.DateField(
+        null=True,
+        blank=True,
+        verbose_name='Data de Início'
+    )
+    previsao_termino = models.DateField(
+        null=True,
+        blank=True,
+        verbose_name='Previsão de Término'
+    )
+    numero_aditivos = models.IntegerField(
+        default=0,
+        verbose_name='Número de Aditivos'
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default=STATUS_ATIVA,
+        verbose_name='Status'
+    )
+    empresa = models.ForeignKey(
+        'accounts.Empresa',
+        on_delete=models.PROTECT,
+        related_name='obras',
+        verbose_name='Empresa Contratada'
+    )
+    engenheiros = models.ManyToManyField(
+        'accounts.Engenheiro',
+        blank=True,
+        related_name='obras',
+        verbose_name='Engenheiros Fiscais'
+    )
+    limiar_alerta_dias = models.IntegerField(
+        default=5,
+        verbose_name='Limiar de Alerta de Diário (dias)',
+        help_text='Dias sem publicação de diário para disparar alerta'
+    )
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Obra'
+        verbose_name_plural = 'Obras'
+        ordering = ['-criado_em']
+
+    def __str__(self):
+        return f"[{self.id_obra}] {self.nome or self.objeto_contratado[:60]}"
+
+    def save(self, *args, **kwargs):
+        # Sincroniza o CNPJ da empresa se ela estiver vinculada
+        if self.empresa_id and hasattr(self.empresa, 'cnpj'):
+            self.cnpj_empresa = self.empresa.cnpj
+
+        # Gera id_obra sequencial por ano se não for informado
+        if not self.id_obra:
+            ano = self.data_inicio.year if self.data_inicio else datetime.date.today().year
+            sufixo = f"/{ano}"
+
+            # Busca todas as obras que terminam com '/ano'
+            obras_ano = Obra.objects.filter(id_obra__endswith=sufixo)
+            max_num = 0
+            for o in obras_ano:
+                try:
+                    prefixo = o.id_obra.split('/')[0]
+                    num = int(prefixo)
+                    if num > max_num:
+                        max_num = num
+                except (ValueError, IndexError):
+                    continue
+
+            self.id_obra = f"{max_num + 1:03d}/{ano}"
+
+        super().save(*args, **kwargs)

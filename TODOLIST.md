@@ -97,9 +97,9 @@
 
 ### 3.1 Backend — Modelos
 
-- [ ] Criar modelo `Obra` com todos os campos especificados no PROJECT.md
-- [ ] Implementar geração automática de `id_obra` (ex: sequencial + ano, `001/2025`) no `save()`
-- [ ] Criar migrations
+- [x] Criar modelo `Obra` com todos os campos especificados no PROJECT.md
+- [x] Implementar geração automática de `id_obra` (ex: sequencial + ano, `001/2025`) no `save()`
+- [x] Criar migrations
 
 ### 3.2 Backend — API de Obras
 
