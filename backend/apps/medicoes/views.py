@@ -1,3 +1,307 @@
-from rest_framework import viewsets, permissions
+from django.conf import settings
+from django.utils import timezone
+from rest_framework import viewsets, permissions, status
+from rest_framework.decorators import action
+from rest_framework.response import Response
+from rest_framework.exceptions import PermissionDenied, ValidationError
 
-# Views defined here
+from apps.accounts.permissions import (
+    IsProinfra,
+    IsEngenheiro,
+    IsEmpresa,
+    IsEngenheiroVinculado,
+    IsEmpresaVinculada
+)
+from apps.notificacoes.services import criar_notificacao
+from .models import Medicao, ItemMedicao, DocumentoMedicao
+from .serializers import (
+    MedicaoSerializer,
+    ItemMedicaoSerializer,
+    DocumentoMedicaoSerializer
+)
+
+
+class MedicaoViewSet(viewsets.ModelViewSet):
+    serializer_class = MedicaoSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        queryset = Medicao.objects.select_related(
+            'obra',
+            'empresa__usuario',
+            'aprovada_por__usuario'
+        ).prefetch_related(
+            'itens__item_orcamento__orcamento',
+            'documentos'
+        ).all()
+
+        # Isolamento por perfil
+        if user.tipo == 'empresa' and hasattr(user, 'empresa'):
+            queryset = queryset.filter(empresa=user.empresa)
+        elif user.tipo == 'engenheiro' and hasattr(user, 'engenheiro'):
+            pass
+
+        # Filtro por obra
+        obra_param = self.request.query_params.get('obra') or self.request.query_params.get('obra_id')
+        if obra_param:
+            if obra_param.isdigit():
+                queryset = queryset.filter(obra_id=int(obra_param))
+            else:
+                queryset = queryset.filter(obra__id_obra=obra_param)
+
+        # Filtro por status
+        status_param = self.request.query_params.get('status')
+        if status_param:
+            queryset = queryset.filter(status=status_param)
+
+        return queryset
+
+    def perform_create(self, serializer):
+        user = self.request.user
+        obra = serializer.validated_data.get('obra')
+
+        if user.tipo == 'empresa':
+            if not hasattr(user, 'empresa') or obra.empresa_id != user.empresa.id:
+                raise PermissionDenied('A sua empresa não está vinculada a esta obra.')
+            empresa = user.empresa
+        elif user.tipo == 'proinfra' or user.is_superuser:
+            empresa = obra.empresa
+        else:
+            raise PermissionDenied('Apenas a empresa contratada ou o PROINFRA podem criar medições.')
+
+        serializer.save(empresa=empresa, status=Medicao.STATUS_RASCUNHO)
+
+    def perform_update(self, serializer):
+        medicao = self.get_object()
+        user = self.request.user
+
+        # Regra de Imutabilidade: medição aprovada NÃO pode ser editada
+        if medicao.status == Medicao.STATUS_APROVADA:
+            raise PermissionDenied('Medições aprovadas são imutáveis e não podem ser alteradas. Solicite a reabertura ao engenheiro fiscal.')
+
+        if user.tipo == 'empresa':
+            if not hasattr(user, 'empresa') or medicao.empresa_id != user.empresa.id:
+                raise PermissionDenied('Permissão negada.')
+            if medicao.status not in [Medicao.STATUS_RASCUNHO, Medicao.STATUS_RETORNADA]:
+                raise PermissionDenied('Medições submetidas para aprovação não podem ser alteradas.')
+        elif user.tipo != 'proinfra' and not user.is_superuser:
+            raise PermissionDenied('Permissão negada.')
+
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        user = self.request.user
+
+        # Regra de Imutabilidade
+        if instance.status == Medicao.STATUS_APROVADA:
+            raise PermissionDenied('Medições aprovadas são imutáveis e não podem ser excluídas.')
+
+        if user.tipo == 'empresa':
+            if not hasattr(user, 'empresa') or instance.empresa_id != user.empresa.id:
+                raise PermissionDenied('Permissão negada.')
+            if instance.status != Medicao.STATUS_RASCUNHO:
+                raise PermissionDenied('Apenas medições em rascunho podem ser excluídas.')
+        elif user.tipo != 'proinfra' and not user.is_superuser:
+            raise PermissionDenied('Permissão negada.')
+
+        instance.delete()
+
+    @action(detail=True, methods=['post'], url_path='submeter')
+    def submeter(self, request, pk=None):
+        """Empresa submete medição em rascunho ou retornada para aprovação do fiscal."""
+        medicao = self.get_object()
+        user = request.user
+
+        if user.tipo == 'empresa' and (not hasattr(user, 'empresa') or medicao.empresa_id != user.empresa.id):
+            raise PermissionDenied('Permissão negada.')
+
+        if medicao.status == Medicao.STATUS_APROVADA:
+            return Response({'erro': 'Medição já se encontra aprovada.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        if not medicao.itens.exists():
+            return Response({'erro': 'A medição precisa conter ao menos um item com quantidade informada.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        medicao.status = Medicao.STATUS_SUBMETIDA
+        medicao.flag_retorno = False
+        medicao.save(update_fields=['status', 'flag_retorno', 'atualizado_em'])
+
+        # Dispara notificação para todos os engenheiros fiscais vinculados
+        for eng in medicao.obra.engenheiros.select_related('usuario').all():
+            if eng.usuario:
+                criar_notificacao(
+                    destinatario=eng.usuario,
+                    tipo='nova_medicao',
+                    titulo=f"Medição #{medicao.numero} Submetida - Obra {medicao.obra.id_obra}",
+                    mensagem=f"A medição #{medicao.numero} da obra {medicao.obra.id_obra} foi submetida pela empresa no valor de R$ {medicao.valor_total}.",
+                    link=f"/engenheiro/obras/{medicao.obra_id}/medicoes/{medicao.id}"
+                )
+
+        serializer = self.get_serializer(medicao)
+        return Response({
+            'mensagem': f'Medição #{medicao.numero} submetida para aprovação com sucesso!',
+            'medicao': serializer.data
+        })
+
+    @action(detail=True, methods=['post'], url_path='aprovar')
+    def aprovar(self, request, pk=None):
+        """Engenheiro fiscal vinculado ou PROINFRA aprova a medição, tornando-a imutável."""
+        medicao = self.get_object()
+        user = request.user
+
+        if user.tipo == 'engenheiro' and hasattr(user, 'engenheiro'):
+            if not medicao.obra.engenheiros.filter(id=user.engenheiro.id).exists():
+                raise PermissionDenied('Você não é o fiscal vinculado a esta obra.')
+            aprovador = user.engenheiro
+        elif user.tipo == 'proinfra' or user.is_superuser:
+            aprovador = getattr(user, 'engenheiro', None)
+        else:
+            raise PermissionDenied('Apenas engenheiros fiscais ou PROINFRA podem aprovar medições.')
+
+        if medicao.status == Medicao.STATUS_APROVADA:
+            return Response({'erro': 'Esta medição já foi aprovada.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        medicao.status = Medicao.STATUS_APROVADA
+        medicao.aprovada_por = aprovador
+        medicao.data_aprovacao = timezone.now()
+        medicao.flag_retorno = False
+        medicao.save(update_fields=['status', 'aprovada_por', 'data_aprovacao', 'flag_retorno', 'atualizado_em'])
+
+        # Dispara notificação para a empresa
+        if medicao.empresa and medicao.empresa.usuario:
+            criar_notificacao(
+                destinatario=medicao.empresa.usuario,
+                tipo='medicao_aprovada',
+                titulo=f"Medição #{medicao.numero} Aprovada - Obra {medicao.obra.id_obra}",
+                mensagem=f"A medição #{medicao.numero} (R$ {medicao.valor_total}) da obra {medicao.obra.id_obra} foi aprovada.",
+                link=f"/empresa/obras/{medicao.obra_id}/medicoes/{medicao.id}"
+            )
+
+        serializer = self.get_serializer(medicao)
+        return Response({
+            'mensagem': f'Medição #{medicao.numero} aprovada com sucesso!',
+            'medicao': serializer.data
+        })
+
+    @action(detail=True, methods=['post'], url_path='retornar')
+    def retornar(self, request, pk=None):
+        """Engenheiro fiscal devolve a medição com justificativa obrigatória."""
+        medicao = self.get_object()
+        user = request.user
+
+        if user.tipo == 'engenheiro' and hasattr(user, 'engenheiro'):
+            if not medicao.obra.engenheiros.filter(id=user.engenheiro.id).exists():
+                raise PermissionDenied('Você não é o fiscal vinculado a esta obra.')
+        elif user.tipo != 'proinfra' and not user.is_superuser:
+            raise PermissionDenied('Apenas engenheiros fiscais ou PROINFRA podem retornar medições.')
+
+        justificativa = request.data.get('justificativa', '').strip()
+        if not justificativa:
+            return Response(
+                {'erro': 'O campo justificativa é obrigatório ao retornar uma medição.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        medicao.status = Medicao.STATUS_RETORNADA
+        medicao.flag_retorno = True
+        medicao.justificativa_retorno = justificativa
+        medicao.aprovada_por = None
+        medicao.data_aprovacao = None
+        medicao.save(update_fields=['status', 'flag_retorno', 'justificativa_retorno', 'aprovada_por', 'data_aprovacao', 'atualizado_em'])
+
+        # Dispara notificação para a empresa
+        if medicao.empresa and medicao.empresa.usuario:
+            criar_notificacao(
+                destinatario=medicao.empresa.usuario,
+                tipo='medicao_retornada',
+                titulo=f"Medição #{medicao.numero} Retornada - Obra {medicao.obra.id_obra}",
+                mensagem=f"A medição #{medicao.numero} foi retornada com a seguinte justificativa: {justificativa}",
+                link=f"/empresa/obras/{medicao.obra_id}/medicoes/{medicao.id}"
+            )
+
+        serializer = self.get_serializer(medicao)
+        return Response({
+            'mensagem': f'Medição #{medicao.numero} retornada para a empresa com sucesso.',
+            'medicao': serializer.data
+        })
+
+    @action(detail=True, methods=['post'], url_path='reabrir')
+    def reabrir(self, request, pk=None):
+        """Engenheiro fiscal reabre uma medição aprovada para o status submetida."""
+        medicao = self.get_object()
+        user = request.user
+
+        if user.tipo == 'engenheiro' and hasattr(user, 'engenheiro'):
+            if not medicao.obra.engenheiros.filter(id=user.engenheiro.id).exists():
+                raise PermissionDenied('Você não é o fiscal vinculado a esta obra.')
+        elif user.tipo != 'proinfra' and not user.is_superuser:
+            raise PermissionDenied('Apenas engenheiros fiscais ou PROINFRA podem reabrir medições aprovadas.')
+
+        if medicao.status != Medicao.STATUS_APROVADA:
+            return Response({'erro': 'Apenas medições aprovadas podem ser reabertas.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        medicao.status = Medicao.STATUS_SUBMETIDA
+        medicao.aprovada_por = None
+        medicao.data_aprovacao = None
+        medicao.flag_retorno = False
+        medicao.save(update_fields=['status', 'aprovada_por', 'data_aprovacao', 'flag_retorno', 'atualizado_em'])
+
+        serializer = self.get_serializer(medicao)
+        return Response({
+            'mensagem': f'Medição #{medicao.numero} reaberta com sucesso!',
+            'medicao': serializer.data
+        })
+
+    @action(detail=True, methods=['get', 'post'], url_path='documentos')
+    def documentos(self, request, pk=None):
+        """Lista ou faz upload de documentos (NF, boleto, etc.) para a medição."""
+        medicao = self.get_object()
+
+        if request.method == 'GET':
+            docs = medicao.documentos.all()
+            serializer = DocumentoMedicaoSerializer(docs, many=True, context={'request': request})
+            return Response(serializer.data)
+
+        # POST: Upload
+        if medicao.status == Medicao.STATUS_APROVADA:
+            raise PermissionDenied('Não é possível adicionar documentos a uma medição já aprovada.')
+
+        arquivo = request.FILES.get('arquivo')
+        if not arquivo:
+            return Response({'erro': 'Arquivo não fornecido.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        max_bytes = settings.MAX_UPLOAD_SIZE_MB * 1024 * 1024
+        if arquivo.size > max_bytes:
+            return Response(
+                {'erro': f'O arquivo excede o limite máximo permitido de {settings.MAX_UPLOAD_SIZE_MB}MB.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        descricao = request.data.get('descricao', '')
+
+        doc = DocumentoMedicao.objects.create(
+            medicao=medicao,
+            arquivo=arquivo,
+            descricao=descricao
+        )
+
+        serializer = DocumentoMedicaoSerializer(doc, context={'request': request})
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+    @action(detail=False, methods=['delete'], url_path='documentos/(?P<doc_id>[^/.]+)')
+    def remover_documento(self, request, doc_id=None):
+        """Remove um documento de medição."""
+        try:
+            doc = DocumentoMedicao.objects.select_related('medicao').get(id=doc_id)
+        except DocumentoMedicao.DoesNotExist:
+            return Response({'erro': 'Documento não encontrado.'}, status=status.HTTP_404_NOT_FOUND)
+
+        if doc.medicao.status == Medicao.STATUS_APROVADA:
+            raise PermissionDenied('Não é possível remover documentos de uma medição já aprovada.')
+
+        user = request.user
+        if user.tipo == 'empresa' and (not hasattr(user, 'empresa') or doc.medicao.empresa_id != user.empresa.id):
+            raise PermissionDenied('Permissão negada.')
+
+        doc.delete()
+        return Response({'mensagem': 'Documento removido com sucesso.'}, status=status.HTTP_204_NO_CONTENT)

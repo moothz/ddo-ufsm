@@ -225,19 +225,19 @@
 
 ### 6.2 Backend — API de Medições
 
-- [ ] Criar serializer `MedicaoSerializer` com itens e documentos aninhados
-  - [ ] Campo calculado: `valor_total` (soma de quantidade × valor_unitario_reajustado por item)
-- [ ] Criar `MedicaoViewSet`
-  - [ ] Empresa: pode criar, listar da sua obra, editar se não aprovada
-  - [ ] Engenheiro: pode listar das obras vinculadas, aprovar, retornar, reabrir
-- [ ] Criar action `submeter/`: Empresa muda status `rascunho → submetida`; dispara notificação para engenheiros vinculados
-- [ ] Criar action `aprovar/`: Engenheiro seta `status='aprovada'`, `aprovada_por`, `data_aprovacao`; dispara notificação para empresa; torna medição imutável
-- [ ] Criar action `retornar/`:
-  - [ ] Validar campo obrigatório `justificativa`
-  - [ ] Seta `status='retornada'`, `flag_retorno=True`, `justificativa_retorno`
-  - [ ] Dispara notificação para empresa
-- [ ] Criar action `reabrir/`: Engenheiro muda `status='submetida'`, limpa `aprovada_por` e `data_aprovacao`
-- [ ] Criar endpoints de documentos: `GET/POST /api/v1/medicoes/{id}/documentos/`, `GET/DEL /api/v1/medicoes/documentos/{id}/`
+- [x] Criar serializer `MedicaoSerializer` com itens e documentos aninhados
+  - [x] Campo calculado: `valor_total` (soma de quantidade × valor_unitario_reajustado por item)
+- [x] Criar `MedicaoViewSet`
+  - [x] Empresa: pode criar, listar da sua obra, editar se não aprovada
+  - [x] Engenheiro: pode listar das obras vinculadas, aprovar, retornar, reabrir
+- [x] Criar action `submeter/`: Empresa muda status `rascunho → submetida`; dispara notificação para engenheiros vinculados
+- [x] Criar action `aprovar/`: Engenheiro seta `status='aprovada'`, `aprovada_por`, `data_aprovacao`; dispara notificação para empresa; torna medição imutável
+- [x] Criar action `retornar/`:
+  - [x] Validar campo obrigatório `justificativa`
+  - [x] Seta `status='retornada'`, `flag_retorno=True`, `justificativa_retorno`
+  - [x] Dispara notificação para empresa
+- [x] Criar action `reabrir/`: Engenheiro muda `status='submetida'`, limpa `aprovada_por` e `data_aprovacao`
+- [x] Criar endpoints de documentos: `GET/POST /api/v1/medicoes/{id}/documentos/`, `GET/DEL /api/v1/medicoes/documentos/{id}/`
 
 ### 6.3 Frontend — Medições
 
