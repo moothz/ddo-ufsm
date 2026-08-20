@@ -4,7 +4,7 @@
     <div class="row justify-between items-center q-mb-md">
       <div>
         <div class="row items-center q-gutter-sm">
-          <q-btn flat round dense icon="arrow_back" color="primary" @click="$router.back()" />
+          <q-btn flat round dense icon="arrow_back" color="primary" @click="voltar" />
           <h1 class="text-h5 text-weight-bold text-primary q-ma-none">
             {{ dashboard.id_obra || 'Carregando...' }} — Dashboard da Obra
           </h1>
@@ -252,7 +252,9 @@
       >
         <template v-slot:body-cell-numero="props">
           <q-td :props="props" class="text-weight-bold">
-            #{{ props.row.numero }}
+            <router-link :to="getObraRoute(`medicoes/${props.row.id}`)" class="text-primary text-decoration-none">
+              #{{ props.row.numero }}
+            </router-link>
           </q-td>
         </template>
         <template v-slot:body-cell-valor="props">
@@ -277,6 +279,20 @@
             {{ formatData(props.row.data_criacao) }}
           </q-td>
         </template>
+        <template v-slot:body-cell-acoes="props">
+          <q-td :props="props" class="text-center">
+            <q-btn
+              flat
+              round
+              dense
+              color="primary"
+              icon="visibility"
+              :to="getObraRoute(`medicoes/${props.row.id}`)"
+            >
+              <q-tooltip>Visualizar Medição #{{ props.row.numero }}</q-tooltip>
+            </q-btn>
+          </q-td>
+        </template>
       </q-table>
     </q-card>
   </q-page>
@@ -284,7 +300,7 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { useAuthStore } from 'src/stores/auth'
 import apiService from 'src/services/api'
@@ -317,6 +333,7 @@ ChartJS.register(
 )
 
 const route = useRoute()
+const router = useRouter()
 const $q = useQuasar()
 const authStore = useAuthStore()
 const obraId = route.params.id
@@ -354,10 +371,23 @@ const colunasMedicoes = [
   { name: 'valor', label: 'Valor da Medição', field: 'valor', align: 'right' },
   { name: 'valor_acumulado', label: 'Total Acumulado', field: 'valor_acumulado', align: 'right' },
   { name: 'status', label: 'Status', field: 'status', align: 'center' },
+  { name: 'acoes', label: 'Ações', align: 'center' },
 ]
 
+function voltar() {
+  const tipo = authStore.user?.tipo
+  if (window.history.length > 1) {
+    router.back()
+  } else {
+    if (tipo === 'engenheiro') router.push('/engenheiro/obras')
+    else if (tipo === 'empresa') router.push('/empresa/obras')
+    else router.push('/admin/obras')
+  }
+}
+
 function getObraRoute(segment) {
-  const role = authStore.user?.tipo || 'admin'
+  const tipo = authStore.user?.tipo
+  const role = tipo === 'proinfra' ? 'admin' : (tipo || 'admin')
   return `/${role}/obras/${obraId}/${segment}`
 }
 
@@ -510,5 +540,11 @@ onMounted(() => {
 <style scoped>
 .card-rounded {
   border-radius: 6px;
+}
+.text-decoration-none {
+  text-decoration: none;
+}
+.text-decoration-none:hover {
+  text-decoration: underline;
 }
 </style>

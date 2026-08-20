@@ -90,8 +90,19 @@
 
             <!-- Botões de Ação por Módulo -->
             <div class="row q-col-gutter-sm">
-              <!-- Linha 1: Orçamento - Cronograma (2 botões mais largos) -->
-              <div class="col-6">
+              <!-- Linha 1: Dashboard - Orçamento - Cronograma (3 botões) -->
+              <div class="col-4">
+                <q-btn
+                  outline
+                  color="green-9"
+                  icon="dashboard"
+                  label="Dashboard"
+                  no-caps
+                  class="full-width btn-action"
+                  :to="`/empresa/obras/${obra.id}/dashboard`"
+                />
+              </div>
+              <div class="col-4">
                 <q-btn
                   outline
                   :color="obra.has_orcamento ? 'primary' : 'negative'"
@@ -104,7 +115,7 @@
                   <q-tooltip v-if="!obra.has_orcamento">Nenhum orçamento cadastrado ainda</q-tooltip>
                 </q-btn>
               </div>
-              <div class="col-6">
+              <div class="col-4">
                 <q-btn
                   outline
                   :color="obra.has_cronograma ? 'primary' : 'negative'"
