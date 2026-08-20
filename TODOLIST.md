@@ -103,14 +103,14 @@
 
 ### 3.2 Backend — API de Obras
 
-- [ ] Criar serializer `ObraSerializer` completo
-- [ ] Criar serializer `ObraListSerializer` (campos reduzidos para listagem)
-- [ ] Criar `ObraViewSet` com filtro por tipo de usuário: PROINFRA vê todas, Engenheiro e Empresa veem apenas vinculadas
-- [ ] Criar action `vincular-engenheiro` (POST, recebe `engenheiro_id`)
-- [ ] Criar action `desvincular-engenheiro` (POST, recebe `engenheiro_id`)
-- [ ] Criar action `dashboard/` (GET) retornando KPIs básicos da obra (implementação completa na Fase 9)
-- [ ] Criar action `dashboard-geral/` (GET) com visão geral para PROINFRA
-- [ ] Registrar rotas
+- [x] Criar serializer `ObraSerializer` completo
+- [x] Criar serializer `ObraListSerializer` (campos reduzidos para listagem)
+- [x] Criar `ObraViewSet` com filtro por tipo de usuário: PROINFRA vê todas, Engenheiro e Empresa veem apenas vinculadas
+- [x] Criar action `vincular-engenheiro` (POST, recebe `engenheiro_id`)
+- [x] Criar action `desvincular-engenheiro` (POST, recebe `engenheiro_id`)
+- [x] Criar action `dashboard/` (GET) retornando KPIs básicos da obra (implementação completa na Fase 9)
+- [x] Criar action `dashboard-geral/` (GET) com visão geral para PROINFRA
+- [x] Registrar rotas
 
 ### 3.3 Frontend — Páginas PROINFRA
 
