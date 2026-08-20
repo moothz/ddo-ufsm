@@ -1,7 +1,7 @@
 import { boot } from 'quasar/wrappers'
 import axios from 'axios'
 
-const baseURL = process.env.VITE_API_URL || 'http://localhost:8000'
+const baseURL = process.env.VITE_API_URL !== undefined ? process.env.VITE_API_URL : ''
 
 const api = axios.create({
   baseURL,

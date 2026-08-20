@@ -2,7 +2,7 @@
 
 const { configure } = require('quasar/wrappers')
 
-module.exports = configure(function (/* ctx */) {
+module.exports = configure(function (ctx) {
   return {
     boot: [
       'axios',
@@ -26,7 +26,9 @@ module.exports = configure(function (/* ctx */) {
       },
       vueRouterMode: 'history',
       env: {
-        VITE_API_URL: process.env.VITE_API_URL || 'http://localhost:8000'
+        VITE_API_URL: process.env.VITE_API_URL !== undefined
+          ? process.env.VITE_API_URL
+          : (ctx.dev ? 'http://localhost:8000' : '')
       }
     },
 

@@ -251,41 +251,111 @@ Regras de transição:
 
 ---
 
-## 🚀 Como Executar Localmente
+## 🌐 Ambiente de Execução Docker e URLs do Sistema
+
+O sistema é executado via **Docker Compose** integrado com proxy reverso Nginx.
+
+### 🔗 URLs do Ambiente Local
+| Serviço / Recurso | URL | Descrição |
+|-------------------|-----|-----------|
+| **Frontend Web** (Vue 3 + Quasar) | [http://localhost:6005/](http://localhost:6005/) | Interface SPA com todas as páginas (PROINFRA, Engenheiro, Empresa e Público) |
+| **API REST** (Django REST Framework) | [http://localhost:6005/api/v1/](http://localhost:6005/api/v1/) | Endpoints da API |
+| **Autenticação JWT** | [http://localhost:6005/api/auth/login/](http://localhost:6005/api/auth/login/) | Login unificado (PROINFRA, SIAPE, CNPJ) |
+| **Django Admin** | [http://localhost:6005/admin/](http://localhost:6005/admin/) | Painel administrativo do Django |
+| **MinIO Console** (S3 Storage) | [http://localhost:9101/](http://localhost:9101/) | Painel de controle dos buckets S3 |
+| **MinIO API S3** | [http://localhost:9100/](http://localhost:9100/) | Endpoint S3 para uploads e downloads |
+
+### 🐳 Serviços Docker (`docker-compose.yml`)
+- `nginx`: Porta `6005:80` (host:container) — serve o build do frontend SPA e faz proxy reverso de `/api/`, `/admin/`, `/static/` e `/media/` para `backend:8000`.
+- `backend`: Gunicorn rodando Django na porta interna `8000`.
+- `db`: PostgreSQL 16 na porta interna `5432` (banco: `ddo_ufsm`).
+- `redis`: Redis 7 na porta interna `6379`.
+- `minio`: Storage S3 (API `9100`, Console `9101`, bucket: `ddo-ufsm`).
+- `celery`: Worker para tarefas em segundo plano (e-mails, processamento).
+- `celery-beat`: Scheduler para verificação periódica de diários atrasados.
+
+---
+
+## 🧭 Guia de Navegação Rápida para Agentes de IA
+
+Ao receber uma nova tarefa, localize os arquivos correspondentes de acordo com a tabela abaixo:
+
+### Backend (`backend/apps/`)
+| Domínio / Funcionalidade | Diretório / Arquivo Principal |
+|--------------------------|-------------------------------|
+| **Usuários, Perfis e Auth** | `backend/apps/accounts/` (`models.py`, `backends.py`, `serializers.py`, `views.py`) |
+| **Obras e Documentos** | `backend/apps/obras/` (`models.py`, `serializers.py`, `views.py`, `publico_views.py`) |
+| **Diários de Obra e Anexos** | `backend/apps/diarios/` (`models.py`, `serializers.py`, `views.py`) |
+| **Medições e Aprovações** | `backend/apps/medicoes/` (`models.py`, `serializers.py`, `views.py`) |
+| **Orçamentos (OrcaFascio)** | `backend/apps/orcamentos/` (`models.py`, `importers.py`, `serializers.py`, `views.py`) |
+| **Cronogramas Físico-Financ.** | `backend/apps/cronogramas/` (`models.py`, `importers.py`, `serializers.py`, `views.py`) |
+| **Vistorias de Campo** | `backend/apps/vistorias/` (`models.py`, `serializers.py`, `views.py`) |
+| **Colaboradores / Efetivo** | `backend/apps/colaboradores/` (`models.py`, `serializers.py`, `views.py`) |
+| **Notificações e E-mails** | `backend/apps/notificacoes/` (`models.py`, `tasks.py`, `views.py`) |
+| **Relatórios e PDFs** | `backend/apps/relatorios/` (`views.py`, templates HTML/CSS WeasyPrint) |
+| **Logs de Auditoria** | `backend/apps/auditoria/` (`signals.py`, `views.py`) |
+| **Configuração Django** | `backend/config/settings/{base,development,production}.py`, `config/urls.py` |
+
+### Frontend (`frontend/src/`)
+| Componente / Camada | Localização |
+|---------------------|-------------|
+| **Serviço Central de API** | `frontend/src/services/api.js` (todos os métodos Axios) |
+| **Cliente Axios & Interceptors** | `frontend/src/boot/axios.js` (injeção JWT e refresh token automático) |
+| **Pinia Stores** | `frontend/src/stores/` (`auth.js`, `obras.js`, `notificacoes.js`) |
+| **Páginas PROINFRA** | `frontend/src/pages/admin/` (Dashboard, Obras, Usuários, etc.) |
+| **Páginas Engenheiro** | `frontend/src/pages/engenheiro/` (Minhas Obras, Vistorias, Medições) |
+| **Páginas Empresa** | `frontend/src/pages/empresa/` (Diários, Medições, Efetivo) |
+| **Painel Público** | `frontend/src/pages/publico/` (Listagem e detalhes públicos sem login) |
+| **Layouts** | `frontend/src/layouts/` (`MainLayout.vue`, `AuthLayout.vue`, `PublicLayout.vue`) |
+| **Rotas e Guards** | `frontend/src/router/routes.js`, `frontend/src/router/index.js` |
+
+---
+
+## 🚀 Como Executar e Manter Localmente
 
 ```bash
-# 1. Copiar e configurar variáveis de ambiente
+# 1. Copiar e configurar variáveis de ambiente (se ainda não existir .env)
 cp .env.example .env
-# Editar .env com suas configurações locais
 
-# 2. Subir todos os serviços
-docker compose -f docker-compose.dev.yml up -d
+# 2. Subir todos os serviços com build
+docker compose up -d --build
 
-# 3. Aplicar migrations e criar admin
+# 3. Aplicar migrations, criar superadmin e coletar estáticos
 docker compose exec backend python manage.py migrate
 docker compose exec backend python manage.py create_admin
+docker compose exec backend python manage.py collectstatic --noinput
 
-# 4. Frontend (dev com hot-reload)
-cd frontend && npm install && npm run dev
+# 4. Criar bucket MinIO inicial (se necessário)
+./create_bucket.sh
 
-# 5. Verificação antes de commit/deploy
+# 5. Executar script de verificação pré-deploy
 ./check.sh
 ```
 
+### Comandos Úteis para o Agente de IA durante o Desenvolvimento
+- **Verificar integridade do sistema:** `./check.sh`
+- **Reconstruir frontend após mudanças:** `docker compose up -d --build frontend nginx`
+- **Reiniciar backend após mudanças em código Python:** `docker compose restart backend celery`
+- **Criar novas migrations:** `docker compose exec backend python manage.py makemigrations`
+- **Aplicar migrations:** `docker compose exec backend python manage.py migrate`
+- **Testes automatizados Django:** `docker compose exec backend python manage.py test`
+- **Ver logs em tempo real:** `docker compose logs -f backend` (ou `frontend`, `nginx`, etc.)
+
 ### Sobre o `check.sh`
-O script `check.sh` deve ser executado **antes de todo rebuild dos containers**. Ele verifica:
+O script `check.sh` deve ser executado **antes de todo commit e rebuild**. Ele verifica:
 1. `python manage.py check` — erros de configuração Django, modelos e views
-2. Sintaxe dos templates (se aplicável)
-3. Build do frontend Vue/Quasar (erros de compilação)
+2. Sintaxe dos arquivos Python (`py_compile`)
+3. Existência e integridade de dependências (`requirements.txt`, `package.json`)
 4. Variáveis obrigatórias no `.env`
-5. Validade do `docker-compose.yml`
+5. Validade dos arquivos `docker-compose.yml` e `docker-compose.dev.yml`
+6. Migrations pendentes no banco de dados
 
 ```bash
-# Verificar e já subir tudo:
-./check.sh run
-
 # Apenas verificar:
 ./check.sh
+
+# Verificar e subir/reconstruir containers:
+./check.sh run
 ```
 
 ---
