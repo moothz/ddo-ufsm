@@ -238,3 +238,28 @@ class ObraAPITests(APITestCase):
         self.assertEqual(res_geral.status_code, status.HTTP_200_OK)
         self.assertEqual(res_geral.data['total_obras'], 2)
         self.assertEqual(res_geral.data['ativas'], 2)
+
+    def test_obra_list_serializer_fields(self):
+        self.client.force_authenticate(user=self.proinfra)
+        response = self.client.get('/api/v1/obras/')
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = response.data['results'] if 'results' in response.data else response.data
+        obra_data = next((o for o in data if o['id'] == self.obra1.id), None)
+        self.assertIsNotNone(obra_data)
+        self.assertEqual(obra_data['empresa_nome'], 'Empresa Alfa LTDA')
+        self.assertIsNotNone(obra_data['empresa_detalhes'])
+        self.assertEqual(obra_data['empresa_detalhes']['razao_social'], 'Empresa Alfa LTDA')
+        self.assertIn('valor_executado', obra_data)
+        self.assertIn('dias_de_obra', obra_data)
+        self.assertIn('dias_restantes', obra_data)
+        self.assertIn('has_orcamento', obra_data)
+        self.assertIn('has_cronograma', obra_data)
+        self.assertIn('total_diarios', obra_data)
+        self.assertIn('diarios_pendentes', obra_data)
+        self.assertIn('total_medicoes', obra_data)
+        self.assertIn('medicoes_pendentes', obra_data)
+        self.assertIn('total_vistorias', obra_data)
+        self.assertIn('total_fotos', obra_data)
+        self.assertIn('total_documentos', obra_data)
+
+

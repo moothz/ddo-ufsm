@@ -19,16 +19,14 @@
       <div v-for="obra in obras" :key="obra.id" class="col-12 col-md-6">
         <q-card class="card-rounded shadow-1 hover-shadow transition">
           <q-card-section>
-            <div class="row items-center justify-between q-mb-sm">
-              <div class="row items-center q-gutter-xs">
-                <q-badge color="primary" class="text-subtitle2 q-px-sm">
-                  {{ obra.id_obra }}
-                </q-badge>
-                <q-badge :color="getStatusColor(obra.status)" class="text-caption">
-                  {{ getStatusLabel(obra.status) }}
-                </q-badge>
-              </div>
-              <div class="text-caption text-grey-7">Contrato: {{ obra.numero_contrato }}</div>
+            <!-- Badges alinhados na direita superior -->
+            <div class="row items-center justify-end q-gutter-xs q-mb-sm">
+              <q-badge color="primary" class="text-subtitle2 q-px-sm">
+                {{ obra.id_obra }} <span v-if="obra.numero_contrato" class="text-weight-regular q-ml-xs">· Contrato {{ obra.numero_contrato }}</span>
+              </q-badge>
+              <q-badge :color="getStatusColor(obra.status)" class="text-caption">
+                {{ getStatusLabel(obra.status) }}
+              </q-badge>
             </div>
 
             <div class="text-subtitle1 text-weight-bold text-grey-9 q-mb-xs">
@@ -38,77 +36,170 @@
               {{ obra.objeto_contratado }}
             </div>
 
-            <div class="row q-col-gutter-sm text-caption text-grey-8 bg-grey-1 q-pa-sm rounded-borders q-mb-md">
-              <div class="col-6">
-                <strong>Empresa: </strong>{{ obra.empresa_detalhes?.razao_social || obra.empresa_detalhes?.nome || 'Não definida' }}
+            <div class="row q-col-gutter-sm text-caption text-grey-8 bg-grey-1 q-pa-sm rounded-borders q-mb-sm">
+              <div class="col-12 col-sm-6 ellipsis">
+                <strong>Empresa: </strong>{{ obra.empresa_nome || obra.empresa_detalhes?.razao_social || obra.empresa_detalhes?.nome || 'Não definida' }}
               </div>
-              <div class="col-6">
-                <strong>Valor: </strong>{{ formatMoeda(obra.valor_contrato) }}
+              <div class="col-12 col-sm-6 text-sm-right">
+                <strong>Valor: </strong><span class="text-weight-bold text-primary">{{ formatMoeda(obra.valor_contrato) }}</span>
               </div>
             </div>
 
-            <!-- Botões de Navegação por Módulo -->
-            <div class="row q-gutter-xs">
-              <q-btn
-                outline
-                dense
-                size="sm"
+            <!-- Seção de KPIs da Obra -->
+            <div class="q-pa-sm bg-grey-1 rounded-borders q-mb-md" style="border: 1px solid #e0e0e0;">
+              <!-- Barra de Progresso Físico-Financeiro -->
+              <div class="row items-center justify-between q-mb-xs text-caption">
+                <div class="text-weight-medium text-grey-8 row items-center">
+                  <q-icon name="trending_up" size="16px" color="primary" class="q-mr-xs" />
+                  <span>Execução Físico-Financeira</span>
+                </div>
+                <div class="text-weight-bold text-primary">
+                  {{ obra.percentual_executado || 0 }}%
+                </div>
+              </div>
+              <q-linear-progress
+                :value="(obra.percentual_executado || 0) / 100"
                 color="primary"
-                icon="menu_book"
-                label="Diários"
-                no-caps
-                :to="`/engenheiro/obras/${obra.id}/diarios`"
+                track-color="grey-3"
+                rounded
+                size="8px"
+                class="q-mb-sm"
               />
-              <q-btn
-                outline
-                dense
-                size="sm"
-                color="primary"
-                icon="payments"
-                label="Medições"
-                no-caps
-                :to="`/engenheiro/obras/${obra.id}/medicoes`"
-              />
-              <q-btn
-                outline
-                dense
-                size="sm"
-                color="secondary"
-                icon="engineering"
-                label="Vistorias"
-                no-caps
-                :to="`/engenheiro/obras/${obra.id}/vistorias`"
-              />
-              <q-btn
-                outline
-                dense
-                size="sm"
-                color="primary"
-                icon="request_quote"
-                label="Orçamento"
-                no-caps
-                :to="`/engenheiro/obras/${obra.id}/orcamento`"
-              />
-              <q-btn
-                outline
-                dense
-                size="sm"
-                color="grey-8"
-                icon="photo_library"
-                label="Galeria"
-                no-caps
-                :to="`/engenheiro/obras/${obra.id}/galeria`"
-              />
-              <q-btn
-                outline
-                dense
-                size="sm"
-                color="grey-8"
-                icon="folder"
-                label="Documentos"
-                no-caps
-                :to="`/engenheiro/obras/${obra.id}/documentos`"
-              />
+
+              <!-- Métricas Rápidas -->
+              <div class="row q-col-gutter-xs text-caption text-center">
+                <div class="col-4">
+                  <div class="text-grey-6" style="font-size: 11px;">EXECUTADO</div>
+                  <div class="text-weight-bold text-grey-9 ellipsis">{{ formatMoeda(obra.valor_executado || 0) }}</div>
+                </div>
+                <div class="col-4" style="border-left: 1px solid #e0e0e0; border-right: 1px solid #e0e0e0;">
+                  <div class="text-grey-6" style="font-size: 11px;">DIAS DE OBRA</div>
+                  <div class="text-weight-bold text-grey-9">{{ obra.dias_de_obra || 0 }} dias</div>
+                </div>
+                <div class="col-4">
+                  <div class="text-grey-6" style="font-size: 11px;">DIAS RESTANTES</div>
+                  <div
+                    class="text-weight-bold ellipsis"
+                    :class="obra.dias_restantes !== undefined && obra.dias_restantes <= 30 && obra.dias_restantes > 0 ? 'text-warning' : (obra.dias_restantes === 0 && obra.status === 'ativa') ? 'text-negative' : 'text-grey-9'"
+                  >
+                    {{ obra.dias_restantes !== undefined && obra.dias_restantes !== null ? `${obra.dias_restantes} dias` : '-' }}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Botões de Ação por Módulo -->
+            <div class="row q-col-gutter-sm">
+              <!-- Linha 1: Orçamento - Cronograma (2 botões mais largos) -->
+              <div class="col-6">
+                <q-btn
+                  outline
+                  :color="obra.has_orcamento ? 'primary' : 'negative'"
+                  icon="request_quote"
+                  label="Orçamento"
+                  no-caps
+                  class="full-width btn-action"
+                  :to="`/engenheiro/obras/${obra.id}/orcamento`"
+                >
+                  <q-tooltip v-if="!obra.has_orcamento">Nenhum orçamento cadastrado ainda</q-tooltip>
+                </q-btn>
+              </div>
+              <div class="col-6">
+                <q-btn
+                  outline
+                  :color="obra.has_cronograma ? 'primary' : 'negative'"
+                  icon="calendar_month"
+                  label="Cronograma"
+                  no-caps
+                  class="full-width btn-action"
+                  :to="`/engenheiro/obras/${obra.id}/cronograma`"
+                >
+                  <q-tooltip v-if="!obra.has_cronograma">Nenhum cronograma cadastrado ainda</q-tooltip>
+                </q-btn>
+              </div>
+
+              <!-- Linha 2: Diários - Medições - Vistorias (3 botões) -->
+              <div class="col-4">
+                <q-btn
+                  outline
+                  :color="obra.diarios_pendentes > 0 ? 'warning' : 'primary'"
+                  icon="menu_book"
+                  :label="`Diários (${obra.total_diarios || 0})`"
+                  no-caps
+                  class="full-width btn-action"
+                  :to="`/engenheiro/obras/${obra.id}/diarios`"
+                >
+                  <q-badge
+                    v-if="obra.diarios_pendentes > 0"
+                    color="warning"
+                    text-color="dark"
+                    floating
+                    rounded
+                    class="text-weight-bold"
+                  >
+                    {{ obra.diarios_pendentes }}
+                  </q-badge>
+                  <q-tooltip v-if="obra.diarios_pendentes > 0">{{ obra.diarios_pendentes }} diário(s) aguardando visto</q-tooltip>
+                </q-btn>
+              </div>
+              <div class="col-4">
+                <q-btn
+                  outline
+                  :color="obra.medicoes_pendentes > 0 ? 'warning' : 'primary'"
+                  icon="payments"
+                  :label="`Medições (${obra.total_medicoes || 0})`"
+                  no-caps
+                  class="full-width btn-action"
+                  :to="`/engenheiro/obras/${obra.id}/medicoes`"
+                >
+                  <q-badge
+                    v-if="obra.medicoes_pendentes > 0"
+                    color="warning"
+                    text-color="dark"
+                    floating
+                    rounded
+                    class="text-weight-bold"
+                  >
+                    {{ obra.medicoes_pendentes }}
+                  </q-badge>
+                  <q-tooltip v-if="obra.medicoes_pendentes > 0">{{ obra.medicoes_pendentes }} medição(ões) aguardando análise</q-tooltip>
+                </q-btn>
+              </div>
+              <div class="col-4">
+                <q-btn
+                  outline
+                  color="secondary"
+                  icon="engineering"
+                  :label="`Vistorias (${obra.total_vistorias || 0})`"
+                  no-caps
+                  class="full-width btn-action"
+                  :to="`/engenheiro/obras/${obra.id}/vistorias`"
+                />
+              </div>
+
+              <!-- Linha 3: Galeria - Documentos (2 botões mais largos) -->
+              <div class="col-6">
+                <q-btn
+                  outline
+                  color="grey-8"
+                  icon="photo_library"
+                  :label="`Galeria (${obra.total_fotos || 0})`"
+                  no-caps
+                  class="full-width btn-action"
+                  :to="`/engenheiro/obras/${obra.id}/galeria`"
+                />
+              </div>
+              <div class="col-6">
+                <q-btn
+                  outline
+                  color="grey-8"
+                  icon="folder"
+                  :label="`Documentos (${obra.total_documentos || 0})`"
+                  no-caps
+                  class="full-width btn-action"
+                  :to="`/engenheiro/obras/${obra.id}/documentos`"
+                />
+              </div>
             </div>
           </q-card-section>
         </q-card>
@@ -161,5 +252,10 @@ onMounted(() => {
 <style scoped>
 .hover-shadow:hover {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1) !important;
+}
+.btn-action {
+  height: 40px;
+  font-weight: 500;
+  font-size: 13px;
 }
 </style>
