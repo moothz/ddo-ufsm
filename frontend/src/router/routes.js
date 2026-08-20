@@ -68,6 +68,7 @@ const routes = [
       { path: 'empresas', component: () => import('pages/admin/EmpresasList.vue') },
       { path: 'empresas/nova', component: () => import('pages/admin/EmpresasForm.vue') },
       { path: 'empresas/:id/editar', component: () => import('pages/admin/EmpresasForm.vue') },
+      { path: 'auditoria', component: () => import('pages/AuditoriaPage.vue') },
     ]
   },
 
@@ -89,6 +90,7 @@ const routes = [
       { path: 'obras/:id/vistorias', component: () => import('pages/VistoriasList.vue') },
       { path: 'obras/:id/vistorias/nova', component: () => import('pages/VistoriaForm.vue') },
       { path: 'obras/:id/documentos', component: () => import('pages/DocumentosObra.vue') },
+      { path: 'auditoria', component: () => import('pages/AuditoriaPage.vue') },
     ]
   },
 

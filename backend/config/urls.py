@@ -17,6 +17,7 @@ api_v1_patterns = [
     path('', include('apps.colaboradores.urls')),
     path('', include('apps.notificacoes.urls')),
     path('', include('apps.relatorios.urls')),
+    path('', include('apps.auditoria.urls')),
 ]
 
 urlpatterns = [

@@ -141,6 +141,11 @@
             <q-item-section avatar><q-icon name="business" /></q-item-section>
             <q-item-section>Empresas</q-item-section>
           </q-item>
+
+          <q-item clickable v-ripple to="/admin/auditoria" active-class="text-primary bg-blue-1">
+            <q-item-section avatar><q-icon name="manage_search" /></q-item-section>
+            <q-item-section>Auditoria</q-item-section>
+          </q-item>
         </template>
 
         <!-- Menus Engenheiro -->
@@ -148,6 +153,11 @@
           <q-item clickable v-ripple to="/engenheiro/obras" active-class="text-primary bg-blue-1">
             <q-item-section avatar><q-icon name="domain" /></q-item-section>
             <q-item-section>Minhas Obras</q-item-section>
+          </q-item>
+
+          <q-item clickable v-ripple to="/engenheiro/auditoria" active-class="text-primary bg-blue-1">
+            <q-item-section avatar><q-icon name="manage_search" /></q-item-section>
+            <q-item-section>Auditoria</q-item-section>
           </q-item>
         </template>
 
