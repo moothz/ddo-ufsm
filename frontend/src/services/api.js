@@ -108,6 +108,22 @@ export default {
     return api.delete(`/api/v1/orcamentos/itens/${itemId}/`)
   },
 
+  // Cronogramas
+  getCronograma(obraId) {
+    return api.get(`/api/v1/obras/${obraId}/cronograma/`)
+  },
+  importarCronograma(obraId, formData) {
+    return api.post(`/api/v1/obras/${obraId}/cronograma/importar/`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+  },
+  updateItemCronograma(itemId, data) {
+    return api.patch(`/api/v1/itens-cronograma/${itemId}/`, data)
+  },
+  deleteItemCronograma(itemId) {
+    return api.delete(`/api/v1/itens-cronograma/${itemId}/`)
+  },
+
   // Diários
   getDiarios(params) {
     return api.get('/api/v1/diarios/', { params })
