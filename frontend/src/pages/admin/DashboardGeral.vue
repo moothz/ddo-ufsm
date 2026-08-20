@@ -59,25 +59,104 @@
       </div>
     </div>
 
-    <!-- Tabela de Obras Recentes -->
+    <!-- Seção de Alertas -->
+    <div v-if="(dados.lista_obras_alerta_diario?.length > 0) || (dados.obras_medicoes_pendentes?.length > 0)" class="row q-col-gutter-md q-mb-lg">
+      <!-- Alerta de Diários Atrasados -->
+      <div v-if="dados.lista_obras_alerta_diario?.length > 0" class="col-12 col-md-6">
+        <q-card class="card-rounded shadow-1 bg-amber-1 border-warning">
+          <q-card-section class="q-pb-none">
+            <div class="row items-center q-gutter-sm">
+              <q-icon name="warning" color="warning" size="sm" />
+              <div class="text-subtitle1 text-weight-bold text-dark">
+                Obras com Alerta de Diário ({{ dados.lista_obras_alerta_diario.length }})
+              </div>
+            </div>
+            <div class="text-caption text-grey-8">
+              Obras ativas sem novos diários além do limite tolerado
+            </div>
+          </q-card-section>
+          <q-card-section>
+            <q-list separator dense>
+              <q-item v-for="item in dados.lista_obras_alerta_diario" :key="item.id" class="q-px-none">
+                <q-item-section>
+                  <q-item-label class="text-weight-bold">{{ item.id_obra }} — {{ item.nome }}</q-item-label>
+                  <q-item-label caption class="text-negative text-weight-bold">
+                    {{ item.dias_sem_diario }} dias sem publicação (limiar: {{ item.limiar_alerta_dias }}d)
+                  </q-item-label>
+                </q-item-section>
+                <q-item-section side>
+                  <q-btn flat dense size="sm" color="primary" label="Ver Obra" :to="`/admin/obras/${item.id}`" no-caps />
+                </q-item-section>
+              </q-item>
+            </q-list>
+          </q-card-section>
+        </q-card>
+      </div>
+
+      <!-- Medições Aguardando Aprovação -->
+      <div v-if="dados.obras_medicoes_pendentes?.length > 0" class="col-12 col-md-6">
+        <q-card class="card-rounded shadow-1 bg-blue-1 border-secondary">
+          <q-card-section class="q-pb-none">
+            <div class="row items-center q-gutter-sm">
+              <q-icon name="pending_actions" color="secondary" size="sm" />
+              <div class="text-subtitle1 text-weight-bold text-dark">
+                Medições Aguardando Parecer ({{ dados.medicoes_pendentes }})
+              </div>
+            </div>
+            <div class="text-caption text-grey-8">
+              Obras com medições submetidas pelas empresas
+            </div>
+          </q-card-section>
+          <q-card-section>
+            <q-list separator dense>
+              <q-item v-for="item in dados.obras_medicoes_pendentes" :key="item.id" class="q-px-none">
+                <q-item-section>
+                  <q-item-label class="text-weight-bold">{{ item.id_obra }} — {{ item.nome }}</q-item-label>
+                  <q-item-label caption class="text-secondary text-weight-bold">
+                    {{ item.qtd_pendentes }} medição(ões) pendente(s)
+                  </q-item-label>
+                </q-item-section>
+                <q-item-section side>
+                  <q-btn flat dense size="sm" color="secondary" label="Ver Medições" :to="`/admin/obras/${item.id}/medicoes`" no-caps />
+                </q-item-section>
+              </q-item>
+            </q-list>
+          </q-card-section>
+        </q-card>
+      </div>
+    </div>
+
+    <!-- Tabela Geral de Obras com Progresso -->
     <q-card class="card-rounded shadow-1">
       <q-card-section class="row justify-between items-center">
         <div>
-          <div class="text-subtitle1 text-weight-bold text-primary">Obras Recentes</div>
-          <div class="text-caption text-grey-6">Últimas obras cadastradas no sistema</div>
+          <div class="text-subtitle1 text-weight-bold text-primary">Monitoramento Geral de Obras</div>
+          <div class="text-caption text-grey-6">Acompanhamento consolidado com percentual físico-financeiro executado</div>
         </div>
-        <q-btn flat color="primary" label="Ver Todas as Obras" to="/admin/obras" no-caps />
+        <div class="row q-gutter-sm">
+          <q-input
+            v-model="filtroBusca"
+            dense
+            outlined
+            placeholder="Buscar obra..."
+            class="bg-white"
+          >
+            <template v-slot:append>
+              <q-icon name="search" />
+            </template>
+          </q-input>
+          <q-btn color="primary" icon="add" label="Nova Obra" to="/admin/obras/nova" no-caps />
+        </div>
       </q-card-section>
 
       <q-separator />
 
       <q-table
-        :rows="dados.obras_recentes || []"
+        :rows="obrasFiltradas"
         :columns="columns"
         row-key="id"
         :loading="loading"
-        no-data-label="Nenhuma obra recente encontrada."
-        hide-pagination
+        no-data-label="Nenhuma obra encontrada."
         :pagination="{ rowsPerPage: 10 }"
         class="no-shadow"
       >
@@ -92,9 +171,25 @@
         <template v-slot:body-cell-nome="props">
           <q-td :props="props">
             <div class="text-weight-bold">{{ props.row.nome || 'Sem título' }}</div>
-            <div class="text-caption text-grey-7 ellipsis" style="max-width: 300px;">
+            <div class="text-caption text-grey-7 ellipsis" style="max-width: 280px;">
               {{ props.row.objeto_contratado }}
             </div>
+          </q-td>
+        </template>
+
+        <template v-slot:body-cell-percentual_executado="props">
+          <q-td :props="props" style="min-width: 180px;">
+            <div class="row items-center justify-between text-caption q-mb-xs">
+              <span class="text-weight-bold text-primary">{{ props.row.percentual_executado }}%</span>
+              <span class="text-grey-7">{{ formatMoeda(props.row.valor_executado) }}</span>
+            </div>
+            <q-linear-progress
+              :value="props.row.percentual_executado / 100"
+              color="primary"
+              track-color="grey-3"
+              rounded
+              size="8px"
+            />
           </q-td>
         </template>
 
@@ -109,14 +204,22 @@
             <q-chip :color="getStatusColor(props.row.status)" text-color="white" dense size="sm" class="text-weight-bold">
               {{ getStatusLabel(props.row.status) }}
             </q-chip>
+            <div v-if="props.row.tem_alerta_diario" class="text-caption text-negative text-weight-bold" style="font-size: 10px;">
+              {{ props.row.dias_sem_diario }}d s/ diário
+            </div>
           </q-td>
         </template>
 
         <template v-slot:body-cell-acoes="props">
           <q-td :props="props" class="text-center">
-            <q-btn flat round dense color="primary" icon="visibility" :to="`/admin/obras/${props.row.id}`">
-              <q-tooltip>Ver Detalhes</q-tooltip>
-            </q-btn>
+            <div class="row items-center justify-center q-gutter-xs">
+              <q-btn flat round dense color="primary" icon="dashboard" :to="`/admin/obras/${props.row.id}/dashboard`">
+                <q-tooltip>Dashboard da Obra</q-tooltip>
+              </q-btn>
+              <q-btn flat round dense color="secondary" icon="visibility" :to="`/admin/obras/${props.row.id}`">
+                <q-tooltip>Ver Detalhes</q-tooltip>
+              </q-btn>
+            </div>
           </q-td>
         </template>
       </q-table>
@@ -125,12 +228,13 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import apiService from 'src/services/api'
 import { useQuasar } from 'quasar'
 
 const $q = useQuasar()
 const loading = ref(false)
+const filtroBusca = ref('')
 
 const dados = reactive({
   total_obras: 0,
@@ -139,18 +243,37 @@ const dados = reactive({
   concluidas: 0,
   canceladas: 0,
   medicoes_pendentes: 0,
+  obras_medicoes_pendentes: [],
   obras_alerta_diario: 0,
+  lista_obras_alerta_diario: [],
+  obras_resumo: [],
   obras_recentes: [],
 })
 
 const columns = [
   { name: 'id_obra', label: 'ID', field: 'id_obra', align: 'left', sortable: true },
   { name: 'nome', label: 'Obra / Objeto', field: 'nome', align: 'left', sortable: true },
-  { name: 'empresa_nome', label: 'Empresa', field: 'empresa_nome', align: 'left' },
-  { name: 'valor_contrato', label: 'Valor', field: 'valor_contrato', align: 'right' },
+  { name: 'empresa_nome', label: 'Empresa Contratada', field: 'empresa_nome', align: 'left' },
+  { name: 'percentual_executado', label: 'Execução Físico-Financeira', field: 'percentual_executado', align: 'left', sortable: true },
+  { name: 'valor_contrato', label: 'Valor Total', field: 'valor_contrato', align: 'right', sortable: true },
   { name: 'status', label: 'Status', field: 'status', align: 'center' },
   { name: 'acoes', label: 'Ações', align: 'center' },
 ]
+
+const obrasFiltradas = computed(() => {
+  const lista = dados.obras_resumo?.length ? dados.obras_resumo : dados.obras_recentes
+  if (!filtroBusca.value.trim()) return lista
+
+  const termo = filtroBusca.value.toLowerCase().trim()
+  return lista.filter((o) => {
+    return (
+      (o.id_obra && o.id_obra.toLowerCase().includes(termo)) ||
+      (o.nome && o.nome.toLowerCase().includes(termo)) ||
+      (o.objeto_contratado && o.objeto_contratado.toLowerCase().includes(termo)) ||
+      (o.empresa_nome && o.empresa_nome.toLowerCase().includes(termo))
+    )
+  })
+})
 
 async function carregarDashboard() {
   loading.value = true
@@ -200,5 +323,14 @@ onMounted(() => {
 }
 .text-decoration-none:hover {
   text-decoration: underline;
+}
+.card-rounded {
+  border-radius: 6px;
+}
+.border-warning {
+  border-left: 4px solid #ffc107;
+}
+.border-secondary {
+  border-left: 4px solid #007abb;
 }
 </style>

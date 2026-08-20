@@ -20,6 +20,14 @@
       <div class="row items-center q-gutter-xs">
         <q-btn
           color="primary"
+          icon="dashboard"
+          label="Dashboard"
+          unelevated
+          no-caps
+          :to="`/admin/obras/${obra.id}/dashboard`"
+        />
+        <q-btn
+          color="primary"
           icon="menu_book"
           label="Diários"
           unelevated
@@ -41,6 +49,14 @@
           unelevated
           no-caps
           :to="`/admin/obras/${obra.id}/orcamento`"
+        />
+        <q-btn
+          color="primary"
+          icon="calendar_month"
+          label="Cronograma"
+          unelevated
+          no-caps
+          :to="`/admin/obras/${obra.id}/cronograma`"
         />
         <q-btn
           color="secondary"
