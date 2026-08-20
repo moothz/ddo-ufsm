@@ -354,40 +354,40 @@
 
 ### 9.1 Backend — Endpoints de Dashboard
 
-- [ ] Implementar `GET /api/v1/obras/{id}/dashboard/` retornando:
-  - [ ] `percentual_executado`: soma valor medições aprovadas / valor total orçamento × 100
-  - [ ] `valor_executado`: soma valor das medições aprovadas
-  - [ ] `valor_total_orcamento`: soma total do orçamento (com reajuste)
-  - [ ] `num_medicoes`: total de medições (por status)
-  - [ ] `num_diarios`: total de diários
-  - [ ] `num_vistorias`: total de vistorias
-  - [ ] `dias_de_obra`: data_inicio → hoje
-  - [ ] `dias_restantes`: hoje → previsao_termino
-  - [ ] `ultima_publicacao`: data do último diário ou vistoria
-  - [ ] `medicoes_por_numero`: lista com número, valor, status (para gráfico de barras)
-  - [ ] `cronograma_previsto_vs_executado`: dado mensal do cronograma vs executado real (se cronograma importado)
-- [ ] Implementar `GET /api/v1/obras/dashboard-geral/` para PROINFRA:
-  - [ ] Total de obras por status
-  - [ ] Obras com medições pendentes de aprovação
-  - [ ] Obras com alerta de diário (N dias sem publicação)
-  - [ ] Lista resumida de todas as obras com % executado
+- [x] Implementar `GET /api/v1/obras/{id}/dashboard/` retornando:
+  - [x] `percentual_executado`: soma valor medições aprovadas / valor total orçamento × 100
+  - [x] `valor_executado`: soma valor das medições aprovadas
+  - [x] `valor_total_orcamento`: soma total do orçamento (com reajuste)
+  - [x] `num_medicoes`: total de medições (por status)
+  - [x] `num_diarios`: total de diários
+  - [x] `num_vistorias`: total de vistorias
+  - [x] `dias_de_obra`: data_inicio → hoje
+  - [x] `dias_restantes`: hoje → previsao_termino
+  - [x] `ultima_publicacao`: data do último diário ou vistoria
+  - [x] `medicoes_por_numero`: lista com número, valor, status (para gráfico de barras)
+  - [x] `cronograma_previsto_vs_executado`: dado mensal do cronograma vs executado real (se cronograma importado)
+- [x] Implementar `GET /api/v1/obras/dashboard-geral/` para PROINFRA:
+  - [x] Total de obras por status
+  - [x] Obras com medições pendentes de aprovação
+  - [x] Obras com alerta de diário (N dias sem publicação)
+  - [x] Lista resumida de todas as obras com % executado
 
 ### 9.2 Frontend — Dashboard de Obra
 
-- [ ] Criar `pages/ObraDashboard.vue`:
-  - [ ] Cards de KPIs: % executado (com `QCircularProgress`), valor executado, dias restantes
-  - [ ] Barra de progresso horizontal (valor executado / total)
-  - [ ] Gráfico de barras (Chart.js): valor executado acumulado por medição
-  - [ ] Gráfico de linha: cronograma previsto (%) vs executado real (%) por mês
-  - [ ] Timeline das últimas publicações (diários + vistorias)
-  - [ ] Cards de alertas: medições aguardando aprovação, dias sem diário
+- [x] Criar `pages/ObraDashboard.vue`:
+  - [x] Cards de KPIs: % executado (com `QCircularProgress`), valor executado, dias restantes
+  - [x] Barra de progresso horizontal (valor executado / total)
+  - [x] Gráfico de barras (Chart.js): valor executado acumulado por medição
+  - [x] Gráfico de linha: cronograma previsto (%) vs executado real (%) por mês
+  - [x] Timeline das últimas publicações (diários + vistorias)
+  - [x] Cards de alertas: medições aguardando aprovação, dias sem diário
 
 ### 9.3 Frontend — Dashboard Geral (PROINFRA)
 
-- [ ] Criar `pages/admin/DashboardGeral.vue`:
-  - [ ] Cards: obras ativas, paralisadas, concluídas
-  - [ ] Tabela de obras com % executado, status, última atividade
-  - [ ] Seção de alertas: obras com medições pendentes, obras sem diário recente
+- [x] Criar `pages/admin/DashboardGeral.vue`:
+  - [x] Cards: obras ativas, paralisadas, concluídas
+  - [x] Tabela de obras com % executado, status, última atividade
+  - [x] Seção de alertas: obras com medições pendentes, obras sem diário recente
 
 ---
 
