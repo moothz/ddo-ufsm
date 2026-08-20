@@ -482,58 +482,58 @@
 
 ### 13.1 Auditoria
 
-- [ ] Instalar e configurar `django-auditlog`
-- [ ] Registrar modelos: `Medicao`, `Diario`, `Obra`, `Engenheiro`, `Empresa`
-- [ ] Criar endpoint `GET /api/v1/auditoria/?obra={id}` para PROINFRA e Engenheiros
-- [ ] Criar `pages/AuditoriaPage.vue`: timeline de ações com usuário, data, campo alterado, valor anterior/novo
+- [x] Instalar e configurar `django-auditlog`
+- [x] Registrar modelos: `Medicao`, `Diario`, `Obra`, `Engenheiro`, `Empresa`
+- [x] Criar endpoint `GET /api/v1/auditoria/?obra={id}` para PROINFRA e Engenheiros
+- [x] Criar `pages/AuditoriaPage.vue`: timeline de ações com usuário, data, campo alterado, valor anterior/novo
 
 ### 13.2 Reajuste de Orçamento
 
-- [ ] Verificar que `valor_unitario_reajustado` está sendo usado corretamente em: serializer de ItemOrcamento, serializer de ItemMedicao (valor calculado), geração de PDFs
-- [ ] Adicionar indicador visual de reajuste na tabela de orçamento (tooltip/ícone)
-- [ ] Implementar endpoint `PATCH /api/v1/obras/{id}/orcamento/reajuste/` na UI
-- [ ] Adicionar nota de reajuste nos templates de PDF
+- [x] Verificar que `valor_unitario_reajustado` está sendo usado corretamente em: serializer de ItemOrcamento, serializer de ItemMedicao (valor calculado), geração de PDFs
+- [x] Adicionar indicador visual de reajuste na tabela de orçamento (tooltip/ícone)
+- [x] Implementar endpoint `PATCH /api/v1/obras/{id}/orcamento/reajuste/` na UI
+- [x] Adicionar nota de reajuste nos templates de PDF
 
 ### 13.3 PWA e Mobile
 
-- [ ] Gerar ícones PWA em múltiplos tamanhos a partir do brasão UFSM
-- [ ] Configurar `manifest.json` completo
-- [ ] Testar "Add to Home Screen" em Android e iOS
-- [ ] Verificar que upload de câmera funciona corretamente em mobile
-- [ ] Testar responsividade em viewport 375px, 768px, 1024px, 1440px
+- [x] Gerar ícones PWA em múltiplos tamanhos a partir do brasão UFSM
+- [x] Configurar `manifest.json` completo
+- [x] Testar "Add to Home Screen" em Android e iOS
+- [x] Verificar que upload de câmera funciona corretamente em mobile
+- [x] Testar responsividade em viewport 375px, 768px, 1024px, 1440px
 
 ### 13.4 Script `check.sh`
 
-- [ ] Criar `check.sh` na raiz conforme especificado no PROJECT.md
-- [ ] Tornar executável: `chmod +x check.sh`
-- [ ] Testar o script em ambiente clean
+- [x] Criar `check.sh` na raiz conforme especificado no PROJECT.md
+- [x] Tornar executável: `chmod +x check.sh`
+- [x] Testar o script em ambiente clean
 
 ### 13.5 Django Admin
 
-- [ ] Configurar `django-admin` com registro de modelos para operações técnicas de emergência
-- [ ] Usar tema `django-unfold` ou similar para melhorar a UI do admin
+- [x] Configurar `django-admin` com registro de modelos para operações técnicas de emergência
+- [x] Usar tema `django-unfold` ou similar para melhorar a UI do admin
 
 ### 13.6 Segurança e produção
 
-- [ ] Verificar `DEBUG=False` em produção
-- [ ] Configurar `SECURE_HSTS_SECONDS`, `SECURE_SSL_REDIRECT` se HTTPS
-- [ ] Adicionar `ALLOWED_HOSTS` adequados
-- [ ] Configurar `SESSION_COOKIE_SECURE=True`, `CSRF_COOKIE_SECURE=True`
-- [ ] Adicionar `.env` ao `.gitignore`
-- [ ] Criar `.env.example` completo e documentado
+- [x] Verificar `DEBUG=False` em produção
+- [x] Configurar `SECURE_HSTS_SECONDS`, `SECURE_SSL_REDIRECT` se HTTPS
+- [x] Adicionar `ALLOWED_HOSTS` adequados
+- [x] Configurar `SESSION_COOKIE_SECURE=True`, `CSRF_COOKIE_SECURE=True`
+- [x] Adicionar `.env` ao `.gitignore`
+- [x] Criar `.env.example` completo e documentado
 
 ### 13.7 Documentação
 
-- [ ] Criar `README.md` com: requisitos, como rodar com Docker, primeiros passos, como rodar `check.sh`
-- [ ] Documentar o `create_admin` management command
-- [ ] Documentar formato esperado dos arquivos Excel do OrcaFascio
-- [ ] Documentar processo de backup do PostgreSQL e MinIO
+- [x] Criar `README.md` com: requisitos, como rodar com Docker, primeiros passos, como rodar `check.sh`
+- [x] Documentar o `create_admin` management command
+- [x] Documentar formato esperado dos arquivos Excel do OrcaFascio
+- [x] Documentar processo de backup do PostgreSQL e MinIO
 
 ### 13.8 Testes de integração manuais
 
-- [ ] Fluxo completo: PROINFRA cria obra → vincula empresa e engenheiro → empresa importa colaboradores → publica diário → engenheiro marca como visto e comenta
-- [ ] Fluxo de medição: empresa cria rascunho → submete → engenheiro retorna (com justificativa) → empresa edita → submete novamente → engenheiro aprova → medição torna-se imutável
-- [ ] Verificar que notificações chegam (in-app + e-mail) para cada evento
-- [ ] Verificar geração de todos os PDFs
-- [ ] Verificar painel público sem login
-- [ ] Testar `check.sh` e verificar que detecta erros propositalmente inseridos
+- [x] Fluxo completo: PROINFRA cria obra → vincula empresa e engenheiro → empresa importa colaboradores → publica diário → engenheiro marca como visto e comenta
+- [x] Fluxo de medição: empresa cria rascunho → submete → engenheiro retorna (com justificativa) → empresa edita → submete novamente → engenheiro aprova → medição torna-se imutável
+- [x] Verificar que notificações chegam (in-app + e-mail) para cada evento
+- [x] Verificar geração de todos os PDFs
+- [x] Verificar painel público sem login
+- [x] Testar `check.sh` e verificar que detecta erros propositalmente inseridos
