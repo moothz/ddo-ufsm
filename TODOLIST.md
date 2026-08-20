@@ -458,23 +458,23 @@
 
 ### 12.1 Backend — Importador Cronograma
 
-- [ ] Criar `cronogramas/importers.py` com classe `CronogramaImporter`:
-  - [ ] Ler xlsx com `openpyxl`
-  - [ ] Detectar cabeçalho (similar ao orçamento)
-  - [ ] Identificar colunas mensais por padrão de data no cabeçalho
-  - [ ] Criar `ItemCronograma` com `dados_mensais` JSONField
-  - [ ] Retornar relatório de importação
-- [ ] Criar endpoints: `GET /api/v1/obras/{id}/cronograma/`, `POST importar/`, `GET/PATCH/DEL itens/{id}/`
-- [ ] Salvar arquivo Excel original no MinIO
+- [x] Criar `cronogramas/importers.py` com classe `CronogramaImporter`:
+  - [x] Ler xlsx com `openpyxl`
+  - [x] Detectar cabeçalho (similar ao orçamento)
+  - [x] Identificar colunas mensais por padrão de data no cabeçalho
+  - [x] Criar `ItemCronograma` com `dados_mensais` JSONField
+  - [x] Retornar relatório de importação
+- [x] Criar endpoints: `GET /api/v1/obras/{id}/cronograma/`, `POST importar/`, `GET/PATCH/DEL itens/{id}/`
+- [x] Salvar arquivo Excel original no MinIO
 
 ### 12.2 Frontend — Visualização de Cronograma
 
-- [ ] Criar `pages/CronogramaPage.vue`:
-  - [ ] Tabela com código, descrição, data início, data fim, % previsto
-  - [ ] Colunas mensais com percentuais previstos
-  - [ ] Linha de totais
-  - [ ] Comparação visual: previsto vs executado (dados do dashboard)
-- [ ] Upload de arquivo para PROINFRA e Engenheiro vinculado
+- [x] Criar `pages/CronogramaPage.vue`:
+  - [x] Tabela com código, descrição, data início, data fim, % previsto
+  - [x] Colunas mensais com percentuais previstos
+  - [x] Linha de totais
+  - [x] Comparação visual: previsto vs executado (dados do dashboard)
+- [x] Upload de arquivo para PROINFRA e Engenheiro vinculado
 
 ---
 
