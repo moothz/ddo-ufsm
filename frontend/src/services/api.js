@@ -108,6 +108,136 @@ export default {
     return api.delete(`/api/v1/orcamentos/itens/${itemId}/`)
   },
 
+  // Diários
+  getDiarios(params) {
+    return api.get('/api/v1/diarios/', { params })
+  },
+  getDiario(id) {
+    return api.get(`/api/v1/diarios/${id}/`)
+  },
+  createDiario(formData) {
+    return api.post('/api/v1/diarios/', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+  },
+  updateDiario(id, data) {
+    return api.patch(`/api/v1/diarios/${id}/`, data)
+  },
+  deleteDiario(id) {
+    return api.delete(`/api/v1/diarios/${id}/`)
+  },
+  marcarDiarioVisto(id) {
+    return api.post(`/api/v1/diarios/${id}/marcar-visto/`)
+  },
+  comentarDiario(id, texto) {
+    return api.post(`/api/v1/diarios/${id}/comentar/`, { texto })
+  },
+  uploadAnexoDiario(diarioId, formData) {
+    return api.post(`/api/v1/diarios/${diarioId}/anexos/`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+  },
+  deleteAnexoDiario(anexoId) {
+    return api.delete(`/api/v1/diarios/anexos/${anexoId}/`)
+  },
+  getGaleriaObra(obraId) {
+    return api.get(`/api/v1/obras/${obraId}/galeria/`)
+  },
+
+  // Colaboradores
+  getColaboradores(params) {
+    return api.get('/api/v1/colaboradores/', { params })
+  },
+  getColaborador(id) {
+    return api.get(`/api/v1/colaboradores/${id}/`)
+  },
+  createColaborador(data) {
+    return api.post('/api/v1/colaboradores/', data)
+  },
+  updateColaborador(id, data) {
+    return api.patch(`/api/v1/colaboradores/${id}/`, data)
+  },
+  deleteColaborador(id) {
+    return api.delete(`/api/v1/colaboradores/${id}/`)
+  },
+  toggleAtivoColaborador(id) {
+    return api.post(`/api/v1/colaboradores/${id}/toggle-ativo/`)
+  },
+
+  // Medições
+  getMedicoes(params) {
+    return api.get('/api/v1/medicoes/', { params })
+  },
+  getMedicao(id) {
+    return api.get(`/api/v1/medicoes/${id}/`)
+  },
+  createMedicao(data) {
+    return api.post('/api/v1/medicoes/', data)
+  },
+  updateMedicao(id, data) {
+    return api.patch(`/api/v1/medicoes/${id}/`, data)
+  },
+  deleteMedicao(id) {
+    return api.delete(`/api/v1/medicoes/${id}/`)
+  },
+  submeterMedicao(id) {
+    return api.post(`/api/v1/medicoes/${id}/submeter/`)
+  },
+  aprovarMedicao(id) {
+    return api.post(`/api/v1/medicoes/${id}/aprovar/`)
+  },
+  retornarMedicao(id, justificativa) {
+    return api.post(`/api/v1/medicoes/${id}/retornar/`, { justificativa })
+  },
+  reabrirMedicao(id) {
+    return api.post(`/api/v1/medicoes/${id}/reabrir/`)
+  },
+  uploadDocumentoMedicao(medicaoId, formData) {
+    return api.post(`/api/v1/medicoes/${medicaoId}/documentos/`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+  },
+  deleteDocumentoMedicao(docId) {
+    return api.delete(`/api/v1/medicoes/documentos/${docId}/`)
+  },
+
+  // Vistorias
+  getVistorias(params) {
+    return api.get('/api/v1/vistorias/', { params })
+  },
+  getVistoria(id) {
+    return api.get(`/api/v1/vistorias/${id}/`)
+  },
+  createVistoria(formData) {
+    return api.post('/api/v1/vistorias/', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+  },
+  updateVistoria(id, data) {
+    return api.patch(`/api/v1/vistorias/${id}/`, data)
+  },
+  deleteVistoria(id) {
+    return api.delete(`/api/v1/vistorias/${id}/`)
+  },
+  uploadFotoVistoria(vistoriaId, formData) {
+    return api.post(`/api/v1/vistorias/${vistoriaId}/fotos/`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+  },
+
+  // Documentos da Obra
+  getDocumentosObra(params) {
+    return api.get('/api/v1/documentos-obra/', { params })
+  },
+  uploadDocumentoObra(formData) {
+    return api.post('/api/v1/documentos-obra/', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+  },
+  deleteDocumentoObra(id) {
+    return api.delete(`/api/v1/documentos-obra/${id}/`)
+  },
+
   // Notificações
   getNotificacoesContador() {
     return api.get('/api/v1/notificacoes/contador/')
@@ -128,5 +258,8 @@ export default {
   },
   getObraPublicaDetalhe(id) {
     return api.get(`/api/v1/publico/obras/${id}/`)
+  },
+  getFotosPublicas(obraId) {
+    return api.get(`/api/v1/publico/obras/${obraId}/fotos/`)
   },
 }

@@ -17,20 +17,52 @@
         </div>
       </div>
 
-      <div class="row items-center q-gutter-sm">
+      <div class="row items-center q-gutter-xs">
+        <q-btn
+          color="primary"
+          icon="menu_book"
+          label="Diários"
+          unelevated
+          no-caps
+          :to="`/admin/obras/${obra.id}/diarios`"
+        />
+        <q-btn
+          color="primary"
+          icon="payments"
+          label="Medições"
+          unelevated
+          no-caps
+          :to="`/admin/obras/${obra.id}/medicoes`"
+        />
         <q-btn
           color="primary"
           icon="request_quote"
-          label="Planilha Orçamentária"
+          label="Orçamento"
           unelevated
           no-caps
           :to="`/admin/obras/${obra.id}/orcamento`"
         />
         <q-btn
           color="secondary"
-          icon="edit"
-          label="Editar Obra"
+          icon="photo_library"
+          label="Galeria"
           unelevated
+          no-caps
+          :to="`/admin/obras/${obra.id}/galeria`"
+        />
+        <q-btn
+          color="grey-8"
+          icon="folder"
+          label="Documentos"
+          unelevated
+          no-caps
+          :to="`/admin/obras/${obra.id}/documentos`"
+        />
+        <q-btn
+          outline
+          color="primary"
+          icon="edit"
+          label="Editar"
           no-caps
           :to="`/admin/obras/${obra.id}/editar`"
         />

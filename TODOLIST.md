@@ -191,25 +191,25 @@
 
 ### 5.3 Frontend — Diários
 
-- [ ] Criar `pages/DiariosList.vue`: feed/timeline com cards de diário
-  - [ ] Mostrar badge Visto/Não visto com data e nome do engenheiro
-  - [ ] Mostrar thumbnails de fotos
-  - [ ] Filtros por período e status de visualização
-- [ ] Criar `pages/DiarioPublicar.vue` (Empresa):
-  - [ ] Editor de texto rico (ou `<q-editor>`) para descrição
-  - [ ] Upload múltiplo com drag-and-drop (`QUploader`)
-  - [ ] Suporte a câmera no mobile (accept="image/*,video/*,audio/*")
-  - [ ] Checkboxes de colaboradores ativos da empresa
-  - [ ] Toggle "Foto pública/privada" por arquivo
-  - [ ] Preview de mídia antes de salvar
-- [ ] Criar `pages/DiarioDetalhe.vue`:
-  - [ ] Exibir descrição, fotos em galeria lightbox, vídeos, áudios
-  - [ ] Para Engenheiro: botão "Marcar como Visto" e área de comentários
-  - [ ] Exibir comentários existentes com autor e data
-- [ ] Criar `pages/GaleriaPage.vue`:
-  - [ ] Grid de fotos/vídeos com filtro por tipo, período
-  - [ ] Lightbox para visualização ampliada
-  - [ ] Identificar de qual diário/vistoria vem cada foto
+- [x] Criar `pages/DiariosList.vue`: feed/timeline com cards de diário
+  - [x] Mostrar badge Visto/Não visto com data e nome do engenheiro
+  - [x] Mostrar thumbnails de fotos
+  - [x] Filtros por período e status de visualização
+- [x] Criar `pages/DiarioPublicar.vue` (Empresa):
+  - [x] Editor de texto rico (ou `<q-editor>`) para descrição
+  - [x] Upload múltiplo com drag-and-drop (`QUploader`)
+  - [x] Suporte a câmera no mobile (accept="image/*,video/*,audio/*")
+  - [x] Checkboxes de colaboradores ativos da empresa
+  - [x] Toggle "Foto pública/privada" por arquivo
+  - [x] Preview de mídia antes de salvar
+- [x] Criar `pages/DiarioDetalhe.vue`:
+  - [x] Exibir descrição, fotos em galeria lightbox, vídeos, áudios
+  - [x] Para Engenheiro: botão "Marcar como Visto" e área de comentários
+  - [x] Exibir comentários existentes com autor e data
+- [x] Criar `pages/GaleriaPage.vue`:
+  - [x] Grid de fotos/vídeos com filtro por tipo, período
+  - [x] Lightbox para visualização ampliada
+  - [x] Identificar de qual diário/vistoria vem cada foto
 
 ---
 

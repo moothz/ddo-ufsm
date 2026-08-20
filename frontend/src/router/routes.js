@@ -53,6 +53,13 @@ const routes = [
       { path: 'obras/:id', component: () => import('pages/admin/ObraDetalhe.vue') },
       { path: 'obras/:id/editar', component: () => import('pages/admin/ObraForm.vue') },
       { path: 'obras/:id/orcamento', component: () => import('pages/OrcamentoPage.vue') },
+      { path: 'obras/:id/diarios', component: () => import('pages/DiariosList.vue') },
+      { path: 'obras/:id/diarios/:diarioId', component: () => import('pages/DiarioDetalhe.vue') },
+      { path: 'obras/:id/galeria', component: () => import('pages/GaleriaPage.vue') },
+      { path: 'obras/:id/medicoes', component: () => import('pages/MedicoesList.vue') },
+      { path: 'obras/:id/medicoes/:medicaoId', component: () => import('pages/MedicaoDetalhe.vue') },
+      { path: 'obras/:id/vistorias', component: () => import('pages/VistoriasList.vue') },
+      { path: 'obras/:id/documentos', component: () => import('pages/DocumentosObra.vue') },
       { path: 'engenheiros', component: () => import('pages/admin/EngenheirosList.vue') },
       { path: 'engenheiros/novo', component: () => import('pages/admin/EngenheirosForm.vue') },
       { path: 'engenheiros/:id/editar', component: () => import('pages/admin/EngenheirosForm.vue') },
@@ -70,6 +77,14 @@ const routes = [
     children: [
       { path: 'obras', component: () => import('pages/engenheiro/MinhasObras.vue') },
       { path: 'obras/:id/orcamento', component: () => import('pages/OrcamentoPage.vue') },
+      { path: 'obras/:id/diarios', component: () => import('pages/DiariosList.vue') },
+      { path: 'obras/:id/diarios/:diarioId', component: () => import('pages/DiarioDetalhe.vue') },
+      { path: 'obras/:id/galeria', component: () => import('pages/GaleriaPage.vue') },
+      { path: 'obras/:id/medicoes', component: () => import('pages/MedicoesList.vue') },
+      { path: 'obras/:id/medicoes/:medicaoId', component: () => import('pages/MedicaoDetalhe.vue') },
+      { path: 'obras/:id/vistorias', component: () => import('pages/VistoriasList.vue') },
+      { path: 'obras/:id/vistorias/nova', component: () => import('pages/VistoriaForm.vue') },
+      { path: 'obras/:id/documentos', component: () => import('pages/DocumentosObra.vue') },
     ]
   },
 
@@ -81,7 +96,38 @@ const routes = [
     children: [
       { path: 'obras', component: () => import('pages/empresa/MinhasObras.vue') },
       { path: 'obras/:id/orcamento', component: () => import('pages/OrcamentoPage.vue') },
+      { path: 'obras/:id/diarios', component: () => import('pages/DiariosList.vue') },
+      { path: 'obras/:id/diarios/publicar', component: () => import('pages/empresa/DiarioPublicar.vue') },
+      { path: 'obras/:id/diarios/:diarioId', component: () => import('pages/DiarioDetalhe.vue') },
+      { path: 'obras/:id/galeria', component: () => import('pages/GaleriaPage.vue') },
+      { path: 'obras/:id/medicoes', component: () => import('pages/MedicoesList.vue') },
+      { path: 'obras/:id/medicoes/nova', component: () => import('pages/MedicaoForm.vue') },
+      { path: 'obras/:id/medicoes/:medicaoId', component: () => import('pages/MedicaoDetalhe.vue') },
+      { path: 'obras/:id/medicoes/:medicaoId/editar', component: () => import('pages/MedicaoForm.vue') },
+      { path: 'obras/:id/vistorias', component: () => import('pages/VistoriasList.vue') },
+      { path: 'obras/:id/documentos', component: () => import('pages/DocumentosObra.vue') },
       { path: 'diarios/publicar', component: () => import('pages/empresa/DiarioPublicar.vue') },
+      { path: 'colaboradores', component: () => import('pages/ColaboradoresList.vue') },
+    ]
+  },
+
+  // Notificações (todos os autenticados)
+  {
+    path: '/notificacoes',
+    component: () => import('layouts/MainLayout.vue'),
+    meta: { requiresAuth: true },
+    children: [
+      { path: '', component: () => import('pages/NotificacoesPage.vue') }
+    ]
+  },
+
+  // Atalho Geral
+  {
+    path: '/app/obras/:id/galeria',
+    component: () => import('layouts/MainLayout.vue'),
+    meta: { requiresAuth: true },
+    children: [
+      { path: '', component: () => import('pages/GaleriaPage.vue') }
     ]
   },
 
