@@ -136,16 +136,16 @@
         <q-markup-table flat dense separator="cell" class="orcamento-table">
           <thead>
             <tr class="bg-grey-2 text-primary text-weight-bold">
-              <th class="text-left" style="width: 90px;">Item</th>
-              <th class="text-left" style="width: 110px;">Código/Banco</th>
-              <th class="text-left">Descrição do Serviço / Insumo</th>
-              <th class="text-center" style="width: 60px;">Und</th>
-              <th class="text-right" style="width: 90px;">Qtd.</th>
-              <th class="text-right" style="width: 120px;">V. Unitário (R$)</th>
-              <th class="text-right" style="width: 130px;">Total (R$)</th>
-              <th class="text-right" style="width: 100px;">M.O. Unit.</th>
-              <th class="text-right" style="width: 100px;">MAT. Unit.</th>
-              <th class="text-center" style="width: 80px;" v-if="podeEditar">Ações</th>
+              <th class="text-left col-item">Item</th>
+              <th class="text-left col-codigo">Código / Banco</th>
+              <th class="text-left col-descricao">Descrição do Serviço / Insumo</th>
+              <th class="text-center col-und">Und</th>
+              <th class="text-right col-qtd">Qtd.</th>
+              <th class="text-right col-unitario">V. Unit. (R$)</th>
+              <th class="text-right col-total">Total (R$)</th>
+              <th class="text-right col-mo">M.O. Unit.</th>
+              <th class="text-right col-mat">MAT. Unit.</th>
+              <th class="text-center col-acoes" v-if="podeEditar">Ações</th>
             </tr>
           </thead>
           <tbody>
@@ -157,36 +157,52 @@
                 'linha-filho': !item.eh_item_pai
               }"
             >
-              <!-- Código com indentação visual -->
-              <td class="text-left" :style="{ paddingLeft: getPaddingPorNivel(item.codigo) }">
+              <!-- Código com indentação visual compacta -->
+              <td class="text-left col-item" :style="{ paddingLeft: getPaddingPorNivel(item.codigo) }">
                 <span :class="{ 'text-primary text-weight-bolder': item.eh_item_pai }">
                   {{ item.codigo }}
                 </span>
               </td>
 
               <!-- Código Composição / Banco -->
-              <td class="text-left text-caption">
-                <span v-if="item.codigo_composicao">{{ item.codigo_composicao }}</span>
-                <span v-if="item.banco" class="text-grey-6 block">({{ item.banco }})</span>
+              <td class="text-left text-caption col-codigo">
+                <span v-if="item.codigo_composicao" class="text-weight-medium">{{ item.codigo_composicao }}</span>
+                <span v-if="item.banco" class="text-grey-6 block text-caption">({{ item.banco }})</span>
               </td>
 
-              <!-- Descrição -->
-              <td class="text-left">
-                <div :class="{ 'text-weight-bold text-primary': item.eh_item_pai }">
-                  {{ item.descricao }}
+              <!-- Descrição com quebra de linha e Tooltip personalizada -->
+              <td class="text-left col-descricao">
+                <div
+                  :class="{ 'text-weight-bold text-primary': item.eh_item_pai }"
+                  class="descricao-wrapper"
+                >
+                  <span class="descricao-texto">{{ item.descricao }}</span>
+                  <q-tooltip
+                    v-if="item.descricao"
+                    class="bg-primary text-white text-body2 shadow-4 q-pa-sm"
+                    style="max-width: 500px; font-size: 12.5px; line-height: 1.45;"
+                    anchor="top middle"
+                    self="bottom middle"
+                    :offset="[0, 8]"
+                  >
+                    <div class="text-weight-bold text-blue-2 q-mb-xs">
+                      Item {{ item.codigo }} {{ item.codigo_composicao ? `— ${item.codigo_composicao}` : '' }}
+                    </div>
+                    <div>{{ item.descricao }}</div>
+                  </q-tooltip>
                 </div>
               </td>
 
               <!-- Unidade -->
-              <td class="text-center text-caption">{{ item.unidade || '-' }}</td>
+              <td class="text-center text-caption col-und">{{ item.unidade || '-' }}</td>
 
               <!-- Quantidade Contratada -->
-              <td class="text-right">
+              <td class="text-right col-qtd">
                 {{ item.eh_item_pai ? '' : formatNumero(item.quantidade_contratada) }}
               </td>
 
               <!-- Valor Unitário (com indicador de reajuste se ativo) -->
-              <td class="text-right">
+              <td class="text-right col-unitario">
                 <template v-if="!item.eh_item_pai">
                   <span>{{ formatMoeda(item.valor_unitario_reajustado) }}</span>
                   <q-icon
@@ -202,22 +218,22 @@
               </td>
 
               <!-- Total do Item -->
-              <td class="text-right text-weight-bold" :class="item.eh_item_pai ? 'text-primary' : ''">
+              <td class="text-right text-weight-bold col-total" :class="item.eh_item_pai ? 'text-primary' : ''">
                 {{ formatMoeda(item.valor_total_reajustado) }}
               </td>
 
               <!-- Mão de Obra -->
-              <td class="text-right text-caption text-grey-8">
+              <td class="text-right text-caption text-grey-8 col-mo">
                 {{ item.eh_item_pai || item.valor_unitario_mo == 0 ? '-' : formatMoeda(item.valor_unitario_mo) }}
               </td>
 
               <!-- Material -->
-              <td class="text-right text-caption text-grey-8">
+              <td class="text-right text-caption text-grey-8 col-mat">
                 {{ item.eh_item_pai || item.valor_unitario_mat == 0 ? '-' : formatMoeda(item.valor_unitario_mat) }}
               </td>
 
               <!-- Ações -->
-              <td class="text-center q-gutter-xs" v-if="podeEditar">
+              <td class="text-center col-acoes q-gutter-xs" v-if="podeEditar">
                 <q-btn
                   flat
                   round
@@ -548,9 +564,9 @@ async function carregarOrcamento() {
 }
 
 function getPaddingPorNivel(codigo) {
-  if (!codigo) return '8px'
+  if (!codigo) return '6px'
   const dots = (codigo.match(/\./g) || []).length
-  return `${8 + dots * 16}px`
+  return `${6 + dots * 6}px`
 }
 
 function abrirModalImportar() {
@@ -564,22 +580,13 @@ async function executarImportacao() {
   try {
     const formData = new FormData()
     formData.append('arquivo', arquivoExcel.value)
-    if (orcamento.value) {
-      formData.append('substituir', 'true')
-    }
-
-    const res = await apiService.importarOrcamento(obraId.value, formData, { substituir: true })
-    $q.notify({
-      type: 'positive',
-      message: res.data?.mensagem || 'Orçamento importado com sucesso!',
-    })
+    await apiService.importarOrcamento(obraId.value, formData)
+    $q.notify({ type: 'positive', message: 'Orçamento importado com sucesso!' })
     modalImportarAberto.value = false
     await carregarOrcamento()
   } catch (e) {
-    $q.notify({
-      type: 'negative',
-      message: e.response?.data?.detail || 'Erro ao importar planilha de orçamento.',
-    })
+    const msg = e.response?.data?.detail || e.response?.data?.error || 'Erro ao importar planilha.'
+    $q.notify({ type: 'negative', message: msg })
   } finally {
     importando.value = false
   }
@@ -643,10 +650,9 @@ async function salvarItemEdicao() {
 
 function confirmarExclusaoItem(item) {
   $q.dialog({
-    title: 'Excluir Item do Orçamento',
-    message: `Tem certeza que deseja excluir o item ${item.codigo} - ${item.descricao}?`,
-    cancel: { label: 'Cancelar', flat: true },
-    ok: { label: 'Excluir', color: 'negative' },
+    title: 'Confirmar Exclusão',
+    message: `Deseja realmente excluir o item ${item.codigo} - ${item.descricao}?`,
+    cancel: true,
     persistent: true,
   }).onOk(async () => {
     try {
@@ -694,11 +700,101 @@ onMounted(async () => {
 
 <style scoped>
 .table-responsive {
+  width: 100%;
   overflow-x: auto;
 }
+
+.orcamento-table {
+  width: 100%;
+  table-layout: auto;
+}
+
 .orcamento-table th {
   white-space: nowrap;
+  font-size: 11.5px;
+  padding: 8px 6px;
+  background-color: #f1f5f9;
+  letter-spacing: -0.2px;
 }
+
+.orcamento-table td {
+  padding: 6px 6px;
+  font-size: 12.5px;
+  vertical-align: middle;
+}
+
+.col-item {
+  width: 60px;
+  min-width: 48px;
+  max-width: 65px;
+  white-space: nowrap;
+}
+
+.col-codigo {
+  width: 90px;
+  min-width: 80px;
+  max-width: 105px;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+
+.col-descricao {
+  white-space: normal !important;
+  word-break: break-word;
+  min-width: 240px;
+}
+
+.descricao-wrapper {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.col-und {
+  width: 45px;
+  min-width: 40px;
+  max-width: 50px;
+  white-space: nowrap;
+}
+
+.col-qtd {
+  width: 75px;
+  min-width: 65px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.col-unitario {
+  width: 105px;
+  min-width: 95px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.col-total {
+  width: 115px;
+  min-width: 105px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.col-mo, .col-mat {
+  width: 80px;
+  min-width: 70px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.col-acoes {
+  width: 70px;
+  min-width: 65px;
+  white-space: nowrap;
+}
+
 .linha-pai {
   border-top: 2px solid #21376b;
   border-bottom: 2px solid #21376b;
