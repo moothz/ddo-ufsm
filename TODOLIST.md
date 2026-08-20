@@ -395,38 +395,38 @@
 
 ### 10.1 Backend — Infraestrutura
 
-- [ ] Instalar dependências do sistema no `Dockerfile` do backend: `pango`, `cairo`, `gdk-pixbuf`, `libffi` (necessárias para WeasyPrint)
-- [ ] Criar `relatorios/` app com `templates/relatorios/` e `views.py`
-- [ ] Criar função helper `gerar_pdf(template_name, contexto, nome_arquivo)` que retorna `HttpResponse` com Content-Type `application/pdf`
-- [ ] Criar `base_relatorio.html` com: brasão UFSM no header, dados da obra, data de geração, rodapé com paginação CSS (`@page`)
+- [x] Instalar dependências do sistema no `Dockerfile` do backend: `pango`, `cairo`, `gdk-pixbuf`, `libffi` (necessárias para WeasyPrint)
+- [x] Criar `relatorios/` app com `templates/relatorios/` e `views.py`
+- [x] Criar função helper `gerar_pdf(template_name, contexto, nome_arquivo)` que retorna `HttpResponse` com Content-Type `application/pdf`
+- [x] Criar `base_relatorio.html` com: brasão UFSM no header, dados da obra, data de geração, rodapé com paginação CSS (`@page`)
 
 ### 10.2 Templates de PDF
 
-- [ ] Criar `diario_obras.html`:
-  - [ ] Capa com dados da obra e período
-  - [ ] Para cada diário: data, descrição, colaboradores presentes, fotos (inline base64), comentários e data/engenheiro do visto
-- [ ] Criar `vistoria.html`:
-  - [ ] Dados da vistoria: data, engenheiro, clima, descrição
-  - [ ] Grid de fotos
-- [ ] Criar `medicao_resumo.html`:
-  - [ ] Tabela com todas as medições: número, data, valor, status, data aprovação
-  - [ ] Tabela de orçamento acumulado com quantidades por medição e saldo
-- [ ] Criar `orcamento_acumulado.html`:
-  - [ ] Tabela hierárquica do orçamento com colunas de cada medição aprovada e saldo restante
-  - [ ] Nota de rodapé sobre reajuste se aplicável
+- [x] Criar `diario_obras.html`:
+  - [x] Capa com dados da obra e período
+  - [x] Para cada diário: data, descrição, colaboradores presentes, fotos (inline base64), comentários e data/engenheiro do visto
+- [x] Criar `vistoria.html`:
+  - [x] Dados da vistoria: data, engenheiro, clima, descrição
+  - [x] Grid de fotos
+- [x] Criar `medicao_resumo.html`:
+  - [x] Tabela com todas as medições: número, data, valor, status, data aprovação
+  - [x] Tabela de orçamento acumulado com quantidades por medição e saldo
+- [x] Criar `orcamento_acumulado.html`:
+  - [x] Tabela hierárquica do orçamento com colunas de cada medição aprovada e saldo restante
+  - [x] Nota de rodapé sobre reajuste se aplicável
 
 ### 10.3 Backend — Endpoints de PDF
 
-- [ ] `GET /api/v1/obras/{id}/relatorios/diario-obras/` (aceitar `?data_inicio=&data_fim=`)
-- [ ] `GET /api/v1/obras/{id}/relatorios/medicoes/`
-- [ ] `GET /api/v1/obras/{id}/relatorios/orcamento/`
-- [ ] `GET /api/v1/vistorias/{id}/relatorios/`
+- [x] `GET /api/v1/obras/{id}/relatorios/diario-obras/` (aceitar `?data_inicio=&data_fim=`)
+- [x] `GET /api/v1/obras/{id}/relatorios/medicoes/`
+- [x] `GET /api/v1/obras/{id}/relatorios/orcamento/`
+- [x] `GET /api/v1/vistorias/{id}/relatorios/`
 
 ### 10.4 Frontend — Botões de Exportação
 
-- [ ] Adicionar botão "Exportar PDF" nas páginas: Diários, Medições, Orçamento, Vistoria
-- [ ] Usar `window.open(url)` ou `<a :href="url" target="_blank">` para download
-- [ ] Adicionar seletor de período no modal de exportação do Diário de Obras
+- [x] Adicionar botão "Exportar PDF" nas páginas: Diários, Medições, Orçamento, Vistoria
+- [x] Usar `window.open(url)` ou `<a :href="url" target="_blank">` para download
+- [x] Adicionar seletor de período no modal de exportação do Diário de Obras
 
 ---
 
