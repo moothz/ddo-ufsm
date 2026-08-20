@@ -272,21 +272,21 @@
 
 ### 7.2 Backend — API de Vistorias
 
-- [ ] Criar serializer `VistoriaSerializer` com fotos aninhadas
-- [ ] Criar `VistoriaViewSet`
-  - [ ] Engenheiro vinculado: pode criar e editar
-  - [ ] Empresa vinculada: pode visualizar
-- [ ] Criar endpoints de fotos: `GET/POST /api/v1/vistorias/{id}/fotos/`
-- [ ] Upload de fotos para MinIO em `vistorias/{obra_id}/{vistoria_id}/`
-- [ ] Ao criar vistoria: disparar notificação para empresa
+- [x] Criar serializer `VistoriaSerializer` com fotos aninhadas
+- [x] Criar `VistoriaViewSet`
+  - [x] Engenheiro vinculado: pode criar e editar
+  - [x] Empresa vinculada: pode visualizar
+- [x] Criar endpoints de fotos: `GET/POST /api/v1/vistorias/{id}/fotos/`
+- [x] Upload de fotos para MinIO em `vistorias/{obra_id}/{vistoria_id}/`
+- [x] Ao criar vistoria: disparar notificação para empresa
 
 ### 7.3 Backend — API de Documentos da Obra
 
-- [ ] Criar serializer `DocumentoObraSerializer`
-- [ ] Criar `DocumentoObraViewSet`
-  - [ ] PROINFRA e Engenheiro vinculado: podem criar e deletar
-  - [ ] Empresa vinculada: pode visualizar
-- [ ] Upload para MinIO em `obras/{obra_id}/documentos/`
+- [x] Criar serializer `DocumentoObraSerializer`
+- [x] Criar `DocumentoObraViewSet`
+  - [x] PROINFRA e Engenheiro vinculado: podem criar e deletar
+  - [x] Empresa vinculada: pode visualizar
+- [x] Upload para MinIO em `obras/{obra_id}/documentos/`
 
 ### 7.4 Frontend — Vistorias
 

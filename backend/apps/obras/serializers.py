@@ -219,3 +219,35 @@ class VincularEngenheiroSerializer(serializers.Serializer):
         if not Engenheiro.objects.filter(id=value).exists():
             raise serializers.ValidationError('Engenheiro não encontrado.')
         return value
+
+
+class DocumentoObraSerializer(serializers.ModelSerializer):
+    tipo_display = serializers.CharField(source='get_tipo_display', read_only=True)
+    criado_por_nome = serializers.CharField(source='criado_por.nome', read_only=True)
+    arquivo_url = serializers.SerializerMethodField()
+
+    class Meta:
+        from .models import DocumentoObra
+        model = DocumentoObra
+        fields = [
+            'id',
+            'obra',
+            'titulo',
+            'arquivo',
+            'arquivo_url',
+            'tipo',
+            'tipo_display',
+            'criado_por',
+            'criado_por_nome',
+            'criado_em',
+            'atualizado_em',
+        ]
+        read_only_fields = ['id', 'criado_por', 'criado_em', 'atualizado_em']
+
+    def get_arquivo_url(self, obj):
+        if obj.arquivo:
+            request = self.context.get('request')
+            if request:
+                return request.build_absolute_uri(obj.arquivo.url)
+            return obj.arquivo.url
+        return None

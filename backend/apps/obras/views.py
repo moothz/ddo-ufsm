@@ -146,3 +146,59 @@ class ObraViewSet(viewsets.ModelViewSet):
             'obras_alerta_diario': 0,
             'obras_recentes': obras_recentes,
         })
+
+
+class DocumentoObraViewSet(viewsets.ModelViewSet):
+    """
+    API de Documentos Gerais da Obra (Contratos, Aditivos, Projetos).
+    - PROINFRA e Engenheiro vinculado: criam e deletam.
+    - Empresa vinculada: pode visualizar e baixar.
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_serializer_class(self):
+        from .serializers import DocumentoObraSerializer
+        return DocumentoObraSerializer
+
+    def get_queryset(self):
+        from .models import DocumentoObra
+        user = self.request.user
+        qs = DocumentoObra.objects.select_related('obra', 'criado_por').all()
+
+        if user.tipo == 'empresa' and hasattr(user, 'empresa'):
+            qs = qs.filter(obra__empresa=user.empresa)
+
+        obra_param = self.request.query_params.get('obra') or self.request.query_params.get('obra_id')
+        if obra_param:
+            if obra_param.isdigit():
+                qs = qs.filter(obra_id=int(obra_param))
+            else:
+                qs = qs.filter(obra__id_obra=obra_param)
+
+        tipo = self.request.query_params.get('tipo')
+        if tipo:
+            qs = qs.filter(tipo=tipo)
+
+        return qs
+
+    def perform_create(self, serializer):
+        user = self.request.user
+        obra = serializer.validated_data.get('obra')
+
+        if user.tipo == 'empresa':
+            raise PermissionDenied('Apenas engenheiros fiscais e PROINFRA podem adicionar documentos gerais à obra.')
+        elif user.tipo == 'engenheiro' and hasattr(user, 'engenheiro'):
+            if not obra.engenheiros.filter(id=user.engenheiro.id).exists():
+                raise PermissionDenied('Você não é fiscal vinculado a esta obra.')
+
+        serializer.save(criado_por=user)
+
+    def perform_destroy(self, instance):
+        user = self.request.user
+        if user.tipo == 'empresa':
+            raise PermissionDenied('Permissão negada.')
+        elif user.tipo == 'engenheiro' and hasattr(user, 'engenheiro'):
+            if not instance.obra.engenheiros.filter(id=user.engenheiro.id).exists():
+                raise PermissionDenied('Permissão negada.')
+
+        instance.delete()
