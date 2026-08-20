@@ -1,0 +1,188 @@
+<template>
+  <q-page class="q-pa-md q-pa-md-lg">
+    <div class="row justify-between items-center q-mb-lg">
+      <div>
+        <h1 class="text-h5 text-weight-bold text-primary q-ma-none">Empresas Contratadas</h1>
+        <div class="text-caption text-grey-7">Gestão de construtoras e empresas executoras de obras</div>
+      </div>
+      <q-btn
+        color="primary"
+        icon="add"
+        label="Nova Empresa"
+        unelevated
+        no-caps
+        to="/admin/empresas/nova"
+      />
+    </div>
+
+    <!-- Filtros e Busca -->
+    <q-card class="card-rounded shadow-1 q-mb-md">
+      <q-card-section class="q-py-sm">
+        <div class="row q-col-gutter-md items-center">
+          <div class="col-12 col-md-6">
+            <q-input
+              v-model="filtroTexto"
+              dense
+              outlined
+              placeholder="Buscar por razão social, nome fantasia, CNPJ ou e-mail..."
+              clearable
+            >
+              <template v-slot:prepend><q-icon name="search" /></template>
+            </q-input>
+          </div>
+          <div class="col-12 col-md-6 text-right">
+            <q-btn flat icon="refresh" label="Atualizar" color="primary" no-caps @click="carregarEmpresas" :loading="loading" />
+          </div>
+        </div>
+      </q-card-section>
+    </q-card>
+
+    <!-- Tabela de Empresas -->
+    <q-card class="card-rounded shadow-1">
+      <q-table
+        :rows="empresasFiltradas"
+        :columns="columns"
+        row-key="id"
+        :loading="loading"
+        no-data-label="Nenhuma empresa encontrada."
+        :pagination="{ rowsPerPage: 15 }"
+        class="no-shadow"
+      >
+        <!-- Coluna CNPJ -->
+        <template v-slot:body-cell-cnpj="props">
+          <q-td :props="props">
+            <span class="text-weight-bold">{{ formatCnpj(props.row.cnpj) }}</span>
+          </q-td>
+        </template>
+
+        <!-- Status Ativo -->
+        <template v-slot:body-cell-ativo="props">
+          <q-td :props="props" class="text-center">
+            <q-btn
+              flat
+              dense
+              no-caps
+              :color="props.row.ativo ? 'positive' : 'negative'"
+              :label="props.row.ativo ? 'Ativa' : 'Inativa'"
+              :icon="props.row.ativo ? 'check_circle' : 'block'"
+              @click="toggleAtivo(props.row)"
+            >
+              <q-tooltip>Clique para {{ props.row.ativo ? 'desativar' : 'ativar' }}</q-tooltip>
+            </q-btn>
+          </q-td>
+        </template>
+
+        <!-- Ações -->
+        <template v-slot:body-cell-acoes="props">
+          <q-td :props="props" class="text-center q-gutter-xs">
+            <q-btn
+              flat
+              round
+              dense
+              color="secondary"
+              icon="edit"
+              :to="`/admin/empresas/${props.row.id}/editar`"
+            >
+              <q-tooltip>Editar Empresa</q-tooltip>
+            </q-btn>
+            <q-btn
+              flat
+              round
+              dense
+              color="negative"
+              icon="delete"
+              @click="confirmarExclusao(props.row)"
+            >
+              <q-tooltip>Excluir Empresa</q-tooltip>
+            </q-btn>
+          </q-td>
+        </template>
+      </q-table>
+    </q-card>
+  </q-page>
+</template>
+
+<script setup>
+import { ref, computed, onMounted } from 'vue'
+import apiService from 'src/services/api'
+import { useQuasar } from 'quasar'
+
+const $q = useQuasar()
+const loading = ref(false)
+const empresas = ref([])
+const filtroTexto = ref('')
+
+const columns = [
+  { name: 'razao_social', label: 'Razão Social / Nome', field: row => row.razao_social || row.nome, align: 'left', sortable: true },
+  { name: 'cnpj', label: 'CNPJ (Login)', field: 'cnpj', align: 'left', sortable: true },
+  { name: 'email', label: 'E-mail', field: 'email', align: 'left', sortable: true },
+  { name: 'ativo', label: 'Status', field: 'ativo', align: 'center', sortable: true },
+  { name: 'acoes', label: 'Ações', align: 'center' },
+]
+
+const empresasFiltradas = computed(() => {
+  if (!filtroTexto.value) return empresas.value
+  const q = filtroTexto.value.toLowerCase()
+  return empresas.value.filter(e =>
+    (e.nome && e.nome.toLowerCase().includes(q)) ||
+    (e.razao_social && e.razao_social.toLowerCase().includes(q)) ||
+    (e.cnpj && e.cnpj.includes(q)) ||
+    (e.email && e.email.toLowerCase().includes(q))
+  )
+})
+
+async function carregarEmpresas() {
+  loading.value = true
+  try {
+    const res = await apiService.getEmpresas()
+    empresas.value = res.data.results || res.data
+  } catch (e) {
+    $q.notify({ type: 'negative', message: 'Erro ao carregar lista de empresas.' })
+  } finally {
+    loading.value = false
+  }
+}
+
+function formatCnpj(cnpj) {
+  if (!cnpj || cnpj.length !== 14) return cnpj || ''
+  return cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5')
+}
+
+async function toggleAtivo(emp) {
+  try {
+    const res = await apiService.toggleAtivoEmpresa(emp.id)
+    emp.ativo = res.data.ativo
+    $q.notify({
+      type: 'positive',
+      message: res.data.mensagem || `Empresa ${emp.ativo ? 'ativada' : 'desativada'} com sucesso.`,
+    })
+  } catch (e) {
+    $q.notify({ type: 'negative', message: 'Erro ao alterar status da empresa.' })
+  }
+}
+
+function confirmarExclusao(emp) {
+  $q.dialog({
+    title: 'Excluir Empresa',
+    message: `Tem certeza que deseja excluir o cadastro da empresa ${emp.razao_social || emp.nome} (CNPJ: ${formatCnpj(emp.cnpj)})?`,
+    cancel: { label: 'Cancelar', flat: true },
+    ok: { label: 'Excluir', color: 'negative' },
+    persistent: true,
+  }).onOk(async () => {
+    try {
+      await apiService.deleteEmpresa(emp.id)
+      $q.notify({ type: 'positive', message: 'Empresa excluída com sucesso.' })
+      carregarEmpresas()
+    } catch (e) {
+      $q.notify({
+        type: 'negative',
+        message: e.response?.data?.detail || 'Erro ao excluir empresa. Verifique se há obras vinculadas.',
+      })
+    }
+  })
+}
+
+onMounted(() => {
+  carregarEmpresas()
+})
+</script>

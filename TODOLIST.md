@@ -114,14 +114,14 @@
 
 ### 3.3 Frontend — Páginas PROINFRA
 
-- [ ] Criar `pages/admin/ObrasList.vue`: tabela de obras com status badge, filtros, botão "Nova Obra"
-- [ ] Criar `pages/admin/ObraForm.vue`: formulário de criação/edição de obra
-- [ ] Criar `pages/admin/EngenheirosList.vue`: tabela com ações de ativar/desativar
-- [ ] Criar `pages/admin/EngenheirosForm.vue`: formulário de cadastro de engenheiro (SIAPE + senha)
-- [ ] Criar `pages/admin/EmpresasList.vue`: tabela com ações de ativar/desativar
-- [ ] Criar `pages/admin/EmpresasForm.vue`: formulário de cadastro de empresa (CNPJ + senha)
-- [ ] Criar `pages/admin/ObraDetalhe.vue`: detalhes da obra + vincular/desvincular engenheiros
-- [ ] Implementar navegação no `MainLayout.vue` sidebar para PROINFRA
+- [x] Criar `pages/admin/ObrasList.vue`: tabela de obras com status badge, filtros, botão "Nova Obra"
+- [x] Criar `pages/admin/ObraForm.vue`: formulário de criação/edição de obra
+- [x] Criar `pages/admin/EngenheirosList.vue`: tabela com ações de ativar/desativar
+- [x] Criar `pages/admin/EngenheirosForm.vue`: formulário de cadastro de engenheiro (SIAPE + senha)
+- [x] Criar `pages/admin/EmpresasList.vue`: tabela com ações de ativar/desativar
+- [x] Criar `pages/admin/EmpresasForm.vue`: formulário de cadastro de empresa (CNPJ + senha)
+- [x] Criar `pages/admin/ObraDetalhe.vue`: detalhes da obra + vincular/desvincular engenheiros
+- [x] Implementar navegação no `MainLayout.vue` sidebar para PROINFRA
 
 ---
 

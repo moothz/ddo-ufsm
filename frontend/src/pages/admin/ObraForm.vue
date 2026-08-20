@@ -1,0 +1,459 @@
+<template>
+  <q-page class="q-pa-md q-pa-md-lg">
+    <div class="row items-center justify-between q-mb-lg">
+      <div class="row items-center q-gutter-sm">
+        <q-btn flat round icon="arrow_back" color="primary" to="/admin/obras" />
+        <div>
+          <h1 class="text-h5 text-weight-bold text-primary q-ma-none">
+            {{ isEdit ? 'Editar Obra' : 'Cadastrar Nova Obra' }}
+          </h1>
+          <div class="text-caption text-grey-7">
+            {{ isEdit ? `Atualização dos dados da obra ${form.id_obra || ''}` : 'Preencha as informações contratuais e técnicas da obra' }}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <q-form @submit="salvarObra" class="q-gutter-md">
+      <div class="row q-col-gutter-lg">
+        <!-- Coluna Esquerda: Dados Principais e Contrato -->
+        <div class="col-12 col-md-7">
+          <q-card class="card-rounded shadow-1 q-mb-lg">
+            <q-card-section>
+              <div class="text-subtitle1 text-weight-bold text-primary row items-center q-gutter-sm">
+                <q-icon name="description" size="22px" />
+                <span>Dados Contratuais e Descrição</span>
+              </div>
+            </q-card-section>
+            <q-separator />
+            <q-card-section class="q-gutter-md">
+              <div class="row q-col-gutter-md">
+                <div class="col-12 col-sm-8">
+                  <q-input
+                    v-model="form.nome"
+                    label="Nome / Título da Obra *"
+                    outlined
+                    dense
+                    lazy-rules
+                    :rules="[val => !!val || 'Informe o nome ou título da obra']"
+                    placeholder="Ex: Reforma do Prédio 10 - CE"
+                  />
+                </div>
+                <div class="col-12 col-sm-4">
+                  <q-input
+                    v-model="form.id_obra"
+                    label="ID da Obra (opcional)"
+                    outlined
+                    dense
+                    placeholder="Ex: 001/2026 (auto)"
+                    hint="Deixe vazio para gerar automaticamente"
+                  />
+                </div>
+              </div>
+
+              <div class="row q-col-gutter-md">
+                <div class="col-12 col-sm-6">
+                  <q-input
+                    v-model="form.numero_contrato"
+                    label="Número do Contrato *"
+                    outlined
+                    dense
+                    lazy-rules
+                    :rules="[val => !!val || 'Informe o número do contrato']"
+                    placeholder="Ex: 079/2025"
+                  />
+                </div>
+                <div class="col-12 col-sm-6">
+                  <q-input
+                    v-model="form.numero_processo"
+                    label="Número do Processo *"
+                    outlined
+                    dense
+                    lazy-rules
+                    :rules="[val => !!val || 'Informe o número do processo']"
+                    placeholder="Ex: 23081.012345/2025-10"
+                  />
+                </div>
+              </div>
+
+              <q-input
+                v-model="form.objeto_contratado"
+                type="textarea"
+                rows="3"
+                label="Objeto Contratado *"
+                outlined
+                dense
+                lazy-rules
+                :rules="[val => !!val || 'Descreva o objeto contratado']"
+                placeholder="Descrição detalhada do objeto da licitação/contrato..."
+              />
+
+              <q-input
+                v-model="form.endereco"
+                type="textarea"
+                rows="2"
+                label="Endereço / Localização da Obra *"
+                outlined
+                dense
+                lazy-rules
+                :rules="[val => !!val || 'Informe o endereço da obra']"
+                placeholder="Ex: Campus Camobi - Av. Roraima nº 1000, Prédio 10"
+              />
+            </q-card-section>
+          </q-card>
+
+          <q-card class="card-rounded shadow-1">
+            <q-card-section>
+              <div class="text-subtitle1 text-weight-bold text-primary row items-center q-gutter-sm">
+                <q-icon name="payments" size="22px" />
+                <span>Valores, Área e Prazos</span>
+              </div>
+            </q-card-section>
+            <q-separator />
+            <q-card-section class="q-gutter-md">
+              <div class="row q-col-gutter-md">
+                <div class="col-12 col-sm-6">
+                  <q-input
+                    v-model="form.valor_contrato"
+                    type="number"
+                    step="0.01"
+                    label="Valor do Contrato (R$) *"
+                    outlined
+                    dense
+                    lazy-rules
+                    :rules="[val => val !== '' && val !== null && Number(val) >= 0 || 'Informe um valor válido']"
+                  >
+                    <template v-slot:prepend><span class="text-caption text-grey-7">R$</span></template>
+                  </q-input>
+                </div>
+                <div class="col-12 col-sm-6">
+                  <q-input
+                    v-model="form.area_total"
+                    type="number"
+                    step="0.01"
+                    label="Área Total (m²) *"
+                    outlined
+                    dense
+                    lazy-rules
+                    :rules="[val => val !== '' && val !== null && Number(val) >= 0 || 'Informe a área em m²']"
+                  >
+                    <template v-slot:append><span class="text-caption text-grey-7">m²</span></template>
+                  </q-input>
+                </div>
+              </div>
+
+              <div class="row q-col-gutter-md">
+                <div class="col-12 col-sm-6">
+                  <q-input
+                    v-model="form.data_inicio"
+                    type="date"
+                    label="Data de Início"
+                    outlined
+                    dense
+                    stack-label
+                  />
+                </div>
+                <div class="col-12 col-sm-6">
+                  <q-input
+                    v-model="form.previsao_termino"
+                    type="date"
+                    label="Previsão de Término"
+                    outlined
+                    dense
+                    stack-label
+                  />
+                </div>
+              </div>
+
+              <div class="row q-col-gutter-md">
+                <div class="col-12 col-sm-6">
+                  <q-input
+                    v-model.number="form.numero_aditivos"
+                    type="number"
+                    min="0"
+                    label="Número de Aditivos"
+                    outlined
+                    dense
+                  />
+                </div>
+                <div class="col-12 col-sm-6">
+                  <q-input
+                    v-model.number="form.limiar_alerta_dias"
+                    type="number"
+                    min="1"
+                    label="Limiar Alerta Sem Diário (dias)"
+                    outlined
+                    dense
+                    hint="Dispara alerta após N dias sem publicação"
+                  />
+                </div>
+              </div>
+            </q-card-section>
+          </q-card>
+        </div>
+
+        <!-- Coluna Direita: Vínculos e Status -->
+        <div class="col-12 col-md-5">
+          <q-card class="card-rounded shadow-1 q-mb-lg">
+            <q-card-section>
+              <div class="text-subtitle1 text-weight-bold text-primary row items-center q-gutter-sm">
+                <q-icon name="toggle_on" size="22px" />
+                <span>Status da Obra</span>
+              </div>
+            </q-card-section>
+            <q-separator />
+            <q-card-section>
+              <q-select
+                v-model="form.status"
+                :options="statusOptions"
+                label="Status da Obra *"
+                outlined
+                dense
+                emit-value
+                map-options
+              />
+            </q-card-section>
+          </q-card>
+
+          <q-card class="card-rounded shadow-1 q-mb-lg">
+            <q-card-section>
+              <div class="text-subtitle1 text-weight-bold text-primary row items-center q-gutter-sm">
+                <q-icon name="business" size="22px" />
+                <span>Empresa Contratada *</span>
+              </div>
+              <div class="text-caption text-grey-6">Empresa executora responsável pela obra</div>
+            </q-card-section>
+            <q-separator />
+            <q-card-section>
+              <q-select
+                v-model="form.empresa"
+                :options="empresasOptions"
+                label="Selecione a Empresa *"
+                outlined
+                dense
+                emit-value
+                map-options
+                lazy-rules
+                :rules="[val => !!val || 'Selecione a empresa executora']"
+                :loading="loadingEmpresas"
+              >
+                <template v-slot:no-option>
+                  <q-item>
+                    <q-item-section class="text-grey">Nenhuma empresa cadastrada</q-item-section>
+                  </q-item>
+                </template>
+              </q-select>
+            </q-card-section>
+          </q-card>
+
+          <q-card class="card-rounded shadow-1">
+            <q-card-section>
+              <div class="text-subtitle1 text-weight-bold text-primary row items-center q-gutter-sm">
+                <q-icon name="engineering" size="22px" />
+                <span>Engenheiros Fiscais</span>
+              </div>
+              <div class="text-caption text-grey-6">Engenheiros da PROINFRA vinculados à fiscalização</div>
+            </q-card-section>
+            <q-separator />
+            <q-card-section>
+              <q-select
+                v-model="form.engenheiros"
+                :options="engenheirosOptions"
+                label="Selecione os Engenheiros"
+                outlined
+                dense
+                multiple
+                use-chips
+                emit-value
+                map-options
+                :loading="loadingEngenheiros"
+              >
+                <template v-slot:no-option>
+                  <q-item>
+                    <q-item-section class="text-grey">Nenhum engenheiro cadastrado</q-item-section>
+                  </q-item>
+                </template>
+              </q-select>
+            </q-card-section>
+          </q-card>
+        </div>
+      </div>
+
+      <!-- Botões de Ação -->
+      <div class="row justify-end q-gutter-md q-mt-lg">
+        <q-btn flat label="Cancelar" to="/admin/obras" no-caps />
+        <q-btn
+          type="submit"
+          color="primary"
+          icon="save"
+          :label="isEdit ? 'Salvar Alterações' : 'Cadastrar Obra'"
+          unelevated
+          no-caps
+          :loading="saving"
+        />
+      </div>
+    </q-form>
+  </q-page>
+</template>
+
+<script setup>
+import { ref, reactive, computed, onMounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import apiService from 'src/services/api'
+import { useQuasar } from 'quasar'
+
+const $q = useQuasar()
+const route = useRoute()
+const router = useRouter()
+
+const isEdit = computed(() => !!route.params.id)
+const saving = ref(false)
+const loadingEmpresas = ref(false)
+const loadingEngenheiros = ref(false)
+
+const empresasOptions = ref([])
+const engenheirosOptions = ref([])
+
+const statusOptions = [
+  { label: 'Ativa', value: 'ativa' },
+  { label: 'Paralisada', value: 'paralisada' },
+  { label: 'Concluída', value: 'concluida' },
+  { label: 'Cancelada', value: 'cancelada' },
+]
+
+const form = reactive({
+  nome: '',
+  id_obra: '',
+  numero_contrato: '',
+  numero_processo: '',
+  objeto_contratado: '',
+  endereco: '',
+  area_total: '',
+  valor_contrato: '',
+  data_inicio: '',
+  previsao_termino: '',
+  numero_aditivos: 0,
+  limiar_alerta_dias: 5,
+  status: 'ativa',
+  empresa: null,
+  engenheiros: [],
+})
+
+async function carregarEmpresas() {
+  loadingEmpresas.value = true
+  try {
+    const res = await apiService.getEmpresas()
+    const lista = res.data.results || res.data
+    empresasOptions.value = lista.map(emp => ({
+      label: `${emp.razao_social || emp.nome} (${formatCnpj(emp.cnpj)})`,
+      value: emp.id,
+    }))
+  } catch (e) {
+    $q.notify({ type: 'negative', message: 'Erro ao carregar lista de empresas.' })
+  } finally {
+    loadingEmpresas.value = false
+  }
+}
+
+async function carregarEngenheiros() {
+  loadingEngenheiros.value = true
+  try {
+    const res = await apiService.getEngenheiros()
+    const lista = res.data.results || res.data
+    engenheirosOptions.value = lista.map(eng => ({
+      label: `${eng.nome} (SIAPE: ${eng.siape})`,
+      value: eng.id,
+    }))
+  } catch (e) {
+    $q.notify({ type: 'negative', message: 'Erro ao carregar lista de engenheiros.' })
+  } finally {
+    loadingEngenheiros.value = false
+  }
+}
+
+async function carregarDadosObra() {
+  if (!isEdit.value) return
+  try {
+    const res = await apiService.getObra(route.params.id)
+    const obra = res.data
+    form.nome = obra.nome || ''
+    form.id_obra = obra.id_obra || ''
+    form.numero_contrato = obra.numero_contrato || ''
+    form.numero_processo = obra.numero_processo || ''
+    form.objeto_contratado = obra.objeto_contratado || ''
+    form.endereco = obra.endereco || ''
+    form.area_total = obra.area_total || ''
+    form.valor_contrato = obra.valor_contrato || ''
+    form.data_inicio = obra.data_inicio || ''
+    form.previsao_termino = obra.previsao_termino || ''
+    form.numero_aditivos = obra.numero_aditivos || 0
+    form.limiar_alerta_dias = obra.limiar_alerta_dias || 5
+    form.status = obra.status || 'ativa'
+    form.empresa = obra.empresa || obra.empresa_detalhes?.id || null
+    form.engenheiros = (obra.engenheiros || obra.engenheiros_detalhes || []).map(eng => typeof eng === 'object' ? eng.id : eng)
+  } catch (e) {
+    $q.notify({ type: 'negative', message: 'Erro ao carregar dados da obra para edição.' })
+  }
+}
+
+function formatCnpj(cnpj) {
+  if (!cnpj || cnpj.length !== 14) return cnpj || ''
+  return cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5')
+}
+
+async function salvarObra() {
+  saving.value = true
+  try {
+    const payload = {
+      nome: form.nome,
+      numero_contrato: form.numero_contrato,
+      numero_processo: form.numero_processo,
+      objeto_contratado: form.objeto_contratado,
+      endereco: form.endereco,
+      area_total: form.area_total,
+      valor_contrato: form.valor_contrato,
+      data_inicio: form.data_inicio || null,
+      previsao_termino: form.previsao_termino || null,
+      numero_aditivos: form.numero_aditivos,
+      limiar_alerta_dias: form.limiar_alerta_dias,
+      status: form.status,
+      empresa: form.empresa,
+      engenheiros: form.engenheiros,
+    }
+
+    if (form.id_obra) {
+      payload.id_obra = form.id_obra
+    }
+
+    if (isEdit.value) {
+      await apiService.updateObra(route.params.id, payload)
+      $q.notify({ type: 'positive', message: 'Obra atualizada com sucesso!' })
+    } else {
+      await apiService.createObra(payload)
+      $q.notify({ type: 'positive', message: 'Obra cadastrada com sucesso!' })
+    }
+
+    router.push('/admin/obras')
+  } catch (error) {
+    const errData = error.response?.data
+    let msg = 'Erro ao salvar obra.'
+    if (errData) {
+      if (typeof errData === 'string') msg = errData
+      else if (errData.detail) msg = errData.detail
+      else if (errData.id_obra) msg = `ID da Obra: ${errData.id_obra[0]}`
+      else if (errData.numero_contrato) msg = `Contrato: ${errData.numero_contrato[0]}`
+      else if (errData.empresa) msg = `Empresa: ${errData.empresa[0]}`
+    }
+    $q.notify({ type: 'negative', message: msg })
+  } finally {
+    saving.value = false
+  }
+}
+
+onMounted(async () => {
+  await Promise.all([carregarEmpresas(), carregarEngenheiros()])
+  if (isEdit.value) {
+    await carregarDadosObra()
+  }
+})
+</script>

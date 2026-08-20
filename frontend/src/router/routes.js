@@ -46,8 +46,18 @@ const routes = [
     component: () => import('layouts/MainLayout.vue'),
     meta: { requiresAuth: true, role: 'proinfra' },
     children: [
+      { path: '', redirect: '/admin/dashboard' },
       { path: 'dashboard', component: () => import('pages/admin/DashboardGeral.vue') },
       { path: 'obras', component: () => import('pages/admin/ObrasList.vue') },
+      { path: 'obras/nova', component: () => import('pages/admin/ObraForm.vue') },
+      { path: 'obras/:id', component: () => import('pages/admin/ObraDetalhe.vue') },
+      { path: 'obras/:id/editar', component: () => import('pages/admin/ObraForm.vue') },
+      { path: 'engenheiros', component: () => import('pages/admin/EngenheirosList.vue') },
+      { path: 'engenheiros/novo', component: () => import('pages/admin/EngenheirosForm.vue') },
+      { path: 'engenheiros/:id/editar', component: () => import('pages/admin/EngenheirosForm.vue') },
+      { path: 'empresas', component: () => import('pages/admin/EmpresasList.vue') },
+      { path: 'empresas/nova', component: () => import('pages/admin/EmpresasForm.vue') },
+      { path: 'empresas/:id/editar', component: () => import('pages/admin/EmpresasForm.vue') },
     ]
   },
 

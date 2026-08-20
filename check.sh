@@ -15,7 +15,8 @@ echo -e "${BOLD}=== Verificação pré-deploy DDO-UFSM ===${RESET}\n"
 
 # 2. Sintaxe Python
 echo "Verificando sintaxe Python..."
-find backend -name "*.py" -exec python3 -m py_compile {} + && ok "Sintaxe Python OK" || fail "Erro de sintaxe Python"
+TMP_PYC=$(mktemp -d)
+PYTHONPYCACHEPREFIX="$TMP_PYC" find backend -name "*.py" -exec python3 -m py_compile {} + && rm -rf "$TMP_PYC" && ok "Sintaxe Python OK" || { rm -rf "$TMP_PYC"; fail "Erro de sintaxe Python"; }
 
 # 3. requirements.txt
 [ -f backend/requirements.txt ] && ok "requirements.txt OK" || fail "requirements.txt ausente"
