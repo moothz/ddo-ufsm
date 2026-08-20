@@ -265,10 +265,10 @@
 
 ### 7.1 Backend — Modelos
 
-- [ ] Criar modelo `Vistoria` (obra, engenheiro, descrição, clima JSONField, data_vistoria)
-- [ ] Criar modelo `FotoVistoria` (vistoria, arquivo MinIO, legenda, publico, ordem)
-- [ ] Criar modelo `DocumentoObra` (obra, titulo, arquivo MinIO, tipo, criado_por)
-- [ ] Criar migrations
+- [x] Criar modelo `Vistoria` (obra, engenheiro, descrição, clima JSONField, data_vistoria)
+- [x] Criar modelo `FotoVistoria` (vistoria, arquivo MinIO, legenda, publico, ordem)
+- [x] Criar modelo `DocumentoObra` (obra, titulo, arquivo MinIO, tipo, criado_por)
+- [x] Criar migrations
 
 ### 7.2 Backend — API de Vistorias
 

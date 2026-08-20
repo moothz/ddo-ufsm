@@ -130,3 +130,65 @@ class Obra(models.Model):
             self.id_obra = f"{max_num + 1:03d}/{ano}"
 
         super().save(*args, **kwargs)
+
+
+def documento_obra_upload_path(instance, filename):
+    obra_id = instance.obra_id if instance.obra_id else 'geral'
+    return f"obras/{obra_id}/documentos/{filename}"
+
+
+class DocumentoObra(models.Model):
+    TIPO_CONTRATO = 'contrato'
+    TIPO_ADITIVO = 'aditivo'
+    TIPO_PROJETO = 'projeto'
+    TIPO_OUTRO = 'outro'
+
+    TIPO_CHOICES = [
+        (TIPO_CONTRATO, 'Contrato'),
+        (TIPO_ADITIVO, 'Termo Aditivo'),
+        (TIPO_PROJETO, 'Projeto / Desenho Técnico'),
+        (TIPO_OUTRO, 'Outro'),
+    ]
+
+    obra = models.ForeignKey(
+        Obra,
+        on_delete=models.CASCADE,
+        related_name='documentos',
+        verbose_name='Obra'
+    )
+    titulo = models.CharField(
+        max_length=255,
+        verbose_name='Título do Documento'
+    )
+    arquivo = models.FileField(
+        upload_to=documento_obra_upload_path,
+        verbose_name='Arquivo'
+    )
+    tipo = models.CharField(
+        max_length=20,
+        choices=TIPO_CHOICES,
+        default=TIPO_OUTRO,
+        verbose_name='Tipo de Documento'
+    )
+    criado_por = models.ForeignKey(
+        'accounts.Usuario',
+        on_delete=models.PROTECT,
+        related_name='documentos_obra_criados',
+        verbose_name='Enviado por'
+    )
+    criado_em = models.DateTimeField(
+        auto_now_add=True,
+        verbose_name='Criado em'
+    )
+    atualizado_em = models.DateTimeField(
+        auto_now=True,
+        verbose_name='Atualizado em'
+    )
+
+    class Meta:
+        verbose_name = 'Documento da Obra'
+        verbose_name_plural = 'Documentos da Obra'
+        ordering = ['-criado_em']
+
+    def __str__(self):
+        return f"[{self.get_tipo_display()}] {self.titulo} - Obra {self.obra.id_obra}"
