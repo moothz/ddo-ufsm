@@ -1,7 +1,15 @@
 {
+  "name": "Diário de Obras PROINFRA UFSM",
+  "short_name": "DDO UFSM",
+  "description": "Sistema web para fiscalização e registro de obras contratadas pela UFSM",
+  "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#ffffff",
-  "theme_color": "#027be3",
+  "background_color": "#21376b",
+  "theme_color": "#21376b",
+  "start_url": "/",
+  "scope": "/",
+  "lang": "pt-BR",
+  "categories": ["productivity", "utilities"],
   "icons": [
     {
       "src": "icons/icon-128x128.png",
@@ -11,7 +19,8 @@
     {
       "src": "icons/icon-192x192.png",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
     },
     {
       "src": "icons/icon-256x256.png",
@@ -26,6 +35,12 @@
     {
       "src": "icons/icon-512x512.png",
       "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/apple-icon-180x180.png",
+      "sizes": "180x180",
       "type": "image/png"
     }
   ]

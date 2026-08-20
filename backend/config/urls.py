@@ -6,6 +6,11 @@ from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
 
+# Personalização do Django Admin
+admin.site.site_header = 'PROINFRA UFSM — Administração'
+admin.site.site_title = 'DDO UFSM Admin'
+admin.site.index_title = 'Painel de Administração — Diário de Obras PROINFRA UFSM'
+
 api_v1_patterns = [
     path('', include('apps.accounts.urls')),
     path('', include('apps.obras.urls')),

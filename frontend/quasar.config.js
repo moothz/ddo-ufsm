@@ -68,6 +68,36 @@ module.exports = configure(function (/* ctx */) {
       swFilename: 'sw.js',
       manifestFilename: 'manifest.json',
       useCredentialsForManifestTag: false,
+      workboxOptions: {
+        // Cache estáticos com estratégia cache-first
+        runtimeCaching: [
+          {
+            urlPattern: /^https?:\/\/.*\/api\//,
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'api-cache',
+              networkTimeoutSeconds: 10,
+              expiration: {
+                maxEntries: 50,
+                maxAgeSeconds: 5 * 60, // 5 minutos
+              },
+            },
+          },
+          {
+            urlPattern: /\.(png|jpg|jpeg|svg|gif|webp|ico)$/,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'images-cache',
+              expiration: {
+                maxEntries: 100,
+                maxAgeSeconds: 7 * 24 * 60 * 60, // 7 dias
+              },
+            },
+          },
+        ],
+        skipWaiting: true,
+        clientsClaim: true,
+      },
       manifest: {
         name: 'Diário de Obras PROINFRA UFSM',
         short_name: 'DDO UFSM',
@@ -76,6 +106,9 @@ module.exports = configure(function (/* ctx */) {
         orientation: 'portrait',
         background_color: '#21376b',
         theme_color: '#21376b',
+        lang: 'pt-BR',
+        start_url: '/',
+        scope: '/',
         icons: [
           {
             src: 'icons/icon-128x128.png',
@@ -85,7 +118,8 @@ module.exports = configure(function (/* ctx */) {
           {
             src: 'icons/icon-192x192.png',
             sizes: '192x192',
-            type: 'image/png'
+            type: 'image/png',
+            purpose: 'any maskable'
           },
           {
             src: 'icons/icon-256x256.png',
@@ -100,7 +134,8 @@ module.exports = configure(function (/* ctx */) {
           {
             src: 'icons/icon-512x512.png',
             sizes: '512x512',
-            type: 'image/png'
+            type: 'image/png',
+            purpose: 'any maskable'
           }
         ]
       }

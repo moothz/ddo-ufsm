@@ -1,25 +1,39 @@
 #!/bin/bash
 # check.sh — Verificação pré-deploy do Diário de Obras PROINFRA UFSM
+# Uso: ./check.sh         → apenas verifica
+#      ./check.sh run     → verifica e sobe os containers
 set -e
 
 GREEN="\033[0;32m"; RED="\033[0;31m"; YELLOW="\033[0;33m"; BOLD="\033[1m"; RESET="\033[0m"
 ERRORS=0
+WARNS=0
+
 ok()   { echo -e "${GREEN}[OK]${RESET} $1"; }
-warn() { echo -e "${YELLOW}[WARN]${RESET} $1"; }
+warn() { echo -e "${YELLOW}[WARN]${RESET} $1"; WARNS=$((WARNS+1)); }
 fail() { echo -e "${RED}[FAIL]${RESET} $1"; ERRORS=$((ERRORS+1)); }
 
 echo -e "${BOLD}=== Verificação pré-deploy DDO-UFSM ===${RESET}\n"
 
 # 1. .env existe?
-[ -f .env ] && ok ".env encontrado" || fail ".env não encontrado (copie .env.example)"
+if [ -f .env ]; then
+  ok ".env encontrado"
+else
+  fail ".env não encontrado — copie .env.example e configure"
+fi
 
-# 2. Sintaxe Python
+# 2. Sintaxe Python (rápida, sem containers)
 echo "Verificando sintaxe Python..."
 TMP_PYC=$(mktemp -d)
-PYTHONPYCACHEPREFIX="$TMP_PYC" find backend -name "*.py" -exec python3 -m py_compile {} + && rm -rf "$TMP_PYC" && ok "Sintaxe Python OK" || { rm -rf "$TMP_PYC"; fail "Erro de sintaxe Python"; }
+if PYTHONPYCACHEPREFIX="$TMP_PYC" find backend -name "*.py" -not -path "*/__pycache__/*" -exec python3 -m py_compile {} +; then
+  rm -rf "$TMP_PYC"
+  ok "Sintaxe Python OK"
+else
+  rm -rf "$TMP_PYC"
+  fail "Erro de sintaxe Python encontrado"
+fi
 
 # 3. requirements.txt
-[ -f backend/requirements.txt ] && ok "requirements.txt OK" || fail "requirements.txt ausente"
+[ -f backend/requirements.txt ] && ok "requirements.txt encontrado" || fail "backend/requirements.txt ausente"
 
 # 4. Variáveis obrigatórias
 if [ -f .env ]; then
@@ -27,33 +41,86 @@ if [ -f .env ]; then
   source .env 2>/dev/null || true
   set +a
 fi
-for var in SECRET_KEY DB_NAME DB_USER DB_PASSWORD MINIO_ENDPOINT MINIO_ACCESS_KEY MINIO_SECRET_KEY; do
-  [ -n "${!var}" ] && ok "$var definida" || fail "$var ausente no .env"
-done
-
-# 5. package.json
-[ -f frontend/package.json ] && ok "frontend/package.json OK" || fail "frontend/package.json ausente"
-
-# 6. Dockerfiles
-for f in backend/Dockerfile frontend/Dockerfile nginx/Dockerfile; do
-  [ -f "$f" ] && ok "$f OK" || fail "$f ausente"
-done
-
-# 7. docker-compose válido
-docker compose config > /dev/null 2>&1 && ok "docker-compose.yml válido" || fail "docker-compose.yml inválido"
-
-# 8. docker-compose.dev válido
-docker compose -f docker-compose.dev.yml config > /dev/null 2>&1 && ok "docker-compose.dev.yml válido" || fail "docker-compose.dev.yml inválido"
-
-echo ""
-if [ $ERRORS -eq 0 ]; then
-  echo -e "${GREEN}${BOLD}✓ Todas as verificações passaram. Pronto para deploy!${RESET}"
-  if [ "$1" == "run" ]; then
-    echo -e "${YELLOW}Iniciando containers em segundo plano...${NC}"
-    docker compose up -d --build
+VARS_OBRIGATORIAS=(SECRET_KEY DB_NAME DB_USER DB_PASSWORD MINIO_ENDPOINT MINIO_ACCESS_KEY MINIO_SECRET_KEY)
+for var in "${VARS_OBRIGATORIAS[@]}"; do
+  if [ -n "${!var}" ]; then
+    ok "$var definida"
+  else
+    fail "$var ausente ou vazia no .env"
   fi
-  exit 0
+done
+
+# 5. SECRET_KEY segura?
+if [ -n "$SECRET_KEY" ] && echo "$SECRET_KEY" | grep -q "insecure"; then
+  warn "SECRET_KEY parece ser um valor de desenvolvimento inseguro — troque em produção"
+fi
+
+# 6. DEBUG em produção?
+if [ "${DEBUG}" = "False" ] || [ "${DEBUG}" = "false" ] || [ "${DEBUG}" = "0" ]; then
+  ok "DEBUG=False (modo produção)"
+elif [ "${DEBUG}" = "True" ] || [ "${DEBUG}" = "true" ] || [ "${DEBUG}" = "1" ]; then
+  warn "DEBUG=True — certifique-se de que é ambiente de desenvolvimento"
+fi
+
+# 7. package.json
+[ -f frontend/package.json ] && ok "frontend/package.json encontrado" || fail "frontend/package.json ausente"
+
+# 8. Dockerfiles
+for f in backend/Dockerfile frontend/Dockerfile nginx/Dockerfile; do
+  [ -f "$f" ] && ok "$f encontrado" || fail "$f ausente"
+done
+
+# 9. docker-compose.yml válido
+if docker compose config > /dev/null 2>&1; then
+  ok "docker-compose.yml válido"
 else
-  echo -e "${RED}${BOLD}✗ $ERRORS erro(s). Corrija antes de fazer deploy.${RESET}"
+  fail "docker-compose.yml inválido ou docker compose não disponível"
+fi
+
+# 10. docker-compose.dev.yml válido
+if docker compose -f docker-compose.dev.yml config > /dev/null 2>&1; then
+  ok "docker-compose.dev.yml válido"
+else
+  fail "docker-compose.dev.yml inválido"
+fi
+
+# 11. Migrations e checks Django (requer containers rodando)
+if docker compose ps backend 2>/dev/null | grep -q "running\|Up"; then
+  echo "Container backend ativo — verificando migrations..."
+  if docker compose exec -T backend python manage.py migrate --check 2>/dev/null; then
+    ok "Todas as migrations aplicadas"
+  else
+    warn "Migrations pendentes — rode: docker compose exec backend python manage.py migrate"
+  fi
+  if docker compose exec -T backend python manage.py makemigrations --check --dry-run 2>/dev/null; then
+    ok "Sem models sem migration"
+  else
+    warn "Existem models sem migration — rode makemigrations"
+  fi
+  if docker compose exec -T backend python manage.py check 2>/dev/null; then
+    ok "Django system check OK"
+  else
+    fail "Django system check falhou"
+  fi
+else
+  warn "Container backend não está rodando — pulando verificações de migrations e system check"
+fi
+
+# Resumo
+echo ""
+echo -e "---"
+if [ $ERRORS -eq 0 ] && [ $WARNS -eq 0 ]; then
+  echo -e "${GREEN}${BOLD}✓ Todas as verificações passaram. Pronto para deploy!${RESET}"
+elif [ $ERRORS -eq 0 ]; then
+  echo -e "${YELLOW}${BOLD}⚠ $WARNS aviso(s). Revise antes de ir para produção.${RESET}"
+else
+  echo -e "${RED}${BOLD}✗ $ERRORS erro(s) e $WARNS aviso(s). Corrija antes de fazer deploy.${RESET}"
   exit 1
 fi
+
+if [ "$1" == "run" ]; then
+  echo -e "${YELLOW}Iniciando containers em segundo plano...${RESET}"
+  docker compose up -d --build
+fi
+
+exit 0
