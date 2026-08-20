@@ -65,7 +65,10 @@
               <tr
                 v-for="item in itensPlanilha"
                 :key="item.id"
-                :class="{ 'linha-pai text-weight-bold bg-blue-1': item.eh_item_pai }"
+                :class="{
+                  'linha-pai text-weight-bold bg-blue-1': item.eh_item_pai,
+                  'linha-alterada': !item.eh_item_pai && isLinhaAlterada(item)
+                }"
               >
                 <td>{{ item.codigo }}</td>
                 <td :style="{ paddingLeft: item.eh_item_pai ? '8px' : '24px' }">
@@ -75,25 +78,26 @@
                 <td class="text-right">{{ item.eh_item_pai ? '' : item.quantidade_contratada }}</td>
                 <td class="text-right">
                   <span v-if="!item.eh_item_pai" :class="item.saldo_disponivel <= 0 ? 'text-negative' : 'text-positive'">
-                    {{ item.saldo_disponivel.toFixed(4) }}
+                    {{ Number(item.saldo_disponivel).toFixed(4) }}
                   </span>
                 </td>
                 <td class="text-right">{{ item.eh_item_pai ? '' : formatMoeda(item.valor_unitario_reajustado) }}</td>
                 <td class="text-center">
                   <q-input
                     v-if="!item.eh_item_pai"
-                    v-model.number="item.quantidade_medir"
-                    type="number"
+                    v-model="item.quantidade_medir"
                     dense
                     outlined
-                    min="0"
-                    step="0.0001"
+                    inputmode="decimal"
+                    placeholder="0"
                     style="max-width: 120px; margin: 0 auto;"
                     class="bg-white"
+                    input-class="text-center"
+                    @focus="$event.target.select()"
                   />
                 </td>
                 <td class="text-right text-weight-bold">
-                  {{ item.eh_item_pai ? '' : formatMoeda(item.quantidade_medir * item.valor_unitario_reajustado) }}
+                  {{ item.eh_item_pai ? '' : formatMoeda(parseQtd(item.quantidade_medir) * item.valor_unitario_reajustado) }}
                 </td>
               </tr>
             </tbody>
@@ -191,10 +195,31 @@ const documentosNovos = ref([])
 const loadingOrcamento = ref(false)
 const salvando = ref(false)
 
+function parseQtd(val) {
+  if (val === null || val === undefined || val === '') return 0
+  if (typeof val === 'number') {
+    if (isNaN(val) || val < 0) return 0
+    return val
+  }
+  let str = String(val).trim()
+  if (str.includes(',') && str.includes('.')) {
+    str = str.replace(/\./g, '').replace(',', '.')
+  } else {
+    str = str.replace(',', '.')
+  }
+  const num = parseFloat(str)
+  if (isNaN(num) || num < 0) return 0
+  return num
+}
+
+function isLinhaAlterada(item) {
+  return parseQtd(item.quantidade_medir) > 0
+}
+
 const totalMedicaoCalculado = computed(() => {
   return itensPlanilha.value.reduce((acc, item) => {
     if (item.eh_item_pai) return acc
-    const qtd = Number(item.quantidade_medir) || 0
+    const qtd = parseQtd(item.quantidade_medir)
     const vunit = Number(item.valor_unitario_reajustado) || 0
     return acc + (qtd * vunit)
   }, 0)
@@ -232,7 +257,10 @@ async function carregarOrcamentoResumo() {
       const qtdContratada = Number(it.quantidade_contratada) || 0
       const qtdJaAprovada = Number(it.total_medido_aprovado) || Number(it.quantidade_acumulada_medicoes) || 0
       const saldo = it.saldo_quantidade !== undefined ? Number(it.saldo_quantidade) : Math.max(0, qtdContratada - qtdJaAprovada)
-      const qtdMedir = itensMedicaoMap[it.id] || 0
+      const qtdMedirVal = itensMedicaoMap[it.id]
+      const qtdMedir = qtdMedirVal !== undefined && qtdMedirVal !== null
+        ? String(qtdMedirVal).replace('.', ',')
+        : '0'
 
       return {
         ...it,
@@ -251,10 +279,10 @@ async function carregarOrcamentoResumo() {
 async function salvarMedicao(submeterAposSalvar = false) {
   // Coletar itens com quantidade informada > 0
   const itensParaSalvar = itensPlanilha.value
-    .filter(it => !it.eh_item_pai && Number(it.quantidade_medir) > 0)
+    .filter(it => !it.eh_item_pai && parseQtd(it.quantidade_medir) > 0)
     .map(it => ({
       item_orcamento: it.id,
-      quantidade: Number(it.quantidade_medir),
+      quantidade: parseQtd(it.quantidade_medir),
     }))
 
   if (itensParaSalvar.length === 0) {
@@ -333,5 +361,14 @@ onMounted(async () => {
 }
 .linha-pai {
   color: #21376b;
+}
+.linha-alterada,
+.linha-alterada td {
+  background-color: #fff9c4 !important;
+  transition: background-color 0.2s ease;
+}
+.linha-alterada:hover,
+.linha-alterada:hover td {
+  background-color: #fff59d !important;
 }
 </style>
