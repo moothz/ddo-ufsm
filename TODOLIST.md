@@ -241,23 +241,23 @@
 
 ### 6.3 Frontend — Medições
 
-- [ ] Criar `pages/MedicoesList.vue`:
-  - [ ] Tabela com colunas: Nº, Data, Valor Total, Status (badge), Data Aprovação, Ações
-  - [ ] Para Empresa: banner de alerta laranja quando há medição com `flag_retorno=True`
-  - [ ] Expandir linha para ver itens com quantidades e valores
-- [ ] Criar `pages/MedicaoForm.vue` (Empresa):
-  - [ ] Tabela do orçamento com campo de quantidade editável por item
-  - [ ] Apenas itens folha (sem filhos) são editáveis
-  - [ ] Calcular subtotal em tempo real (quantidade × valor unitário reajustado)
-  - [ ] Mostrar saldo disponível por item (contratado − já medido em medições aprovadas)
-  - [ ] Totalizar valor da medição no rodapé
-  - [ ] Upload de documentos (NF, boleto, etc.)
-  - [ ] Botão "Salvar Rascunho" e botão "Submeter para Aprovação"
-- [ ] Criar `pages/MedicaoDetalhe.vue`:
-  - [ ] Ver itens e valores
-  - [ ] Exibir justificativa de retorno se houver
-  - [ ] Para Engenheiro: botões "Aprovar" e "Retornar" (modal obrigatório para justificativa)
-  - [ ] Para Engenheiro: botão "Reabrir" em medições aprovadas
+- [x] Criar `pages/MedicoesList.vue`:
+  - [x] Tabela com colunas: Nº, Data, Valor Total, Status (badge), Data Aprovação, Ações
+  - [x] Para Empresa: banner de alerta laranja quando há medição com `flag_retorno=True`
+  - [x] Expandir linha para ver itens com quantidades e valores
+- [x] Criar `pages/MedicaoForm.vue` (Empresa):
+  - [x] Tabela do orçamento com campo de quantidade editável por item
+  - [x] Apenas itens folha (sem filhos) são editáveis
+  - [x] Calcular subtotal em tempo real (quantidade × valor unitário reajustado)
+  - [x] Mostrar saldo disponível por item (contratado − já medido em medições aprovadas)
+  - [x] Totalizar valor da medição no rodapé
+  - [x] Upload de documentos (NF, boleto, etc.)
+  - [x] Botão "Salvar Rascunho" e botão "Submeter para Aprovação"
+- [x] Criar `pages/MedicaoDetalhe.vue`:
+  - [x] Ver itens e valores
+  - [x] Exibir justificativa de retorno se houver
+  - [x] Para Engenheiro: botões "Aprovar" e "Retornar" (modal obrigatório para justificativa)
+  - [x] Para Engenheiro: botão "Reabrir" em medições aprovadas
 
 ---
 

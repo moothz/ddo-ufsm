@@ -1,8 +1,337 @@
 <template>
-  <q-page class="q-pa-md q-pa-md-lg">
-    <div class="text-h5 text-weight-bold text-primary q-mb-md">Formulário de Medição</div>
-    <q-card class="card-rounded"><q-card-section>Carregando formulário...</q-card-section></q-card>
+  <q-page class="q-pa-md q-pa-md-lg" v-if="obra">
+    <!-- Header -->
+    <div class="row items-center justify-between q-mb-lg">
+      <div class="row items-center q-gutter-sm">
+        <q-btn flat round icon="arrow_back" color="primary" @click="voltar" />
+        <div>
+          <h1 class="text-h5 text-weight-bold text-primary q-ma-none">
+            {{ isEdicao ? `Editar Medição #${medicaoExistente?.numero}` : 'Lançamento de Nova Medição' }}
+          </h1>
+          <div class="text-caption text-grey-7">
+            [{{ obra.id_obra }}] {{ obra.nome || obra.objeto_contratado }}
+          </div>
+        </div>
+      </div>
+
+      <div class="row items-center q-gutter-sm">
+        <div class="text-right">
+          <div class="text-caption text-grey-7">Valor Total Desta Medição:</div>
+          <div class="text-h5 text-weight-bold text-primary">{{ formatMoeda(totalMedicaoCalculado) }}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Banner informativo -->
+    <q-banner class="bg-blue-1 text-primary card-rounded q-mb-lg shadow-1">
+      <template v-slot:avatar>
+        <q-icon name="info" color="primary" size="28px" />
+      </template>
+      <div class="text-weight-bold">Instruções de Lançamento:</div>
+      <div class="text-caption">
+        Insira as quantidades executadas exclusivamente nos subitens (itens folha). O valor unitário reflete o reajuste contratual vigente quando aplicável. O saldo restante considera apenas medições já aprovadas.
+      </div>
+    </q-banner>
+
+    <!-- Tabela de Lançamento por Item do Orçamento -->
+    <q-card class="card-rounded shadow-1 q-mb-lg">
+      <q-card-section class="q-pb-none">
+        <div class="text-subtitle1 text-weight-bold text-primary row items-center q-gutter-sm">
+          <q-icon name="list_alt" size="22px" />
+          <span>Itens do Orçamento Contratado</span>
+        </div>
+      </q-card-section>
+
+      <q-card-section class="q-pa-none">
+        <div v-if="loadingOrcamento" class="text-center q-py-xl">
+          <q-spinner-dots size="48px" color="primary" />
+        </div>
+
+        <div v-else class="q-pa-md overflow-auto">
+          <table class="tabela-orcamento full-width">
+            <thead>
+              <tr class="bg-grey-2 text-grey-9 text-weight-bold">
+                <th style="width: 80px;">Código</th>
+                <th>Descrição do Serviço</th>
+                <th style="width: 60px;">Un.</th>
+                <th style="width: 100px;" class="text-right">Qtd Contratada</th>
+                <th style="width: 100px;" class="text-right">Saldo Disp.</th>
+                <th style="width: 120px;" class="text-right">V. Unitário</th>
+                <th style="width: 130px;" class="text-center">Qtd Nesta Medição</th>
+                <th style="width: 130px;" class="text-right">Subtotal (R$)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="item in itensPlanilha"
+                :key="item.id"
+                :class="{ 'linha-pai text-weight-bold bg-blue-1': item.eh_item_pai }"
+              >
+                <td>{{ item.codigo }}</td>
+                <td :style="{ paddingLeft: item.eh_item_pai ? '8px' : '24px' }">
+                  {{ item.descricao }}
+                </td>
+                <td class="text-center">{{ item.eh_item_pai ? '' : item.unidade }}</td>
+                <td class="text-right">{{ item.eh_item_pai ? '' : item.quantidade_contratada }}</td>
+                <td class="text-right">
+                  <span v-if="!item.eh_item_pai" :class="item.saldo_disponivel <= 0 ? 'text-negative' : 'text-positive'">
+                    {{ item.saldo_disponivel.toFixed(4) }}
+                  </span>
+                </td>
+                <td class="text-right">{{ item.eh_item_pai ? '' : formatMoeda(item.valor_unitario_reajustado) }}</td>
+                <td class="text-center">
+                  <q-input
+                    v-if="!item.eh_item_pai"
+                    v-model.number="item.quantidade_medir"
+                    type="number"
+                    dense
+                    outlined
+                    min="0"
+                    step="0.0001"
+                    style="max-width: 120px; margin: 0 auto;"
+                    class="bg-white"
+                  />
+                </td>
+                <td class="text-right text-weight-bold">
+                  {{ item.eh_item_pai ? '' : formatMoeda(item.quantidade_medir * item.valor_unitario_reajustado) }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </q-card-section>
+
+      <!-- Rodapé Totalizador -->
+      <q-separator />
+      <q-card-section class="bg-grey-1 row items-center justify-between q-pa-md">
+        <div class="text-subtitle1 text-weight-bold text-grey-8">
+          Total Geral da Medição:
+        </div>
+        <div class="text-h5 text-weight-bold text-primary">
+          {{ formatMoeda(totalMedicaoCalculado) }}
+        </div>
+      </q-card-section>
+    </q-card>
+
+    <!-- Card Anexos de Documentos (Notas Fiscais, Boletos, Relatórios) -->
+    <q-card class="card-rounded shadow-1 q-mb-xl">
+      <q-card-section>
+        <div class="text-subtitle1 text-weight-bold text-primary row items-center q-gutter-sm">
+          <q-icon name="attach_file" size="22px" />
+          <span>Documentos Comprobatórios (Notas Fiscais, Relatórios, etc.)</span>
+        </div>
+      </q-card-section>
+      <q-separator />
+      <q-card-section>
+        <q-file
+          v-model="documentosNovos"
+          label="Adicionar Documentos (PDF, imagens, planilhas)"
+          outlined
+          multiple
+          append
+          use-chips
+          accept=".pdf,.xlsx,.docx,image/*"
+        >
+          <template v-slot:prepend>
+            <q-icon name="upload_file" />
+          </template>
+        </q-file>
+      </q-card-section>
+    </q-card>
+
+    <!-- Barra de Ações Inferior -->
+    <div class="row items-center justify-end q-gutter-md q-pb-xl">
+      <q-btn
+        flat
+        label="Cancelar"
+        color="grey-8"
+        no-caps
+        @click="voltar"
+      />
+      <q-btn
+        outline
+        color="primary"
+        label="Salvar Rascunho"
+        icon="save"
+        no-caps
+        :loading="salvando"
+        @click="salvarMedicao(false)"
+      />
+      <q-btn
+        color="primary"
+        label="Submeter para Aprovação"
+        icon="send"
+        unelevated
+        no-caps
+        :loading="salvando"
+        @click="salvarMedicao(true)"
+      />
+    </div>
   </q-page>
 </template>
+
 <script setup>
+import { ref, computed, onMounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import apiService from 'src/services/api'
+import { useQuasar } from 'quasar'
+
+const $q = useQuasar()
+const route = useRoute()
+const router = useRouter()
+
+const obraId = computed(() => route.params.id || route.params.obraId)
+const medicaoId = computed(() => route.params.medicaoId)
+const isEdicao = computed(() => !!medicaoId.value)
+
+const obra = ref(null)
+const medicaoExistente = ref(null)
+const itensPlanilha = ref([])
+const documentosNovos = ref([])
+const loadingOrcamento = ref(false)
+const salvando = ref(false)
+
+const totalMedicaoCalculado = computed(() => {
+  return itensPlanilha.value.reduce((acc, item) => {
+    if (item.eh_item_pai) return acc
+    const qtd = Number(item.quantidade_medir) || 0
+    const vunit = Number(item.valor_unitario_reajustado) || 0
+    return acc + (qtd * vunit)
+  }, 0)
+})
+
+async function carregarObra() {
+  if (!obraId.value) return
+  try {
+    const res = await apiService.getObra(obraId.value)
+    obra.value = res.data
+  } catch (err) {
+    console.error(err)
+  }
+}
+
+async function carregarOrcamentoResumo() {
+  loadingOrcamento.value = true
+  try {
+    const resResumo = await apiService.getOrcamentoResumo(obraId.value)
+    const itens = resResumo.data?.itens || []
+
+    // Se estiver editando, busca medição existente para carregar quantidades
+    let itensMedicaoMap = {}
+    if (isEdicao.value) {
+      const resMed = await apiService.getMedicao(medicaoId.value)
+      medicaoExistente.value = resMed.data
+      if (resMed.data.itens) {
+        resMed.data.itens.forEach(it => {
+          itensMedicaoMap[it.item_orcamento] = Number(it.quantidade)
+        })
+      }
+    }
+
+    itensPlanilha.value = itens.map(it => {
+      const qtdContratada = Number(it.quantidade_contratada) || 0
+      const qtdJaAprovada = Number(it.total_medido_aprovado) || 0
+      const saldo = Math.max(0, qtdContratada - qtdJaAprovada)
+      const qtdMedir = itensMedicaoMap[it.id] || 0
+
+      return {
+        ...it,
+        saldo_disponivel: saldo,
+        quantidade_medir: qtdMedir,
+        valor_unitario_reajustado: Number(it.valor_unitario_reajustado) || Number(it.valor_unitario) || 0,
+      }
+    })
+  } catch (e) {
+    $q.notify({ type: 'negative', message: 'Erro ao carregar planilha orçamentária da obra.' })
+  } finally {
+    loadingOrcamento.value = false
+  }
+}
+
+async function salvarMedicao(submeterAposSalvar = false) {
+  // Coletar itens com quantidade informada > 0
+  const itensParaSalvar = itensPlanilha.value
+    .filter(it => !it.eh_item_pai && Number(it.quantidade_medir) > 0)
+    .map(it => ({
+      item_orcamento: it.id,
+      quantidade: Number(it.quantidade_medir),
+    }))
+
+  if (itensParaSalvar.length === 0) {
+    $q.notify({ type: 'warning', message: 'Informe a quantidade de pelo menos um item para registrar a medição.' })
+    return
+  }
+
+  salvando.value = true
+  try {
+    const payload = {
+      obra: obra.value.id,
+      itens_dados: itensParaSalvar,
+    }
+
+    let medId = medicaoId.value
+    if (isEdicao.value) {
+      await apiService.updateMedicao(medId, payload)
+    } else {
+      const res = await apiService.createMedicao(payload)
+      medId = res.data.id
+    }
+
+    // Upload de documentos anexos se houver
+    if (documentosNovos.value && documentosNovos.value.length > 0) {
+      for (const doc of documentosNovos.value) {
+        const formDoc = new FormData()
+        formDoc.append('arquivo', doc)
+        formDoc.append('descricao', doc.name)
+        await apiService.uploadDocumentoMedicao(medId, formDoc)
+      }
+    }
+
+    // Se solicitado, submete para aprovação
+    if (submeterAposSalvar) {
+      await apiService.submeterMedicao(medId)
+      $q.notify({ type: 'positive', message: 'Medição submetida com sucesso para aprovação do Engenheiro!' })
+    } else {
+      $q.notify({ type: 'positive', message: 'Rascunho da medição salvo com sucesso!' })
+    }
+
+    router.push(`/empresa/obras/${obraId.value}/medicoes`)
+  } catch (e) {
+    $q.notify({
+      type: 'negative',
+      message: e.response?.data?.erro || e.response?.data?.detail || 'Erro ao salvar medição.',
+    })
+  } finally {
+    salvando.value = false
+  }
+}
+
+function voltar() {
+  router.back()
+}
+
+function formatMoeda(val) {
+  if (val === null || val === undefined) return 'R$ 0,00'
+  return Number(val).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+}
+
+onMounted(async () => {
+  await carregarObra()
+  await carregarOrcamentoResumo()
+})
 </script>
+
+<style scoped>
+.tabela-orcamento {
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.tabela-orcamento th,
+.tabela-orcamento td {
+  border: 1px solid #e0e0e0;
+  padding: 6px 8px;
+}
+.linha-pai {
+  color: #21376b;
+}
+</style>
