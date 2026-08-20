@@ -23,23 +23,63 @@
         </q-toolbar-title>
 
         <!-- Sino de Notificações -->
-        <q-btn flat round dense icon="notifications" class="q-mr-xs">
+        <q-btn flat round dense icon="notifications" class="q-mr-xs" @click="notificacoesStore.fetchLista()">
           <q-badge v-if="notificacoesStore.contador > 0" color="negative" floating>
             {{ notificacoesStore.contador }}
           </q-badge>
           <q-menu anchor="bottom end" self="top end">
-            <q-list style="min-width: 280px">
-              <q-item-label header class="text-weight-bold text-primary">Notificações</q-item-label>
+            <q-list style="min-width: 320px; max-width: 380px;">
+              <div class="row items-center justify-between q-pa-sm bg-grey-1">
+                <span class="text-weight-bold text-primary text-subtitle2">Notificações</span>
+                <q-btn
+                  v-if="notificacoesStore.contador > 0"
+                  flat
+                  dense
+                  size="xs"
+                  color="primary"
+                  label="Marcar todas como lidas"
+                  no-caps
+                  @click="notificacoesStore.marcarTodasLidas"
+                />
+              </div>
               <q-separator />
-              <q-item v-if="notificacoesStore.contador === 0" clickable v-ripple>
-                <q-item-section class="text-grey text-caption text-center">Nenhuma nova notificação</q-item-section>
+
+              <div v-if="notificacoesStore.loading" class="text-center q-pa-md">
+                <q-spinner-dots size="24px" color="primary" />
+              </div>
+
+              <div v-else-if="notificacoesStore.lista.length === 0" class="q-pa-md text-center text-grey-6 text-caption">
+                Nenhuma notificação encontrada.
+              </div>
+
+              <q-item
+                v-for="notif in notificacoesStore.lista.slice(0, 5)"
+                :key="notif.id"
+                clickable
+                v-ripple
+                :class="notif.lida ? 'bg-white' : 'bg-blue-1'"
+                @click="abrirNotificacao(notif)"
+              >
+                <q-item-section avatar>
+                  <q-icon
+                    :name="getNotifIcon(notif.tipo)"
+                    :color="notif.lida ? 'grey-6' : 'primary'"
+                    size="22px"
+                  />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label class="text-weight-bold text-caption ellipsis">
+                    {{ notif.titulo }}
+                  </q-item-label>
+                  <q-item-label caption class="ellipsis-2-lines text-grey-7" style="font-size: 11px;">
+                    {{ notif.mensagem }}
+                  </q-item-label>
+                </q-item-section>
               </q-item>
-              <q-item v-else clickable v-ripple to="/notificacoes">
-                <q-item-section>Você tem {{ notificacoesStore.contador }} nova(s) notificação(ões)</q-item-section>
-              </q-item>
+
               <q-separator />
               <q-item clickable v-ripple to="/notificacoes" class="text-center text-primary text-weight-medium">
-                <q-item-section>Ver todas</q-item-section>
+                <q-item-section>Ver todas as notificações</q-item-section>
               </q-item>
             </q-list>
           </q-menu>
@@ -167,6 +207,33 @@ const userRoleLabel = computed(() => {
 async function handleLogout() {
   await authStore.logout()
   router.push('/login')
+}
+
+function getNotifIcon(tipo) {
+  const map = {
+    novo_diario: 'menu_book',
+    diario_visto: 'visibility',
+    diario_comentado: 'comment',
+    nova_medicao: 'payments',
+    medicao_aprovada: 'check_circle',
+    medicao_retornada: 'report_problem',
+    nova_vistoria: 'engineering',
+    alerta_diario: 'warning',
+  }
+  return map[tipo] || 'notifications'
+}
+
+async function abrirNotificacao(notif) {
+  if (!notif.lida) {
+    try {
+      await notificacoesStore.marcarLida(notif.id)
+    } catch (e) {
+      console.error(e)
+    }
+  }
+  if (notif.link) {
+    router.push(notif.link)
+  }
 }
 
 onMounted(() => {

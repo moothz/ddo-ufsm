@@ -342,11 +342,11 @@
 
 ### 8.3 Frontend — Notificações
 
-- [ ] Criar Pinia store `notificacoes.js` com: `contador`, `lista`, `fetchContador()`, `fetchLista()`, `marcarLida()`
-- [ ] Implementar polling a cada 60s para `fetchContador()` no `MainLayout.vue` (apenas quando autenticado)
-- [ ] Adicionar ícone de sino no header com `QBadge` mostrando contador
-- [ ] Criar dropdown de notificações (últimas 10) ao clicar no sino
-- [ ] Criar `pages/NotificacoesPage.vue`: lista completa com paginação e filtro por tipo
+- [x] Criar Pinia store `notificacoes.js` com: `contador`, `lista`, `fetchContador()`, `fetchLista()`, `marcarLida()`
+- [x] Implementar polling a cada 60s para `fetchContador()` no `MainLayout.vue` (apenas quando autenticado)
+- [x] Adicionar ícone de sino no header com `QBadge` mostrando contador
+- [x] Criar dropdown de notificações (últimas 10) ao clicar no sino
+- [x] Criar `pages/NotificacoesPage.vue`: lista completa com paginação e filtro por tipo
 
 ---
 

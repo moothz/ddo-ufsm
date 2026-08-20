@@ -12,7 +12,7 @@ export const useNotificacoesStore = defineStore('notificacoes', {
     async fetchContador() {
       try {
         const response = await apiService.getNotificacoesContador()
-        this.contador = response.data?.nao_lidas || 0
+        this.contador = response.data?.total_nao_lidas ?? response.data?.nao_lidas ?? 0
       } catch (error) {
         // silencioso no polling
       }
