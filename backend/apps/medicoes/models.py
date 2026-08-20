@@ -1,3 +1,176 @@
-from django.db import models
+from decimal import Decimal
+from django.db import models, transaction
 
-# Models will be defined in Phase 6
+
+def medicao_upload_path(instance, filename):
+    obra_id = instance.medicao.obra_id if instance.medicao and instance.medicao.obra_id else 'geral'
+    medicao_id = instance.medicao_id if instance.medicao_id else 'temp'
+    return f"medicoes/{obra_id}/{medicao_id}/{filename}"
+
+
+class Medicao(models.Model):
+    STATUS_RASCUNHO = 'rascunho'
+    STATUS_SUBMETIDA = 'submetida'
+    STATUS_APROVADA = 'aprovada'
+    STATUS_RETORNADA = 'retornada'
+
+    STATUS_CHOICES = [
+        (STATUS_RASCUNHO, 'Rascunho'),
+        (STATUS_SUBMETIDA, 'Submetida'),
+        (STATUS_APROVADA, 'Aprovada'),
+        (STATUS_RETORNADA, 'Retornada'),
+    ]
+
+    obra = models.ForeignKey(
+        'obras.Obra',
+        on_delete=models.CASCADE,
+        related_name='medicoes',
+        verbose_name='Obra'
+    )
+    empresa = models.ForeignKey(
+        'accounts.Empresa',
+        on_delete=models.PROTECT,
+        related_name='medicoes',
+        verbose_name='Empresa'
+    )
+    numero = models.IntegerField(
+        verbose_name='Número da Medição',
+        help_text='Sequencial automático por obra'
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default=STATUS_RASCUNHO,
+        verbose_name='Status'
+    )
+    justificativa_retorno = models.TextField(
+        blank=True,
+        default='',
+        verbose_name='Justificativa de Retorno',
+        help_text='Obrigatória caso a medição seja devolvida para correção'
+    )
+    flag_retorno = models.BooleanField(
+        default=False,
+        verbose_name='Flag de Retorno',
+        help_text='Exibido como alerta no painel da empresa'
+    )
+    aprovada_por = models.ForeignKey(
+        'accounts.Engenheiro',
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='medicoes_aprovadas',
+        verbose_name='Aprovada por'
+    )
+    data_criacao = models.DateTimeField(
+        auto_now_add=True,
+        verbose_name='Data de Criação'
+    )
+    atualizado_em = models.DateTimeField(
+        auto_now=True,
+        verbose_name='Atualizado em'
+    )
+    data_aprovacao = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name='Data de Aprovação'
+    )
+
+    class Meta:
+        verbose_name = 'Medição'
+        verbose_name_plural = 'Medições'
+        ordering = ['obra', '-numero']
+        unique_together = ('obra', 'numero')
+
+    def __str__(self):
+        return f"Medição #{self.numero} - Obra {self.obra.id_obra} ({self.get_status_display()})"
+
+    def save(self, *args, **kwargs):
+        if not self.numero:
+            with transaction.atomic():
+                ultimo = Medicao.objects.filter(obra=self.obra).select_for_update().order_by('-numero').first()
+                self.numero = (ultimo.numero + 1) if ultimo and ultimo.numero else 1
+                super().save(*args, **kwargs)
+        else:
+            super().save(*args, **kwargs)
+
+    @property
+    def valor_total(self):
+        """
+        Calcula dinamicamente a soma dos valores medidos com reajuste aplicável.
+        Nunca persiste valor calculado no banco.
+        """
+        total = Decimal('0.0000')
+        for item in self.itens.select_related('item_orcamento__orcamento').all():
+            total += item.valor_total
+        return round(total, 2)
+
+
+class ItemMedicao(models.Model):
+    medicao = models.ForeignKey(
+        Medicao,
+        on_delete=models.CASCADE,
+        related_name='itens',
+        verbose_name='Medição'
+    )
+    item_orcamento = models.ForeignKey(
+        'orcamentos.ItemOrcamento',
+        on_delete=models.PROTECT,
+        related_name='itens_medicao',
+        verbose_name='Item do Orçamento'
+    )
+    quantidade = models.DecimalField(
+        max_digits=15,
+        decimal_places=4,
+        default=Decimal('0.0000'),
+        verbose_name='Quantidade Medida'
+    )
+
+    class Meta:
+        verbose_name = 'Item de Medição'
+        verbose_name_plural = 'Itens de Medição'
+        ordering = ['item_orcamento__ordem', 'id']
+        unique_together = ('medicao', 'item_orcamento')
+
+    def __str__(self):
+        return f"Item {self.item_orcamento.codigo} na Medição #{self.medicao.numero}"
+
+    @property
+    def valor_unitario_aplicado(self):
+        return self.item_orcamento.valor_unitario_reajustado
+
+    @property
+    def valor_total(self):
+        return round(self.quantidade * self.item_orcamento.valor_unitario_reajustado, 4)
+
+
+class DocumentoMedicao(models.Model):
+    medicao = models.ForeignKey(
+        Medicao,
+        on_delete=models.CASCADE,
+        related_name='documentos',
+        verbose_name='Medição'
+    )
+    arquivo = models.FileField(
+        upload_to=medicao_upload_path,
+        verbose_name='Arquivo'
+    )
+    descricao = models.CharField(
+        max_length=255,
+        blank=True,
+        default='',
+        verbose_name='Descrição do Documento',
+        help_text='Ex: Nota Fiscal, Boleto, Relatório Fotográfico'
+    )
+    criado_em = models.DateTimeField(
+        auto_now_add=True,
+        verbose_name='Criado em'
+    )
+
+    class Meta:
+        verbose_name = 'Documento de Medição'
+        verbose_name_plural = 'Documentos de Medição'
+        ordering = ['-criado_em']
+
+    def __str__(self):
+        return f"{self.descricao or self.arquivo.name} (Medição #{self.medicao.numero})"

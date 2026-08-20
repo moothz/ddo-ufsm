@@ -217,11 +217,11 @@
 
 ### 6.1 Backend — Modelos
 
-- [ ] Criar modelo `Medicao` (obra, empresa, numero sequencial auto, status, justificativa_retorno, flag_retorno, data_criacao, data_aprovacao, aprovada_por)
-- [ ] Criar modelo `ItemMedicao` (medicao, item_orcamento FK, quantidade decimal)
-- [ ] Criar modelo `DocumentoMedicao` (medicao, arquivo, descrição)
-- [ ] Implementar lógica de numeração sequencial por obra em `Medicao.save()`
-- [ ] Criar migrations
+- [x] Criar modelo `Medicao` (obra, empresa, numero sequencial auto, status, justificativa_retorno, flag_retorno, data_criacao, data_aprovacao, aprovada_por)
+- [x] Criar modelo `ItemMedicao` (medicao, item_orcamento FK, quantidade decimal)
+- [x] Criar modelo `DocumentoMedicao` (medicao, arquivo, descrição)
+- [x] Implementar lógica de numeração sequencial por obra em `Medicao.save()`
+- [x] Criar migrations
 
 ### 6.2 Backend — API de Medições
 
