@@ -94,6 +94,7 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
       target: frontend-builder
+    command: sh -c "rm -rf /app/dist/spa/* && cp -r /app/dist-built/* /app/dist/spa/ && echo 'Frontend build sincronizado com sucesso no volume.'"
     volumes:
       - frontend_dist:/app/dist/spa
 

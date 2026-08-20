@@ -1,5 +1,5 @@
 <template>
-  <q-page class="q-pa-md q-pa-md-lg">
+  <q-page class="q-pa-md q-pa-lg">
     <div class="row items-center justify-between q-mb-lg">
       <div class="row items-center q-gutter-sm">
         <q-btn flat round icon="arrow_back" color="primary" to="/admin/obras" />
@@ -14,7 +14,7 @@
       </div>
     </div>
 
-    <q-form @submit="salvarObra" class="q-gutter-md">
+    <q-form @submit="salvarObra">
       <div class="row q-col-gutter-lg">
         <!-- Coluna Esquerda: Dados Principais e Contrato -->
         <div class="col-12 col-md-7">
@@ -26,7 +26,7 @@
               </div>
             </q-card-section>
             <q-separator />
-            <q-card-section class="q-gutter-md">
+            <q-card-section>
               <div class="row q-col-gutter-md">
                 <div class="col-12 col-sm-8">
                   <q-input
@@ -49,9 +49,7 @@
                     hint="Deixe vazio para gerar automaticamente"
                   />
                 </div>
-              </div>
 
-              <div class="row q-col-gutter-md">
                 <div class="col-12 col-sm-6">
                   <q-input
                     v-model="form.numero_contrato"
@@ -74,31 +72,35 @@
                     placeholder="Ex: 23081.012345/2025-10"
                   />
                 </div>
+
+                <div class="col-12">
+                  <q-input
+                    v-model="form.objeto_contratado"
+                    type="textarea"
+                    rows="3"
+                    label="Objeto Contratado *"
+                    outlined
+                    dense
+                    lazy-rules
+                    :rules="[val => !!val || 'Descreva o objeto contratado']"
+                    placeholder="Descrição detalhada do objeto da licitação/contrato..."
+                  />
+                </div>
+
+                <div class="col-12">
+                  <q-input
+                    v-model="form.endereco"
+                    type="textarea"
+                    rows="2"
+                    label="Endereço / Localização da Obra *"
+                    outlined
+                    dense
+                    lazy-rules
+                    :rules="[val => !!val || 'Informe o endereço da obra']"
+                    placeholder="Ex: Campus Camobi - Av. Roraima nº 1000, Prédio 10"
+                  />
+                </div>
               </div>
-
-              <q-input
-                v-model="form.objeto_contratado"
-                type="textarea"
-                rows="3"
-                label="Objeto Contratado *"
-                outlined
-                dense
-                lazy-rules
-                :rules="[val => !!val || 'Descreva o objeto contratado']"
-                placeholder="Descrição detalhada do objeto da licitação/contrato..."
-              />
-
-              <q-input
-                v-model="form.endereco"
-                type="textarea"
-                rows="2"
-                label="Endereço / Localização da Obra *"
-                outlined
-                dense
-                lazy-rules
-                :rules="[val => !!val || 'Informe o endereço da obra']"
-                placeholder="Ex: Campus Camobi - Av. Roraima nº 1000, Prédio 10"
-              />
             </q-card-section>
           </q-card>
 
@@ -110,7 +112,7 @@
               </div>
             </q-card-section>
             <q-separator />
-            <q-card-section class="q-gutter-md">
+            <q-card-section>
               <div class="row q-col-gutter-md">
                 <div class="col-12 col-sm-6">
                   <q-input
@@ -140,9 +142,7 @@
                     <template v-slot:append><span class="text-caption text-grey-7">m²</span></template>
                   </q-input>
                 </div>
-              </div>
 
-              <div class="row q-col-gutter-md">
                 <div class="col-12 col-sm-6">
                   <q-input
                     v-model="form.data_inicio"
@@ -163,9 +163,7 @@
                     stack-label
                   />
                 </div>
-              </div>
 
-              <div class="row q-col-gutter-md">
                 <div class="col-12 col-sm-6">
                   <q-input
                     v-model.number="form.numero_aditivos"

@@ -317,46 +317,94 @@ Ao receber uma nova tarefa, localize os arquivos correspondentes de acordo com a
 # 1. Copiar e configurar variáveis de ambiente (se ainda não existir .env)
 cp .env.example .env
 
-# 2. Subir todos os serviços com build
-docker compose up -d --build
+# 2. Subir todos os serviços com build completo
+make build    # ou ./check.sh run
 
 # 3. Aplicar migrations, criar superadmin e coletar estáticos
-docker compose exec backend python manage.py migrate
-docker compose exec backend python manage.py create_admin
-docker compose exec backend python manage.py collectstatic --noinput
+make migrate
+make superadmin
+make collectstatic
 
 # 4. Criar bucket MinIO inicial (se necessário)
 ./create_bucket.sh
 
-# 5. Executar script de verificação pré-deploy
-./check.sh
+# 5. Executar script de verificação
+make check    # ou ./check.sh
 ```
 
-### Comandos Úteis para o Agente de IA durante o Desenvolvimento
-- **Verificar integridade do sistema:** `./check.sh`
-- **Reconstruir frontend após mudanças:** `docker compose up -d --build frontend nginx`
-- **Reiniciar backend após mudanças em código Python:** `docker compose restart backend celery`
-- **Criar novas migrations:** `docker compose exec backend python manage.py makemigrations`
-- **Aplicar migrations:** `docker compose exec backend python manage.py migrate`
-- **Testes automatizados Django:** `docker compose exec backend python manage.py test`
-- **Ver logs em tempo real:** `docker compose logs -f backend` (ou `frontend`, `nginx`, etc.)
+---
 
-### Sobre o `check.sh`
-O script `check.sh` deve ser executado **antes de todo commit e rebuild**. Ele verifica:
-1. `python manage.py check` — erros de configuração Django, modelos e views
-2. Sintaxe dos arquivos Python (`py_compile`)
-3. Existência e integridade de dependências (`requirements.txt`, `package.json`)
-4. Variáveis obrigatórias no `.env`
-5. Validade dos arquivos `docker-compose.yml` e `docker-compose.dev.yml`
-6. Migrations pendentes no banco de dados
+## ⚡ Comandos Rápidos (`Makefile` & `check.sh`)
+
+O projeto possui um **`Makefile`** completo e um script **`check.sh`** com argumentos para acelerar o ciclo de desenvolvimento e automação por agentes de IA.
+
+### 🛠️ Tabela de Comandos `make`
+
+| Comando | Descrição | Quando usar |
+|---------|-----------|-------------|
+| `make help` | Lista todos os comandos disponíveis | Consulta rápida |
+| `make check` | Roda `./check.sh` (sintaxe Python, envs, migrations, configs) | **Sempre antes de commits** |
+| `make check-fe` | Roda `check.sh` e rebuilda apenas o frontend | Após alterações no Vue/Quasar |
+| `make check-be` | Roda `check.sh` e rebuilda o backend Django/Celery | Após alterações em dependências/código Python |
+| `make frontend` | Rebuild do frontend SPA e sincronização com Nginx | **Após qualquer alteração em arquivos `.vue`/`.js`** |
+| `make backend` | Rebuild dos containers backend, Celery e Celery-Beat | Alterações no backend |
+| `make restart-be` | Reinicia apenas os processos backend (sem rebuild) | Mudanças pontuais em código Python com container já ativo |
+| `make build` | Rebuild total de todas as imagens e containers | Mudanças estruturais ou deploy |
+| `make up` / `make down` | Inicia ou para todos os serviços em segundo plano | Controle diário |
+| `make restart` | Reinicia todos os containers sem rebuild | Recarregar serviços |
+| `make migrate` | Executa `python manage.py migrate` no backend | Aplicar novas tabelas/campos |
+| `make makemigrations` | Executa `python manage.py makemigrations` no backend | Criar migrations após alterar `models.py` |
+| `make superadmin` | Executa `python manage.py create_admin` | Criar/atualizar admin inicial |
+| `make dev` | Sobe ambiente de desenvolvimento com hot-reload | Desenvolvimento local dinâmico |
+| `make dev-down` | Para ambiente de desenvolvimento local | Finalizar dev |
+| `make logs` | Exibe logs unificados de todos os containers | Depuração geral |
+| `make logs-backend` | Exibe logs do Django/Gunicorn | Depuração de API |
+| `make logs-nginx` | Exibe logs do proxy reverso Nginx | Depuração de rotas web |
+| `make shell-backend` | Abre terminal bash dentro do container backend | Comandos interativos Django |
+| `make test` | Executa a suíte de testes Django | Validação de testes |
+| `make clean` | Remove containers e volumes (limpeza total) | Reset completo do ambiente |
+
+---
+
+### 🔍 Argumentos do Script `check.sh`
+
+O script `check.sh` realiza validações pré-deploy (sintaxe Python, `.env`, Dockerfiles, Compose, Migrations e Django system check):
 
 ```bash
-# Apenas verificar:
+# 1. Apenas verificar integridade (não altera containers):
 ./check.sh
 
-# Verificar e subir/reconstruir containers:
+# 2. Verificar e fazer rebuild total do sistema:
 ./check.sh run
+
+# 3. Verificar e reconstruir apenas o frontend (atualiza volume e Nginx):
+./check.sh frontend   # ou: ./check.sh fe
+
+# 4. Verificar e reconstruir apenas o backend (Django + Celery):
+./check.sh backend    # ou: ./check.sh be
+
+# 5. Verificar e iniciar ambiente de desenvolvimento com hot-reload:
+./check.sh dev
 ```
+
+---
+
+### 🔄 Fluxo Obrigatório para Agentes de IA após Modificações
+
+1. **Se alterou arquivos do Frontend (`frontend/src/**/*.vue`, `*.js`, `*.scss`):**
+   - Execute: `make frontend` (ou `./check.sh frontend`)
+   - Isso reconstrói o bundle SPA, sincroniza o volume `frontend_dist` e recarrega o Nginx instantaneamente.
+
+2. **Se alterou `models.py` no Backend:**
+   - Execute: `make makemigrations`
+   - Execute: `make migrate`
+   - Execute: `make restart-be` (ou `make backend` se instalou dependências)
+
+3. **Se alterou `views.py`, `serializers.py`, `tasks.py` ou configurações Django:**
+   - Execute: `make restart-be` (ou `make backend`)
+
+4. **Antes de finalizar qualquer tarefa:**
+   - Execute: `make check` (ou `./check.sh`) para garantir que 100% dos testes e verificações passaram.
 
 ---
 

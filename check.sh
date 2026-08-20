@@ -1,10 +1,13 @@
 #!/bin/bash
 # check.sh — Verificação pré-deploy do Diário de Obras PROINFRA UFSM
-# Uso: ./check.sh         → apenas verifica
-#      ./check.sh run     → verifica e sobe os containers
+# Uso: ./check.sh               → apenas verifica integridade
+#      ./check.sh run           → verifica e faz rebuild total dos containers
+#      ./check.sh frontend (fe) → verifica e faz rebuild apenas do frontend + restart nginx
+#      ./check.sh backend (be)  → verifica e faz rebuild apenas do backend + celery
+#      ./check.sh dev           → verifica e sobe o ambiente de desenvolvimento local
 set -e
 
-GREEN="\033[0;32m"; RED="\033[0;31m"; YELLOW="\033[0;33m"; BOLD="\033[1m"; RESET="\033[0m"
+GREEN="\033[0;32m"; RED="\033[0;31m"; YELLOW="\033[0;33m"; BOLD="\033[1m"; CYAN="\033[0;36m"; RESET="\033[0m"
 ERRORS=0
 WARNS=0
 
@@ -118,9 +121,29 @@ else
   exit 1
 fi
 
-if [ "$1" == "run" ]; then
-  echo -e "${YELLOW}Iniciando containers em segundo plano...${RESET}"
-  docker compose up -d --build
-fi
+ACTION="$1"
+case "$ACTION" in
+  run|all)
+    echo -e "\n${CYAN}Reconstruindo e iniciando todos os containers...${RESET}"
+    docker compose up -d --build
+    ;;
+  frontend|fe)
+    echo -e "\n${CYAN}Reconstruindo frontend e atualizando Nginx...${RESET}"
+    docker compose build frontend
+    docker compose up -d --force-recreate frontend
+    docker compose restart nginx
+    ;;
+  backend|be)
+    echo -e "\n${CYAN}Reconstruindo backend (Django + Celery)...${RESET}"
+    docker compose up -d --build backend celery celery-beat
+    ;;
+  dev)
+    echo -e "\n${CYAN}Iniciando ambiente de desenvolvimento (hot-reload)...${RESET}"
+    docker compose -f docker-compose.dev.yml up
+    ;;
+  *)
+    # Apenas verificação realizada
+    ;;
+esac
 
 exit 0

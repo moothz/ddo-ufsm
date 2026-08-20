@@ -1,0 +1,116 @@
+# ==============================================================================
+# Makefile — Diário de Obras PROINFRA UFSM (DDO-UFSM)
+# ==============================================================================
+
+.PHONY: help up down restart build rebuild frontend backend nginx restart-be restart-fe \
+        migrate makemigrations collectstatic superadmin check check-fe check-be dev dev-down clean \
+        logs logs-backend logs-frontend logs-nginx shell-backend test
+
+# Cores para o help
+CYAN  := \033[36m
+GREEN := \033[32m
+RESET := \033[0m
+
+help: ## Exibe os comandos disponíveis
+	@echo ""
+	@echo "  $(GREEN)Diário de Obras PROINFRA UFSM — Comandos Rápidos$(RESET)"
+	@echo "  -------------------------------------------------"
+	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  $(CYAN)make %-18s$(RESET) %s\n", $$1, $$2}'
+	@echo ""
+
+# --- Ciclo de Vida do Sistema (Docker Compose Principal) ---
+
+up: ## Inicia todos os containers em segundo plano
+	docker compose up -d
+
+down: ## Para e remove os containers ativos
+	docker compose down
+
+restart: ## Reinicia todos os containers sem rebuild
+	docker compose restart
+
+build: ## Rebuild total e reinicialização de todos os serviços
+	docker compose up -d --build
+
+rebuild: build ## Atalho para build completo
+
+# --- Rebuilds Específicos por Camada ---
+
+frontend: ## Rebuild apenas do frontend SPA e sincroniza com Nginx
+	docker compose build frontend
+	docker compose up -d --force-recreate frontend
+	docker compose restart nginx
+
+backend: ## Rebuild do backend Django, Celery e Celery-Beat
+	docker compose up -d --build backend celery celery-beat
+
+nginx: ## Rebuild do proxy reverso Nginx
+	docker compose up -d --build nginx
+
+restart-be: ## Reinicia apenas os processos backend (Gunicorn + Celery)
+	docker compose restart backend celery celery-beat
+
+restart-fe: ## Re-sincroniza o volume do frontend e reinicia o Nginx
+	docker compose up -d --force-recreate frontend
+	docker compose restart nginx
+
+# --- Banco de Dados e Django ---
+
+migrate: ## Aplica as migrations pendentes no banco
+	docker compose exec backend python manage.py migrate
+
+makemigrations: ## Gera novas migrations a partir das alterações nos models
+	docker compose exec backend python manage.py makemigrations
+
+collectstatic: ## Coleta arquivos estáticos do Django
+	docker compose exec backend python manage.py collectstatic --noinput
+
+superadmin: ## Cria ou atualiza o usuário superadmin inicial (create_admin)
+	docker compose exec backend python manage.py create_admin
+
+test: ## Executa os testes automatizados do Django
+	docker compose exec backend python manage.py test
+
+shell-backend: ## Abre uma sessão bash interativa dentro do container backend
+	docker compose exec backend bash
+
+# --- Verificação e Qualidade ---
+
+check: ## Executa a verificação pré-deploy do sistema (check.sh)
+	./check.sh
+
+check-fe: ## Executa o check e faz o rebuild do frontend
+	./check.sh frontend
+
+check-be: ## Executa o check e faz o rebuild do backend
+	./check.sh backend
+
+# --- Ambiente de Desenvolvimento Local (Hot-Reload) ---
+
+dev: ## Sobe o ambiente de desenvolvimento com hot-reload (backend:8000, frontend:8085)
+	docker compose -f docker-compose.dev.yml up
+
+dev-down: ## Para o ambiente de desenvolvimento local
+	docker compose -f docker-compose.dev.yml down
+
+# --- Logs e Monitoramento ---
+
+logs: ## Exibe os logs unificados de todos os containers
+	docker compose logs -f
+
+logs-backend: ## Exibe os logs do backend Django
+	docker compose logs -f backend
+
+logs-frontend: ## Exibe os logs de sincronização do frontend
+	docker compose logs -f frontend
+
+logs-nginx: ## Exibe os logs do proxy Nginx
+	docker compose logs -f nginx
+
+logs-celery: ## Exibe os logs dos workers Celery
+	docker compose logs -f celery celery-beat
+
+# --- Limpeza Total ---
+
+clean: ## Para todos os containers e remove volumes (Atenção: limpa dados locais!)
+	docker compose down -v

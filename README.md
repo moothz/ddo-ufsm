@@ -240,16 +240,60 @@ MAX_UPLOAD_SIZE_MB=50
 
 ---
 
+---
+
+## ⚡ Comandos Rápidos (`Makefile` & `check.sh`)
+
+O projeto possui um **`Makefile`** completo para gerenciar o ciclo de vida da aplicação e rebuilds direcionados:
+
+### 🛠️ Tabela de Comandos `make`
+
+| Comando | Descrição |
+|---------|-----------|
+| `make help` | Lista todos os comandos disponíveis |
+| `make check` | Executa o script `./check.sh` |
+| `make frontend` | Rebuild apenas do frontend SPA e sincronização com Nginx |
+| `make backend` | Rebuild do backend Django, Celery e Celery-Beat |
+| `make restart-be` | Reinicia processos backend sem rebuild |
+| `make build` | Rebuild total de todas as imagens e containers |
+| `make up` / `make down` | Inicia ou para todos os serviços em background |
+| `make restart` | Reinicia todos os containers sem rebuild |
+| `make migrate` | Aplica migrations pendentes no banco |
+| `make makemigrations` | Cria novas migrations a partir dos models |
+| `make superadmin` | Cria/atualiza o usuário PROINFRA inicial |
+| `make collectstatic` | Coleta arquivos estáticos do Django |
+| `make dev` | Sobe o ambiente de desenvolvimento local (hot-reload) |
+| `make dev-down` | Para o ambiente de desenvolvimento |
+| `make logs` | Exibe os logs unificados em tempo real |
+| `make logs-backend` | Exibe logs do backend Django |
+| `make logs-frontend` | Exibe logs do frontend |
+| `make logs-nginx` | Exibe logs do proxy Nginx |
+| `make shell-backend` | Abre terminal bash dentro do container backend |
+| `make test` | Executa a suíte de testes Django |
+| `make clean` | Para containers e remove volumes (reset completo) |
+
+---
+
 ## ✅ Script `check.sh`
 
-Execute antes de qualquer rebuild para detectar erros antecipadamente:
+Execute para validar a integridade do projeto (sintaxe Python, `.env`, Dockerfiles, migrations e Django check):
 
 ```bash
-./check.sh        # apenas verificar
-./check.sh run    # verificar + subir containers ao final
-```
+# 1. Apenas verificar integridade:
+./check.sh
 
-O script verifica: sintaxe Python, configuração Django, migrations pendentes, variáveis do `.env`, nginx.conf, build do frontend e validade do `docker-compose.yml`.
+# 2. Verificar e fazer rebuild total:
+./check.sh run
+
+# 3. Verificar e reconstruir apenas o frontend (atualiza volume e Nginx):
+./check.sh frontend   # ou: ./check.sh fe
+
+# 4. Verificar e reconstruir apenas o backend (Django + Celery):
+./check.sh backend    # ou: ./check.sh be
+
+# 5. Verificar e iniciar ambiente de desenvolvimento com hot-reload:
+./check.sh dev
+```
 
 ---
 
