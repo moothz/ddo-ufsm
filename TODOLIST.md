@@ -129,9 +129,9 @@
 
 ### 4.1 Backend — Modelos
 
-- [ ] Criar modelo `Orcamento` (OneToOne → Obra, campos de reajuste)
-- [ ] Criar modelo `ItemOrcamento` com hierarquia (item_pai FK para si mesmo)
-- [ ] Criar migrations
+- [x] Criar modelo `Orcamento` (OneToOne → Obra, campos de reajuste)
+- [x] Criar modelo `ItemOrcamento` com hierarquia (item_pai FK para si mesmo)
+- [x] Criar migrations
 
 ### 4.2 Backend — Importador Excel
 
