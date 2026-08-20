@@ -170,10 +170,10 @@
 
 ### 5.1 Backend — Modelos
 
-- [ ] Criar modelo `Diario` (obra, empresa, descrição, visto_por, colaboradores M2M)
-- [ ] Criar modelo `AnexoDiario` (diario, arquivo MinIO, tipo, publico, legenda, ordem)
-- [ ] Criar modelo `ComentarioDiario` (diario, engenheiro, texto)
-- [ ] Criar migrations
+- [x] Criar modelo `Diario` (obra, empresa, descrição, visto_por, colaboradores M2M)
+- [x] Criar modelo `AnexoDiario` (diario, arquivo MinIO, tipo, publico, legenda, ordem)
+- [x] Criar modelo `ComentarioDiario` (diario, engenheiro, texto)
+- [x] Criar migrations
 
 ### 5.2 Backend — API de Diários
 
