@@ -64,8 +64,20 @@
                 (SIAPE: {{ vistoria.engenheiro_siape }})
               </span>
             </div>
-            <div class="text-caption text-grey-7">
-              {{ formatDataHora(vistoria.data_vistoria) }}
+            <div class="row items-center q-gutter-sm">
+              <div class="text-caption text-grey-7">
+                {{ formatDataHora(vistoria.data_vistoria) }}
+              </div>
+              <q-btn
+                flat
+                dense
+                round
+                color="secondary"
+                icon="picture_as_pdf"
+                @click="exportarPdfVistoria(vistoria)"
+              >
+                <q-tooltip>Exportar Relatório PDF da Vistoria</q-tooltip>
+              </q-btn>
             </div>
           </div>
 
@@ -217,6 +229,28 @@ async function carregarVistorias() {
     $q.notify({ type: 'negative', message: 'Erro ao carregar vistorias da obra.' })
   } finally {
     loading.value = false
+  }
+}
+
+async function exportarPdfVistoria(vistoria) {
+  try {
+    $q.loading.show({ message: 'Gerando relatório PDF da vistoria...' })
+    const res = await apiService.getRelatorioVistoria(vistoria.id, { download: true })
+    const blob = new Blob([res.data], { type: 'application/pdf' })
+    const url = window.URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.setAttribute('download', `vistoria_${vistoria.id}_${obra.value?.id_obra?.replace('/', '_') || 'obra'}.pdf`)
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.URL.revokeObjectURL(url)
+
+    $q.notify({ type: 'positive', message: 'Relatório da vistoria exportado com sucesso!' })
+  } catch (e) {
+    $q.notify({ type: 'negative', message: 'Erro ao gerar relatório em PDF da vistoria.' })
+  } finally {
+    $q.loading.hide()
   }
 }
 

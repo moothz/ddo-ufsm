@@ -19,30 +19,43 @@
         </div>
       </div>
 
-      <!-- Botões de Ação para PROINFRA e Engenheiros -->
-      <div class="row items-center q-gutter-sm" v-if="podeEditar">
+      <!-- Botões de Ação -->
+      <div class="row items-center q-gutter-sm">
         <q-btn
           color="secondary"
-          icon="tune"
-          label="Reajuste"
+          icon="picture_as_pdf"
+          label="Exportar PDF"
           unelevated
           no-caps
+          :loading="exportandoPdf"
           :disable="!orcamento"
-          @click="abrirModalReajuste"
-        >
-          <q-tooltip>Configurar percentual e data-base do reajuste contratual</q-tooltip>
-        </q-btn>
+          @click="exportarPdf"
+        />
 
-        <q-btn
-          color="primary"
-          icon="upload_file"
-          :label="orcamento ? 'Reimportar Planilha' : 'Importar Planilha'"
-          unelevated
-          no-caps
-          @click="abrirModalImportar"
-        >
-          <q-tooltip>Importar arquivo Excel exportado do OrcaFascio</q-tooltip>
-        </q-btn>
+        <template v-if="podeEditar">
+          <q-btn
+            color="primary"
+            icon="tune"
+            label="Reajuste"
+            outline
+            no-caps
+            :disable="!orcamento"
+            @click="abrirModalReajuste"
+          >
+            <q-tooltip>Configurar percentual e data-base do reajuste contratual</q-tooltip>
+          </q-btn>
+
+          <q-btn
+            color="primary"
+            icon="upload_file"
+            :label="orcamento ? 'Reimportar Planilha' : 'Importar Planilha'"
+            unelevated
+            no-caps
+            @click="abrirModalImportar"
+          >
+            <q-tooltip>Importar arquivo Excel exportado do OrcaFascio</q-tooltip>
+          </q-btn>
+        </template>
       </div>
     </div>
 
@@ -445,7 +458,31 @@ const obraId = computed(() => route.params.id)
 const obra = ref(null)
 const orcamento = ref(null)
 const loading = ref(false)
+const exportandoPdf = ref(false)
 const filtroTexto = ref('')
+
+async function exportarPdf() {
+  if (!obraId.value) return
+  exportandoPdf.value = true
+  try {
+    const res = await apiService.getRelatorioOrcamento(obraId.value, { download: true })
+    const blob = new Blob([res.data], { type: 'application/pdf' })
+    const url = window.URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.setAttribute('download', `orcamento_${obra.value?.id_obra?.replace('/', '_') || obraId.value}.pdf`)
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.URL.revokeObjectURL(url)
+
+    $q.notify({ type: 'positive', message: 'Relatório de orçamento exportado com sucesso!' })
+  } catch (e) {
+    $q.notify({ type: 'negative', message: 'Erro ao gerar relatório em PDF do orçamento.' })
+  } finally {
+    exportandoPdf.value = false
+  }
+}
 
 const podeEditar = computed(() => {
   if (authStore.isProinfra) return true

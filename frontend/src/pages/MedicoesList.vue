@@ -14,6 +14,15 @@
 
       <div class="row items-center q-gutter-sm">
         <q-btn
+          color="secondary"
+          icon="picture_as_pdf"
+          label="Exportar PDF"
+          unelevated
+          no-caps
+          :loading="exportandoPdf"
+          @click="exportarPdf"
+        />
+        <q-btn
           v-if="authStore.isEmpresa"
           color="primary"
           icon="add"
@@ -200,7 +209,31 @@ const obraId = computed(() => route.params.id || route.params.obraId)
 const obra = ref(null)
 const medicoes = ref([])
 const loading = ref(false)
+const exportandoPdf = ref(false)
 const filtroStatus = ref(null)
+
+async function exportarPdf() {
+  if (!obraId.value) return
+  exportandoPdf.value = true
+  try {
+    const res = await apiService.getRelatorioMedicoes(obraId.value, { download: true })
+    const blob = new Blob([res.data], { type: 'application/pdf' })
+    const url = window.URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.setAttribute('download', `resumo_medicoes_${obra.value?.id_obra?.replace('/', '_') || obraId.value}.pdf`)
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.URL.revokeObjectURL(url)
+
+    $q.notify({ type: 'positive', message: 'Relatório de medições gerado com sucesso!' })
+  } catch (e) {
+    $q.notify({ type: 'negative', message: 'Erro ao gerar relatório em PDF das medições.' })
+  } finally {
+    exportandoPdf.value = false
+  }
+}
 
 const colunas = [
   { name: 'numero', label: 'Nº Medição', field: 'numero', align: 'left', sortable: true },

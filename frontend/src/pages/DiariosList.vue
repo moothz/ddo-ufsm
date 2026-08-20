@@ -14,6 +14,14 @@
 
       <div class="row items-center q-gutter-sm">
         <q-btn
+          color="secondary"
+          icon="picture_as_pdf"
+          label="Exportar PDF"
+          unelevated
+          no-caps
+          @click="dialogExportarPdf = true"
+        />
+        <q-btn
           v-if="authStore.isEmpresa"
           color="primary"
           icon="add"
@@ -32,6 +40,58 @@
         />
       </div>
     </div>
+
+    <!-- Modal Exportar PDF do Diário -->
+    <q-dialog v-model="dialogExportarPdf">
+      <q-card style="min-width: 380px;" class="card-rounded">
+        <q-card-section class="row items-center q-pb-none">
+          <div class="text-h6 text-primary text-weight-bold">Exportar Diário de Obra (PDF)</div>
+          <q-space />
+          <q-btn icon="close" flat round dense v-close-popup />
+        </q-card-section>
+
+        <q-card-section>
+          <div class="text-caption text-grey-7 q-mb-md">
+            Selecione o intervalo de datas para gerar o relatório oficial do Livro Diário de Obras ou deixe em branco para exportar o histórico completo.
+          </div>
+
+          <div class="row q-col-gutter-sm">
+            <div class="col-6">
+              <q-input
+                v-model="filtroPdf.data_inicio"
+                label="Data Inicial"
+                type="date"
+                dense
+                outlined
+                stack-label
+              />
+            </div>
+            <div class="col-6">
+              <q-input
+                v-model="filtroPdf.data_fim"
+                label="Data Final"
+                type="date"
+                dense
+                outlined
+                stack-label
+              />
+            </div>
+          </div>
+        </q-card-section>
+
+        <q-card-actions align="right" class="q-pa-md">
+          <q-btn flat label="Cancelar" color="grey-7" v-close-popup no-caps />
+          <q-btn
+            color="primary"
+            icon="download"
+            label="Gerar PDF"
+            no-caps
+            :loading="exportandoPdf"
+            @click="exportarPdf"
+          />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
 
     <!-- Filtros -->
     <q-card class="card-rounded shadow-1 q-mb-lg">
@@ -317,6 +377,42 @@ const filtroDataFim = ref('')
 
 const modalLightboxAberto = ref(false)
 const anexoSelecionado = ref(null)
+
+const dialogExportarPdf = ref(false)
+const exportandoPdf = ref(false)
+const filtroPdf = ref({
+  data_inicio: '',
+  data_fim: '',
+})
+
+async function exportarPdf() {
+  if (!obraId.value) return
+  exportandoPdf.value = true
+  try {
+    const params = {}
+    if (filtroPdf.value.data_inicio) params.data_inicio = filtroPdf.value.data_inicio
+    if (filtroPdf.value.data_fim) params.data_fim = filtroPdf.value.data_fim
+    params.download = true
+
+    const res = await apiService.getRelatorioDiarioObra(obraId.value, params)
+    const blob = new Blob([res.data], { type: 'application/pdf' })
+    const url = window.URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.setAttribute('download', `diario_obras_${obra.value?.id_obra?.replace('/', '_') || obraId.value}.pdf`)
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.URL.revokeObjectURL(url)
+
+    dialogExportarPdf.value = false
+    $q.notify({ type: 'positive', message: 'Relatório PDF gerado com sucesso!' })
+  } catch (err) {
+    $q.notify({ type: 'negative', message: 'Erro ao gerar relatório em PDF do diário.' })
+  } finally {
+    exportandoPdf.value = false
+  }
+}
 
 async function carregarObra() {
   if (!obraId.value) return

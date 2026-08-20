@@ -252,6 +252,32 @@ export default {
     return api.post('/api/v1/notificacoes/marcar-todas-lidas/')
   },
 
+  // Relatórios / PDF (WeasyPrint)
+  getRelatorioDiarioObra(obraId, params) {
+    return api.get(`/api/v1/obras/${obraId}/relatorios/diario-obras/`, {
+      params,
+      responseType: 'blob',
+    })
+  },
+  getRelatorioMedicoes(obraId, params) {
+    return api.get(`/api/v1/obras/${obraId}/relatorios/medicoes/`, {
+      params,
+      responseType: 'blob',
+    })
+  },
+  getRelatorioOrcamento(obraId, params) {
+    return api.get(`/api/v1/obras/${obraId}/relatorios/orcamento/`, {
+      params,
+      responseType: 'blob',
+    })
+  },
+  getRelatorioVistoria(vistoriaId, params) {
+    return api.get(`/api/v1/vistorias/${vistoriaId}/relatorios/`, {
+      params,
+      responseType: 'blob',
+    })
+  },
+
   // Painel Público
   getObrasPublicas(params) {
     return api.get('/api/v1/publico/obras/', { params })
