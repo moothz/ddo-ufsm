@@ -214,7 +214,7 @@ async function carregarOrcamentoResumo() {
   loadingOrcamento.value = true
   try {
     const resResumo = await apiService.getOrcamentoResumo(obraId.value)
-    const itens = resResumo.data?.itens || []
+    const itens = Array.isArray(resResumo.data) ? resResumo.data : (resResumo.data?.itens || [])
 
     // Se estiver editando, busca medição existente para carregar quantidades
     let itensMedicaoMap = {}
@@ -230,8 +230,8 @@ async function carregarOrcamentoResumo() {
 
     itensPlanilha.value = itens.map(it => {
       const qtdContratada = Number(it.quantidade_contratada) || 0
-      const qtdJaAprovada = Number(it.total_medido_aprovado) || 0
-      const saldo = Math.max(0, qtdContratada - qtdJaAprovada)
+      const qtdJaAprovada = Number(it.total_medido_aprovado) || Number(it.quantidade_acumulada_medicoes) || 0
+      const saldo = it.saldo_quantidade !== undefined ? Number(it.saldo_quantidade) : Math.max(0, qtdContratada - qtdJaAprovada)
       const qtdMedir = itensMedicaoMap[it.id] || 0
 
       return {

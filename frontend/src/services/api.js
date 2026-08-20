@@ -304,4 +304,9 @@ export default {
   getFotosPublicas(obraId) {
     return api.get(`/api/v1/publico/obras/${obraId}/fotos/`)
   },
+
+  // Auditoria
+  getAuditoria(params) {
+    return api.get('/api/v1/auditoria/', { params })
+  },
 }

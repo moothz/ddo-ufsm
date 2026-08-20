@@ -164,9 +164,6 @@ class OrcamentoImporter:
         if not itens_data:
             raise ValueError("Nenhum item válido foi encontrado na planilha fornecida.")
 
-        # Atualiza BDI se extraído e não preenchido
-        if parse_result['bdi'] > 0 and orcamento.reajuste_percentual == 0:
-            orcamento.bdi_base = parse_result['bdi']
 
         # Salva o arquivo original
         if self.file_bytes:

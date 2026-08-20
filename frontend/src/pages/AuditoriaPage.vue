@@ -193,7 +193,7 @@
 import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useQuasar } from 'quasar'
-import api from 'src/services/api'
+import apiService from 'src/services/api'
 
 const $q = useQuasar()
 const route = useRoute()
@@ -219,7 +219,7 @@ const opcoesModelo = [
 
 async function carregarObras() {
   try {
-    const resp = await api.get('/obras/')
+    const resp = await apiService.getObras()
     opcoesObras.value = (resp.data.results || resp.data).map(o => ({
       id: o.id,
       label: `[${o.id_obra}] ${o.nome || o.objeto_contratado?.substring(0, 40)}`,
@@ -236,7 +236,7 @@ async function buscar() {
     if (filtroModelo.value) params.modelo = filtroModelo.value
     if (filtroObra.value) params.obra = filtroObra.value
 
-    const resp = await api.get('/auditoria/', { params })
+    const resp = await apiService.getAuditoria(params)
     const data = resp.data
 
     registros.value = data.results || []
