@@ -302,6 +302,87 @@ ddo-ufsm/
 
 ---
 
+## 📊 Formato Excel OrcaFascio
+
+Os arquivos de orçamento e cronograma são exportados pelo **OrcaFascio** (software de orçamentação da UFSM).
+
+### Orçamento (`Orcamento_exemplo.xlsx`)
+
+- **Linhas 4–5:** cabeçalho da tabela
+- **A partir da linha 6:** dados dos itens
+- **Colunas identificadas por cabeçalho** (case-insensitive, tolerante a variações):
+  - `Código`, `Descrição`, `Un.`, `Qtd.`, `P. Unit.`, `Total`, `MO`, `MAT.`, `BDI`
+- **Hierarquia:** itens sem ponto (`1`, `2`) são **itens pai**; itens com ponto (`1.1`, `1.2`) são **subitens**
+- **Medições** só permitem lançar quantidade em **subitens** (itens folha)
+
+### Cronograma (`Cronograma_exemplo.xlsx`)
+
+- Estrutura similar ao orçamento
+- Colunas mensais identificadas por padrão de data no cabeçalho
+- O campo `dados_mensais` armazena percentuais/valores por coluna de período
+
+### Exemplo de importação
+
+```bash
+# Via interface web (PROINFRA ou Engenheiro vinculado):
+# → Acesse a obra → Orçamento → Importar Planilha
+
+# Via API diretamente:
+curl -X POST "http://localhost/api/v1/obras/{id}/orcamento/importar/" \
+  -H "Authorization: Bearer <token>" \
+  -F "arquivo=@Orcamento_exemplo.xlsx"
+```
+
+---
+
+## 🗃️ Backup e Recuperação
+
+### PostgreSQL
+
+```bash
+# Backup manual
+docker compose exec db pg_dump -U $DB_USER $DB_NAME > backup_$(date +%Y%m%d).sql
+
+# Restaurar
+cat backup_YYYYMMDD.sql | docker compose exec -T db psql -U $DB_USER $DB_NAME
+```
+
+### MinIO (Arquivos)
+
+```bash
+# Sincronizar bucket para diretório local
+docker compose exec minio mc mirror local/ddo-ufsm /backup/minio/
+
+# Ou usando mc client local:
+mc mirror minio/ddo-ufsm ./backup/minio/
+```
+
+### Automatizando backups
+
+Configure um cron job no host para executar os backups periodicamente:
+
+```bash
+# /etc/cron.d/ddo-ufsm-backup
+0 2 * * * root cd /path/to/ddo-ufsm && docker compose exec -T db pg_dump -U ddo_user ddo_ufsm > /backups/db_$(date +\%Y\%m\%d).sql
+```
+
+---
+
+## ⚙️ Management Commands
+
+```bash
+# Criar usuário PROINFRA inicial
+docker compose exec backend python manage.py create_admin
+
+# Verificar configuração Django
+docker compose exec backend python manage.py check
+
+# Listar tarefas Celery agendadas
+docker compose exec backend python manage.py celery_beat list
+```
+
+---
+
 ## 🎨 Identidade Visual
 
 O sistema segue a identidade visual oficial da UFSM (extraída do CSS oficial em `ufsm.br`):
