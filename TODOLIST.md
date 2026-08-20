@@ -290,22 +290,22 @@
 
 ### 7.4 Frontend — Vistorias
 
-- [ ] Criar `pages/VistoriasList.vue`: timeline de vistorias com fotos em grid
-- [ ] Criar `pages/VistoriaForm.vue` (Engenheiro):
-  - [ ] Textarea de descrição
-  - [ ] Chips de seleção múltipla de clima: Seco, Ensolarado, Nublado, Chuvoso, Ventoso
-  - [ ] Upload de fotos com toggle público/privado
-  - [ ] Data/hora automática
+- [x] Criar `pages/VistoriasList.vue`: timeline de vistorias com fotos em grid
+- [x] Criar `pages/VistoriaForm.vue` (Engenheiro):
+  - [x] Textarea de descrição
+  - [x] Chips de seleção múltipla de clima: Seco, Ensolarado, Nublado, Chuvoso, Ventoso
+  - [x] Upload de fotos com toggle público/privado
+  - [x] Data/hora automática
 
 ### 7.5 Frontend — Documentos da Obra
 
-- [ ] Criar `pages/DocumentosObra.vue`: lista de documentos com tipo (contrato, aditivo, projeto, outro)
-- [ ] Upload de novos documentos para Engenheiro e PROINFRA
+- [x] Criar `pages/DocumentosObra.vue`: lista de documentos com tipo (contrato, aditivo, projeto, outro)
+- [x] Upload de novos documentos para Engenheiro e PROINFRA
 
 ### 7.6 Frontend — Colaboradores
 
-- [ ] Criar `pages/ColaboradoresList.vue` (Empresa): lista com ações de ativar/inativar
-- [ ] Criar formulário de cadastro de colaborador (nome + cargo)
+- [x] Criar `pages/ColaboradoresList.vue` (Empresa): lista com ações de ativar/inativar
+- [x] Criar formulário de cadastro de colaborador (nome + cargo)
 
 ---
 
