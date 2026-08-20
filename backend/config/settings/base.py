@@ -12,6 +12,8 @@ SECRET_KEY = config('SECRET_KEY', default='django-insecure-default-dev-key-chang
 DEBUG = config('DEBUG', default=False, cast=bool)
 
 ALLOWED_HOSTS = config('ALLOWED_HOSTS', default='localhost,127.0.0.1,backend,nginx', cast=Csv())
+USE_X_FORWARDED_HOST = True
+USE_X_FORWARDED_PORT = True
 
 # Application definition
 DJANGO_APPS = [
