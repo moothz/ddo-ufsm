@@ -1,0 +1,183 @@
+{% extends "relatorios/base_relatorio.html" %}
+
+{% block title %}Diário de Obras — Obra {{ obra.id_obra }}{% endblock %}
+
+{% block doc_title %}Livro Diário de Obra — Fiscalização PROINFRA{% endblock %}
+
+{% block extra_style %}
+<style>
+  .diario-bloco {
+    border: 1px solid #d0d7de;
+    border-radius: 4px;
+    margin-bottom: 18px;
+    page-break-inside: avoid;
+    background-color: #ffffff;
+  }
+  .diario-header {
+    background-color: #21376b;
+    color: #ffffff;
+    padding: 6px 10px;
+    font-weight: bold;
+    font-size: 9.5pt;
+    border-top-left-radius: 3px;
+    border-top-right-radius: 3px;
+  }
+  .diario-corpo {
+    padding: 10px;
+    font-size: 9pt;
+  }
+  .diario-descricao {
+    margin-bottom: 10px;
+    white-space: pre-wrap;
+    text-align: justify;
+  }
+  .tag-colaborador {
+    display: inline-block;
+    background-color: #e9ecef;
+    color: #333;
+    padding: 2px 6px;
+    font-size: 7.5pt;
+    border-radius: 3px;
+    margin-right: 4px;
+    margin-bottom: 4px;
+  }
+  .galeria-fotos {
+    margin-top: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .foto-item {
+    display: inline-block;
+    width: 48%;
+    margin-bottom: 8px;
+    vertical-align: top;
+    text-align: center;
+  }
+  .foto-item img {
+    max-width: 100%;
+    max-height: 200px;
+    border-radius: 4px;
+    border: 1px solid #ccc;
+  }
+  .foto-legenda {
+    font-size: 7.5pt;
+    color: #555;
+    margin-top: 2px;
+  }
+  .comentario-bloco {
+    background-color: #f1f8ff;
+    border-left: 3px solid #007abb;
+    padding: 6px 8px;
+    margin-top: 8px;
+    border-radius: 3px;
+    font-size: 8.5pt;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+  <!-- Filtro de Período -->
+  <div style="margin-bottom: 15px; font-size: 9pt;" class="text-muted">
+    <strong>Período Selecionado:</strong> {{ data_inicio_filtro|default:"Início da Obra" }} até {{ data_fim_filtro|default:"Data Atual" }}
+    &nbsp;|&nbsp; <strong>Total de Registros:</strong> {{ diarios|length }} diário(s)
+  </div>
+
+  {% if diarios %}
+    {% for d in diarios %}
+    <div class="diario-bloco">
+      <div class="diario-header">
+        <table style="width: 100%; color: #ffffff;">
+          <tr>
+            <td style="text-align: left;">
+              Diário #{{ d.id }} — Data de Publicação: {{ d.data_publicacao|date:"d/m/Y H:i" }}
+            </td>
+            <td style="text-align: right;">
+              {% if d.visto_por %}
+                <span class="badge badge-success" style="background-color: #28a745; color: #fff;">
+                  ✓ Visto em {{ d.data_visto|date:"d/m/Y H:i" }} por {{ d.visto_por.usuario.nome }} (SIAPE {{ d.visto_por.siape }})
+                </span>
+              {% else %}
+                <span class="badge badge-warning" style="background-color: #ffc107; color: #000;">
+                  Aguardando Visto Fiscal
+                </span>
+              {% endif %}
+            </td>
+          </tr>
+        </table>
+      </div>
+
+      <div class="diario-corpo">
+        <div style="font-weight: bold; color: #21376b; margin-bottom: 4px;">Relatório de Atividades:</div>
+        <div class="diario-descricao">{{ d.descricao }}</div>
+
+        {% if d.colaboradores.exists %}
+        <div style="margin-top: 8px; margin-bottom: 6px;">
+          <strong style="color: #21376b; font-size: 8.5pt;">Equipe Presente:</strong><br>
+          {% for colab in d.colaboradores.all %}
+            <span class="tag-colaborador">{{ colab.nome }} ({{ colab.cargo }})</span>
+          {% endfor %}
+        </div>
+        {% endif %}
+
+        {% if d.fotos_base64 %}
+        <div style="margin-top: 10px;">
+          <strong style="color: #21376b; font-size: 8.5pt;">Registro Fotográfico:</strong>
+          <table style="width: 100%; margin-top: 6px;">
+            <tr>
+              {% for foto in d.fotos_base64 %}
+              <td style="width: 50%; text-align: center; vertical-align: top; padding: 4px;">
+                <img src="{{ foto.data_uri }}" style="max-width: 100%; max-height: 180px; border-radius: 3px; border: 1px solid #ddd;" />
+                {% if foto.legenda %}
+                <div class="foto-legenda">{{ foto.legenda }}</div>
+                {% endif %}
+              </td>
+              {% if forloop.counter|divisibleby:2 and not forloop.last %}
+              </tr><tr>
+              {% endif %}
+              {% endfor %}
+            </tr>
+          </table>
+        </div>
+        {% endif %}
+
+        {% if d.comentarios.exists %}
+        <div style="margin-top: 10px;">
+          <strong style="color: #007abb; font-size: 8.5pt;">Pareceres e Comentários da Fiscalização:</strong>
+          {% for com in d.comentarios.all %}
+          <div class="comentario-bloco">
+            <strong>{{ com.engenheiro.usuario.nome }} ({{ com.criado_em|date:"d/m/Y H:i" }}):</strong><br>
+            {{ com.texto }}
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+
+    <!-- Assinaturas Finais -->
+    <div style="margin-top: 35px; page-break-inside: avoid;">
+      <table style="width: 100%; text-align: center; font-size: 8.5pt;">
+        <tr>
+          <td style="width: 45%;">
+            __________________________________________________<br>
+            <strong>Responsável Técnico da Empresa Contratada</strong><br>
+            {{ obra.empresa.razao_social|default:obra.empresa.usuario.nome }}
+          </td>
+          <td style="width: 10%;"></td>
+          <td style="width: 45%;">
+            __________________________________________________<br>
+            <strong>Engenheiro Fiscal Responsável</strong><br>
+            PROINFRA / UFSM
+          </td>
+        </tr>
+      </table>
+    </div>
+
+  {% else %}
+    <div class="card-info text-center" style="padding: 20px;">
+      Nenhum diário de obra localizado no período selecionado.
+    </div>
+  {% endif %}
+{% endblock %}

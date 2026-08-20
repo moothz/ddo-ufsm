@@ -1,0 +1,103 @@
+{% extends "relatorios/base_relatorio.html" %}
+
+{% block title %}Orçamento Físico-Financeiro Acumulado — Obra {{ obra.id_obra }}{% endblock %}
+
+{% block doc_title %}Orçamento Físico-Financeiro Consolidado — PROINFRA{% endblock %}
+
+{% block extra_style %}
+<style>
+  .tr-pai {
+    background-color: #e9eff5 !important;
+    font-weight: bold;
+    color: #1a2c56;
+  }
+  .reajuste-box {
+    background-color: #fff9e6;
+    border: 1px solid #ffeeba;
+    padding: 8px;
+    border-radius: 4px;
+    margin-bottom: 12px;
+    font-size: 8.5pt;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+  {% if orcamento and orcamento.reajuste_percentual > 0 %}
+  <div class="reajuste-box">
+    <strong>Informação de Reajuste Contratual:</strong> 
+    Reajuste aplicado de <strong>{{ orcamento.reajuste_percentual|floatformat:2 }}%</strong> a partir da data base <strong>{{ orcamento.reajuste_data_base|date:"d/m/Y" }}</strong>. Os valores unitários e totais exibidos já refletem a correção contratual.
+  </div>
+  {% endif %}
+
+  <!-- Tabela de Orçamento e Saldo -->
+  <table class="relatorio-tabela">
+    <thead>
+      <tr>
+        <th style="width: 7%;">Item</th>
+        <th style="width: 27%;">Descrição</th>
+        <th style="width: 5%;" class="text-center">Un.</th>
+        <th style="width: 8%;" class="text-right">Qtd. Contratada</th>
+        <th style="width: 9%;" class="text-right">V. Unit. (R$)</th>
+        <th style="width: 11%;" class="text-right">Total Contratado (R$)</th>
+        <th style="width: 8%;" class="text-right">Qtd. Medida</th>
+        <th style="width: 11%;" class="text-right">Total Medido (R$)</th>
+        <th style="width: 8%;" class="text-right">Saldo Qtd.</th>
+        <th style="width: 6%;" class="text-right">%</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% if itens_orcamento %}
+        {% for item in itens_orcamento %}
+        <tr class="{% if item.eh_item_pai %}tr-pai{% endif %}">
+          <td class="text-bold">{{ item.codigo }}</td>
+          <td>{{ item.descricao }}</td>
+          <td class="text-center">{{ item.unidade|default:"-" }}</td>
+          <td class="text-right">{% if not item.eh_item_pai %}{{ item.quantidade_contratada|floatformat:2 }}{% else %}-{% endif %}</td>
+          <td class="text-right">{% if not item.eh_item_pai %}R$ {{ item.valor_unitario_reajustado|floatformat:2 }}{% else %}-{% endif %}</td>
+          <td class="text-right text-bold">R$ {{ item.valor_total_reajustado|floatformat:2 }}</td>
+          <td class="text-right">{% if not item.eh_item_pai %}{{ item.qtd_medida|floatformat:2 }}{% else %}-{% endif %}</td>
+          <td class="text-right text-bold" style="color: #198754;">R$ {{ item.valor_medido|floatformat:2 }}</td>
+          <td class="text-right">{% if not item.eh_item_pai %}{{ item.saldo_qtd|floatformat:2 }}{% else %}-{% endif %}</td>
+          <td class="text-right text-bold">{{ item.percentual_executado|floatformat:1 }}%</td>
+        </tr>
+        {% endfor %}
+      {% else %}
+        <tr>
+          <td colspan="10" class="text-center text-muted" style="padding: 15px;">
+            Nenhum item de orçamento encontrado para esta obra.
+          </td>
+        </tr>
+      {% endif %}
+    </tbody>
+    <tfoot>
+      <tr style="background-color: #21376b; color: #ffffff; font-weight: bold; font-size: 9pt;">
+        <td colspan="5" class="text-right">Totais Gerais Consolidados:</td>
+        <td class="text-right">R$ {{ total_contratado|floatformat:2 }}</td>
+        <td></td>
+        <td class="text-right" style="color: #d4edda;">R$ {{ total_medido|floatformat:2 }}</td>
+        <td></td>
+        <td class="text-right">{{ percentual_geral|floatformat:1 }}%</td>
+      </tr>
+    </tfoot>
+  </table>
+
+  <!-- Assinaturas -->
+  <div style="margin-top: 40px; text-align: center; page-break-inside: avoid;">
+    <table style="width: 100%; font-size: 8.5pt;">
+      <tr>
+        <td style="width: 45%;">
+          __________________________________________________<br>
+          <strong>Responsável Técnico da Contratada</strong><br>
+          {{ obra.empresa.razao_social|default:obra.empresa.usuario.nome }}
+        </td>
+        <td style="width: 10%;"></td>
+        <td style="width: 45%;">
+          __________________________________________________<br>
+          <strong>Engenheiro Fiscal da UFSM</strong><br>
+          PROINFRA / UFSM
+        </td>
+      </tr>
+    </table>
+  </div>
+{% endblock %}

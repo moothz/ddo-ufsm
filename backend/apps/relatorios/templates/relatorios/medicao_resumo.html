@@ -1,0 +1,91 @@
+{% extends "relatorios/base_relatorio.html" %}
+
+{% block title %}Resumo de Medições — Obra {{ obra.id_obra }}{% endblock %}
+
+{% block doc_title %}Extrato Resumo de Medições — PROINFRA UFSM{% endblock %}
+
+{% block content %}
+  <!-- Resumo Financeiro Geral -->
+  <div class="card-info" style="margin-bottom: 20px;">
+    <table style="width: 100%; font-size: 9pt;">
+      <tr>
+        <td class="label">Valor Total do Contrato:</td>
+        <td class="value text-bold">R$ {{ valor_total_orcamento|floatformat:2 }}</td>
+        <td class="label">Total Aprovado:</td>
+        <td class="value text-bold" style="color: #198754;">R$ {{ total_aprovado|floatformat:2 }} ({{ percentual_executado }}%)</td>
+      </tr>
+      <tr>
+        <td class="label">Total de Medições:</td>
+        <td class="value">{{ medicoes|length }} medição(ões) registrada(s)</td>
+        <td class="label">Saldo a Executar:</td>
+        <td class="value text-bold" style="color: #dc3545;">R$ {{ saldo_restante|floatformat:2 }}</td>
+      </tr>
+    </table>
+  </div>
+
+  <!-- Tabela de Medições -->
+  <div class="secao-titulo">Histórico Sequencial de Medições</div>
+  {% if medicoes %}
+  <table class="relatorio-tabela">
+    <thead>
+      <tr>
+        <th style="width: 8%;" class="text-center">Nº</th>
+        <th style="width: 14%;">Data de Criação</th>
+        <th style="width: 14%;">Status</th>
+        <th style="width: 14%;">Data Aprovação</th>
+        <th style="width: 20%;">Fiscal Responsável</th>
+        <th style="width: 15%;" class="text-right">Valor Medição (R$)</th>
+        <th style="width: 15%;" class="text-right">Total Acumulado (R$)</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for m in medicoes %}
+      <tr>
+        <td class="text-center text-bold">#{{ m.numero }}</td>
+        <td>{{ m.data_criacao|date:"d/m/Y H:i" }}</td>
+        <td>
+          <span class="badge {% if m.status == 'aprovada' %}badge-success{% elif m.status == 'submetida' %}badge-info{% elif m.status == 'retornada' %}badge-danger{% else %}badge-warning{% endif %}">
+            {{ m.get_status_display }}
+          </span>
+        </td>
+        <td>{{ m.data_aprovacao|date:"d/m/Y H:i"|default:"-" }}</td>
+        <td>{{ m.aprovada_por.usuario.nome|default:"-" }}</td>
+        <td class="text-right text-bold">R$ {{ m.valor_total|floatformat:2 }}</td>
+        <td class="text-right text-bold" style="color: #21376b;">R$ {{ m.valor_acumulado|floatformat:2 }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr style="background-color: #e9ecef; font-weight: bold;">
+        <td colspan="5" class="text-right">Total Medido Aprovado:</td>
+        <td colspan="2" class="text-right" style="color: #198754; font-size: 10pt;">
+          R$ {{ total_aprovado|floatformat:2 }}
+        </td>
+      </tr>
+    </tfoot>
+  </table>
+  {% else %}
+    <div class="card-info text-center" style="padding: 15px;">
+      Nenhuma medição cadastrada para esta obra.
+    </div>
+  {% endif %}
+
+  <!-- Assinaturas -->
+  <div style="margin-top: 50px; text-align: center; page-break-inside: avoid;">
+    <table style="width: 100%; font-size: 8.5pt;">
+      <tr>
+        <td style="width: 45%;">
+          __________________________________________________<br>
+          <strong>Representante da Empresa Contratada</strong><br>
+          {{ obra.empresa.razao_social|default:obra.empresa.usuario.nome }}
+        </td>
+        <td style="width: 10%;"></td>
+        <td style="width: 45%;">
+          __________________________________________________<br>
+          <strong>Engenheiro Fiscal da UFSM</strong><br>
+          PROINFRA / UFSM
+        </td>
+      </tr>
+    </table>
+  </div>
+{% endblock %}

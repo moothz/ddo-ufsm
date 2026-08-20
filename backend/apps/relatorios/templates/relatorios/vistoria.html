@@ -1,0 +1,97 @@
+{% extends "relatorios/base_relatorio.html" %}
+
+{% block title %}Relatório de Vistoria Técnica — Obra {{ obra.id_obra }}{% endblock %}
+
+{% block doc_title %}Relatório de Vistoria Técnica Fiscal — PROINFRA{% endblock %}
+
+{% block extra_style %}
+<style>
+  .box-destaque {
+    background-color: #f8f9fa;
+    border: 1px solid #e2e8f0;
+    border-radius: 4px;
+    padding: 12px;
+    margin-bottom: 15px;
+    font-size: 9pt;
+  }
+  .clima-tag {
+    display: inline-block;
+    background-color: #e2e8f0;
+    color: #2d3748;
+    padding: 2px 8px;
+    border-radius: 12px;
+    font-size: 8pt;
+    font-weight: bold;
+    margin-right: 4px;
+    text-transform: capitalize;
+  }
+  .foto-legenda {
+    font-size: 8pt;
+    color: #4a5568;
+    margin-top: 4px;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+  <!-- Dados da Vistoria -->
+  <div class="box-destaque">
+    <table style="width: 100%; border-collapse: collapse; font-size: 9pt;">
+      <tr>
+        <td style="width: 25%; font-weight: bold; color: #21376b;">Número da Vistoria:</td>
+        <td style="width: 25%;">#{{ vistoria.id }}</td>
+        <td style="width: 25%; font-weight: bold; color: #21376b;">Data e Hora da Realização:</td>
+        <td style="width: 25%;">{{ vistoria.data_vistoria|date:"d/m/Y H:i" }}</td>
+      </tr>
+      <tr>
+        <td style="font-weight: bold; color: #21376b;">Engenheiro Fiscal:</td>
+        <td>{{ vistoria.engenheiro.usuario.nome }} (SIAPE: {{ vistoria.engenheiro.siape }})</td>
+        <td style="font-weight: bold; color: #21376b;">Condições Climáticas:</td>
+        <td>
+          {% if vistoria.clima %}
+            {% for c in vistoria.clima %}
+              <span class="clima-tag">{{ c }}</span>
+            {% endfor %}
+          {% else %}
+            <span class="text-muted">Não informado</span>
+          {% endif %}
+        </td>
+      </tr>
+    </table>
+  </div>
+
+  <!-- Relatório Técnico / Parecer -->
+  <div class="secao-titulo">Parecer e Descrição da Fiscalização Técnica</div>
+  <div style="font-size: 9.5pt; text-align: justify; line-height: 1.5; white-space: pre-wrap; background: #ffffff; padding: 10px; border: 1px solid #edf2f7; border-radius: 4px; margin-bottom: 20px;">
+{{ vistoria.descricao }}
+  </div>
+
+  <!-- Registro Fotográfico -->
+  {% if fotos_base64 %}
+  <div class="secao-titulo">Registro Fotográfico da Vistoria</div>
+  <table style="width: 100%; margin-top: 8px; border-collapse: collapse;">
+    <tr>
+      {% for foto in fotos_base64 %}
+      <td style="width: 50%; text-align: center; vertical-align: top; padding: 6px; page-break-inside: avoid;">
+        <img src="{{ foto.data_uri }}" style="max-width: 100%; max-height: 220px; border-radius: 4px; border: 1px solid #cbd5e0;" />
+        <div class="foto-legenda">
+          <strong>Foto {{ forloop.counter }}:</strong> {{ foto.legenda|default:"Sem legenda" }}
+        </div>
+      </td>
+      {% if forloop.counter|divisibleby:2 and not forloop.last %}
+      </tr><tr>
+      {% endif %}
+      {% endfor %}
+    </tr>
+  </table>
+  {% endif %}
+
+  <!-- Assinatura do Engenheiro -->
+  <div style="margin-top: 50px; text-align: center; page-break-inside: avoid;">
+    <div style="display: inline-block; width: 320px; border-top: 1px solid #2d3748; padding-top: 6px; font-size: 9pt;">
+      <strong>{{ vistoria.engenheiro.usuario.nome }}</strong><br>
+      Engenheiro(a) Fiscal de Obras — UFSM<br>
+      SIAPE: {{ vistoria.engenheiro.siape }}
+    </div>
+  </div>
+{% endblock %}

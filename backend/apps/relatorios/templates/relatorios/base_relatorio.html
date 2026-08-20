@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>{% block title %}Relatório — Diário de Obras PROINFRA UFSM{% endblock %}</title>
+  <style>
+    @page {
+      size: A4 portrait;
+      margin: 22mm 15mm 20mm 15mm;
+      @top-right {
+        content: "DDO-UFSM";
+        font-size: 8pt;
+        color: #888;
+        font-family: 'Liberation Sans', 'DejaVu Sans', 'Arial', sans-serif;
+      }
+      @bottom-left {
+        content: "Universidade Federal de Santa Maria — PROINFRA";
+        font-size: 8pt;
+        color: #666;
+        font-family: 'Liberation Sans', 'DejaVu Sans', 'Arial', sans-serif;
+      }
+      @bottom-right {
+        content: "Página " counter(page) " de " counter(pages);
+        font-size: 8pt;
+        color: #666;
+        font-family: 'Liberation Sans', 'DejaVu Sans', 'Arial', sans-serif;
+      }
+    }
+
+    body {
+      font-family: 'Liberation Sans', 'DejaVu Sans', 'Arial', sans-serif;
+      font-size: 10pt;
+      line-height: 1.4;
+      color: #1c1c1c;
+      margin: 0;
+      padding: 0;
+    }
+
+    .header-institucional {
+      border-bottom: 2px solid #21376b;
+      padding-bottom: 8px;
+      margin-bottom: 15px;
+    }
+
+    .header-institucional table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .header-institucional td {
+      vertical-align: middle;
+    }
+
+    .header-title {
+      font-size: 13pt;
+      font-weight: bold;
+      color: #21376b;
+      margin: 0;
+      text-transform: uppercase;
+    }
+
+    .header-subtitle {
+      font-size: 9pt;
+      color: #444;
+      margin: 2px 0 0 0;
+    }
+
+    .doc-title {
+      font-size: 14pt;
+      font-weight: bold;
+      color: #21376b;
+      text-align: center;
+      margin: 12px 0 14px 0;
+      padding: 6px;
+      background-color: #f0f4f8;
+      border-radius: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .card-info {
+      background-color: #fcfcfc;
+      border: 1px solid #dcdcdc;
+      border-left: 4px solid #21376b;
+      border-radius: 4px;
+      padding: 10px;
+      margin-bottom: 15px;
+      page-break-inside: avoid;
+    }
+
+    .card-info table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 9pt;
+    }
+
+    .card-info td {
+      padding: 3px 6px;
+      vertical-align: top;
+    }
+
+    .label {
+      font-weight: bold;
+      color: #21376b;
+      width: 22%;
+    }
+
+    .value {
+      color: #222;
+    }
+
+    table.relatorio-tabela {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      margin-bottom: 15px;
+      font-size: 8.5pt;
+    }
+
+    table.relatorio-tabela th {
+      background-color: #21376b;
+      color: #ffffff;
+      font-weight: bold;
+      text-align: left;
+      padding: 6px 8px;
+      border: 1px solid #1a2c56;
+    }
+
+    table.relatorio-tabela td {
+      padding: 5px 8px;
+      border: 1px solid #e0e0e0;
+      vertical-align: middle;
+    }
+
+    table.relatorio-tabela tr:nth-child(even) {
+      background-color: #f9fbfd;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 6px;
+      font-size: 7.5pt;
+      font-weight: bold;
+      border-radius: 3px;
+      text-transform: uppercase;
+    }
+    .badge-success { background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+    .badge-warning { background-color: #fff3cd; color: #856404; border: 1px solid #ffeeba; }
+    .badge-info { background-color: #d1ecf1; color: #0c5460; border: 1px solid #bee5eb; }
+    .badge-danger { background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+
+    .text-right { text-align: right; }
+    .text-center { text-align: center; }
+    .text-bold { font-weight: bold; }
+    .text-muted { color: #666; }
+
+    .secao-titulo {
+      font-size: 11pt;
+      font-weight: bold;
+      color: #21376b;
+      border-bottom: 1px solid #007abb;
+      padding-bottom: 4px;
+      margin-top: 18px;
+      margin-bottom: 10px;
+    }
+
+    .avoid-break {
+      page-break-inside: avoid;
+    }
+
+    .page-break {
+      page-break-before: always;
+    }
+  </style>
+  {% block extra_style %}{% endblock %}
+</head>
+<body>
+
+  <!-- Cabeçalho Oficial UFSM -->
+  <div class="header-institucional">
+    <table>
+      <tr>
+        <td style="width: 70px;">
+          <!-- Brasão UFSM em SVG inline estilizado -->
+          <svg width="55" height="55" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="50" cy="50" r="46" stroke="#21376b" stroke-width="6" fill="#f0f4f8"/>
+            <polygon points="50,15 80,75 20,75" fill="#21376b"/>
+            <circle cx="50" cy="55" r="12" fill="#ffffff"/>
+            <circle cx="50" cy="55" r="7" fill="#007abb"/>
+          </svg>
+        </td>
+        <td>
+          <div class="header-title">Universidade Federal de Santa Maria</div>
+          <div class="header-subtitle">Pró-Reitoria de Infraestrutura — PROINFRA</div>
+          <div class="header-subtitle text-muted">Sistema Diário de Obras (DDO-UFSM)</div>
+        </td>
+        <td style="text-align: right; font-size: 8pt; color: #555;">
+          <div><strong>Emissão:</strong> {{ data_emissao }}</div>
+          <div><strong>Sistema:</strong> DDO-PROINFRA</div>
+        </td>
+      </tr>
+    </table>
+  </div>
+
+  <!-- Título do Documento -->
+  <div class="doc-title">
+    {% block doc_title %}Relatório Técnico{% endblock %}
+  </div>
+
+  <!-- Informações da Obra -->
+  {% if obra %}
+  <div class="card-info">
+    <table>
+      <tr>
+        <td class="label">ID da Obra:</td>
+        <td class="value text-bold" style="color: #21376b;">{{ obra.id_obra }}</td>
+        <td class="label">Status:</td>
+        <td class="value">
+          <span class="badge {% if obra.status == 'ativa' %}badge-success{% elif obra.status == 'paralisada' %}badge-warning{% elif obra.status == 'concluida' %}badge-info{% else %}badge-danger{% endif %}">
+            {{ obra.get_status_display }}
+          </span>
+        </td>
+      </tr>
+      <tr>
+        <td class="label">Contrato / Proc.:</td>
+        <td class="value">{{ obra.numero_contrato }} | {{ obra.numero_processo }}</td>
+        <td class="label">Vigência:</td>
+        <td class="value">{{ obra.data_inicio|date:"d/m/Y"|default:"-" }} a {{ obra.previsao_termino|date:"d/m/Y"|default:"-" }}</td>
+      </tr>
+      <tr>
+        <td class="label">Objeto:</td>
+        <td class="value" colspan="3">{{ obra.nome|default:obra.objeto_contratado }}</td>
+      </tr>
+      <tr>
+        <td class="label">Empresa Contratada:</td>
+        <td class="value">{{ obra.empresa.razao_social|default:obra.empresa.usuario.nome }} (CNPJ: {{ obra.cnpj_empresa }})</td>
+        <td class="label">Valor Contratado:</td>
+        <td class="value text-bold">R$ {{ obra.valor_contrato|floatformat:2 }}</td>
+      </tr>
+      <tr>
+        <td class="label">Local / Endereço:</td>
+        <td class="value" colspan="3">{{ obra.endereco }} (Área: {{ obra.area_total }} m²)</td>
+      </tr>
+    </table>
+  </div>
+  {% endif %}
+
+  <!-- Conteúdo Específico do Relatório -->
+  {% block content %}{% endblock %}
+
+</body>
+</html>
