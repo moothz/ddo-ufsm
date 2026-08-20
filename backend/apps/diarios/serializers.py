@@ -1,3 +1,100 @@
 from rest_framework import serializers
+from .models import Diario, AnexoDiario, ComentarioDiario
+from apps.colaboradores.serializers import ColaboradorSerializer
 
-# Serializers defined here
+
+class AnexoDiarioSerializer(serializers.ModelSerializer):
+    tipo_display = serializers.CharField(source='get_tipo_display', read_only=True)
+    arquivo_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = AnexoDiario
+        fields = [
+            'id',
+            'diario',
+            'arquivo',
+            'arquivo_url',
+            'tipo',
+            'tipo_display',
+            'publico',
+            'legenda',
+            'ordem',
+            'criado_em',
+        ]
+        read_only_fields = ['id', 'criado_em']
+
+    def get_arquivo_url(self, obj):
+        if obj.arquivo:
+            request = self.context.get('request')
+            if request:
+                return request.build_absolute_uri(obj.arquivo.url)
+            return obj.arquivo.url
+        return None
+
+
+class ComentarioDiarioSerializer(serializers.ModelSerializer):
+    engenheiro_nome = serializers.CharField(source='engenheiro.usuario.nome', read_only=True)
+    engenheiro_siape = serializers.CharField(source='engenheiro.siape', read_only=True)
+
+    class Meta:
+        model = ComentarioDiario
+        fields = [
+            'id',
+            'diario',
+            'engenheiro',
+            'engenheiro_nome',
+            'engenheiro_siape',
+            'texto',
+            'criado_em',
+        ]
+        read_only_fields = ['id', 'criado_em', 'engenheiro', 'diario']
+
+
+class DiarioSerializer(serializers.ModelSerializer):
+    obra_id_formatado = serializers.CharField(source='obra.id_obra', read_only=True)
+    obra_nome = serializers.CharField(source='obra.nome', read_only=True)
+    empresa_nome = serializers.SerializerMethodField()
+    visto_por_nome = serializers.CharField(source='visto_por.usuario.nome', read_only=True, default=None)
+    visto_por_siape = serializers.CharField(source='visto_por.siape', read_only=True, default=None)
+    anexos = AnexoDiarioSerializer(many=True, read_only=True)
+    comentarios = ComentarioDiarioSerializer(many=True, read_only=True)
+    colaboradores_detalhes = ColaboradorSerializer(source='colaboradores', many=True, read_only=True)
+    total_anexos = serializers.IntegerField(source='anexos.count', read_only=True)
+    total_comentarios = serializers.IntegerField(source='comentarios.count', read_only=True)
+
+    class Meta:
+        model = Diario
+        fields = [
+            'id',
+            'obra',
+            'obra_id_formatado',
+            'obra_nome',
+            'empresa',
+            'empresa_nome',
+            'descricao',
+            'data_publicacao',
+            'atualizado_em',
+            'visto_por',
+            'visto_por_nome',
+            'visto_por_siape',
+            'data_visto',
+            'colaboradores',
+            'colaboradores_detalhes',
+            'anexos',
+            'comentarios',
+            'total_anexos',
+            'total_comentarios',
+        ]
+        read_only_fields = [
+            'id',
+            'data_publicacao',
+            'atualizado_em',
+            'visto_por',
+            'data_visto',
+            'empresa',
+        ]
+
+    def get_empresa_nome(self, obj):
+        if obj.empresa:
+            return obj.empresa.razao_social or obj.empresa.usuario.nome
+        return ''

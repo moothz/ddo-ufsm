@@ -177,17 +177,17 @@
 
 ### 5.2 Backend — API de Diários
 
-- [ ] Criar serializer `DiarioSerializer` com anexos e comentários aninhados
-- [ ] Criar `DiarioViewSet` com filtros por obra
-  - [ ] Permissão: Empresa vê e cria apenas nas suas obras; Engenheiro vê todas as vinculadas
-- [ ] Criar endpoint `POST /api/v1/diarios/{id}/marcar-visto/` (Engenheiro)
-  - [ ] Seta `visto_por`, `data_visto`; dispara notificação e-mail para empresa
-- [ ] Criar endpoint `POST /api/v1/diarios/{id}/comentar/` (Engenheiro)
-  - [ ] Cria `ComentarioDiario`; dispara notificação para empresa
-- [ ] Criar endpoints de anexos: `GET/POST /api/v1/diarios/{id}/anexos/`, `DELETE /api/v1/diarios/anexos/{id}/`
-  - [ ] Upload multipart para MinIO
-  - [ ] Validar tipo e tamanho do arquivo
-- [ ] Criar endpoint `GET /api/v1/obras/{id}/galeria/` — fotos/vídeos com `publico=True` ordenados por data
+- [x] Criar serializer `DiarioSerializer` com anexos e comentários aninhados
+- [x] Criar `DiarioViewSet` com filtros por obra
+  - [x] Permissão: Empresa vê e cria apenas nas suas obras; Engenheiro vê todas as vinculadas
+- [x] Criar endpoint `POST /api/v1/diarios/{id}/marcar-visto/` (Engenheiro)
+  - [x] Seta `visto_por`, `data_visto`; dispara notificação e-mail para empresa
+- [x] Criar endpoint `POST /api/v1/diarios/{id}/comentar/` (Engenheiro)
+  - [x] Cria `ComentarioDiario`; dispara notificação para empresa
+- [x] Criar endpoints de anexos: `GET/POST /api/v1/diarios/{id}/anexos/`, `DELETE /api/v1/diarios/anexos/{id}/`
+  - [x] Upload multipart para MinIO
+  - [x] Validar tipo e tamanho do arquivo
+- [x] Criar endpoint `GET /api/v1/obras/{id}/galeria/` — fotos/vídeos com `publico=True` ordenados por data
 
 ### 5.3 Frontend — Diários
 
