@@ -266,11 +266,11 @@ O sistema é executado via **Docker Compose** integrado com proxy reverso Nginx.
 | **MinIO API S3** | [http://localhost:9100/](http://localhost:9100/) | Endpoint S3 para uploads e downloads |
 
 ### 🐳 Serviços Docker (`docker-compose.yml`)
-- `nginx`: Porta `6005:80` (host:container) — serve o build do frontend SPA e faz proxy reverso de `/api/`, `/admin/`, `/static/` e `/media/` para `backend:8000`.
+- `nginx`: Porta `6005:80` (host:container) — serve o build do frontend SPA e faz proxy reverso de `/api/`, `/admin/`, `/static/`, `/media/` e `/s3/` (MinIO) para os respectivos serviços.
 - `backend`: Gunicorn rodando Django na porta interna `8000`.
 - `db`: PostgreSQL 16 na porta interna `5432` (banco: `ddo_ufsm`).
 - `redis`: Redis 7 na porta interna `6379`.
-- `minio`: Storage S3 (API `9100`, Console `9101`, bucket: `ddo-ufsm`).
+- `minio`: Storage S3 (API `9100`, Console `9101`, rota pública `/s3/` via Nginx, bucket: `ddo-ufsm`).
 - `celery`: Worker para tarefas em segundo plano (e-mails, processamento).
 - `celery-beat`: Scheduler para verificação periódica de diários atrasados.
 
