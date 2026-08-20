@@ -156,13 +156,13 @@
 
 ### 4.4 Frontend — Visualização de Orçamento
 
-- [ ] Criar `pages/OrcamentoPage.vue` (acessada por Engenheiro e Empresa)
-- [ ] Implementar tabela hierárquica expansível com `QTree` ou tabela customizada
-- [ ] Colunas: Código, Descrição, Un., Qtd Contratada, V. Unitário, Total, MO, MAT, BDI
-- [ ] Colunas extras: uma por medição aprovada com quantidade utilizada + coluna "Saldo Restante"
-- [ ] Mostrar tooltip de reajuste quando aplicável
-- [ ] Para PROINFRA e Engenheiro: formulário de importação (upload .xlsx) com confirmação de substituição
-- [ ] Para PROINFRA e Engenheiro: botão de edição inline por item
+- [x] Criar `pages/OrcamentoPage.vue` (acessada por Engenheiro e Empresa)
+- [x] Implementar tabela hierárquica expansível com `QTree` ou tabela customizada
+- [x] Colunas: Código, Descrição, Un., Qtd Contratada, V. Unitário, Total, MO, MAT, BDI
+- [x] Colunas extras: uma por medição aprovada com quantidade utilizada + coluna "Saldo Restante"
+- [x] Mostrar tooltip de reajuste quando aplicável
+- [x] Para PROINFRA e Engenheiro: formulário de importação (upload .xlsx) com confirmação de substituição
+- [x] Para PROINFRA e Engenheiro: botão de edição inline por item
 
 ---
 

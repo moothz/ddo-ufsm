@@ -19,6 +19,14 @@
 
       <div class="row items-center q-gutter-sm">
         <q-btn
+          color="primary"
+          icon="request_quote"
+          label="Planilha Orçamentária"
+          unelevated
+          no-caps
+          :to="`/admin/obras/${obra.id}/orcamento`"
+        />
+        <q-btn
           color="secondary"
           icon="edit"
           label="Editar Obra"

@@ -85,6 +85,29 @@ export default {
     return api.get('/api/v1/obras/dashboard-geral/')
   },
 
+  // Orçamentos
+  getOrcamento(obraId) {
+    return api.get(`/api/v1/obras/${obraId}/orcamento/`)
+  },
+  importarOrcamento(obraId, formData, params) {
+    return api.post(`/api/v1/obras/${obraId}/orcamento/importar/`, formData, {
+      params,
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+  },
+  configurarReajusteOrcamento(obraId, data) {
+    return api.patch(`/api/v1/obras/${obraId}/orcamento/reajuste/`, data)
+  },
+  getOrcamentoResumo(obraId) {
+    return api.get(`/api/v1/obras/${obraId}/orcamento/resumo/`)
+  },
+  updateItemOrcamento(itemId, data) {
+    return api.patch(`/api/v1/orcamentos/itens/${itemId}/`, data)
+  },
+  deleteItemOrcamento(itemId) {
+    return api.delete(`/api/v1/orcamentos/itens/${itemId}/`)
+  },
+
   // Notificações
   getNotificacoesContador() {
     return api.get('/api/v1/notificacoes/contador/')

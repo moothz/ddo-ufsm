@@ -52,6 +52,7 @@ const routes = [
       { path: 'obras/nova', component: () => import('pages/admin/ObraForm.vue') },
       { path: 'obras/:id', component: () => import('pages/admin/ObraDetalhe.vue') },
       { path: 'obras/:id/editar', component: () => import('pages/admin/ObraForm.vue') },
+      { path: 'obras/:id/orcamento', component: () => import('pages/OrcamentoPage.vue') },
       { path: 'engenheiros', component: () => import('pages/admin/EngenheirosList.vue') },
       { path: 'engenheiros/novo', component: () => import('pages/admin/EngenheirosForm.vue') },
       { path: 'engenheiros/:id/editar', component: () => import('pages/admin/EngenheirosForm.vue') },
@@ -68,6 +69,7 @@ const routes = [
     meta: { requiresAuth: true, role: 'engenheiro' },
     children: [
       { path: 'obras', component: () => import('pages/engenheiro/MinhasObras.vue') },
+      { path: 'obras/:id/orcamento', component: () => import('pages/OrcamentoPage.vue') },
     ]
   },
 
@@ -78,6 +80,7 @@ const routes = [
     meta: { requiresAuth: true, role: 'empresa' },
     children: [
       { path: 'obras', component: () => import('pages/empresa/MinhasObras.vue') },
+      { path: 'obras/:id/orcamento', component: () => import('pages/OrcamentoPage.vue') },
       { path: 'diarios/publicar', component: () => import('pages/empresa/DiarioPublicar.vue') },
     ]
   },
