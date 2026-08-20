@@ -1,0 +1,12 @@
+{% extends "notificacoes/emails/base_email.html" %}
+
+{% block content %}
+<h3>Novo Diário de Obra Publicado</h3>
+<p>Olá, {{ usuario.nome }}.</p>
+<p>{{ mensagem }}</p>
+{% if link %}
+<p style="text-align: center;">
+  <a href="http://{{ host }}{{ link }}" class="btn">Visualizar Diário de Obra</a>
+</p>
+{% endif %}
+{% endblock %}

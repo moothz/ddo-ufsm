@@ -313,32 +313,32 @@
 
 ### 8.1 Backend — Modelo e API
 
-- [ ] Criar modelo `Notificacao` (destinatario, tipo, titulo, mensagem, lida, link, criado_em)
-- [ ] Criar `NotificacaoViewSet`:
-  - [ ] `GET /api/v1/notificacoes/` — lista do usuário logado (não lidas primeiro)
-  - [ ] `POST /api/v1/notificacoes/{id}/marcar-lida/`
-  - [ ] `POST /api/v1/notificacoes/marcar-todas-lidas/`
-  - [ ] `GET /api/v1/notificacoes/contador/` → `{ nao_lidas: N }`
-- [ ] Criar função helper `criar_notificacao(destinatario, tipo, titulo, mensagem, link='')` centralizada
+- [x] Criar modelo `Notificacao` (destinatario, tipo, titulo, mensagem, lida, link, criado_em)
+- [x] Criar `NotificacaoViewSet`:
+  - [x] `GET /api/v1/notificacoes/` — lista do usuário logado (não lidas primeiro)
+  - [x] `POST /api/v1/notificacoes/{id}/marcar-lida/`
+  - [x] `POST /api/v1/notificacoes/marcar-todas-lidas/`
+  - [x] `GET /api/v1/notificacoes/contador/` → `{ nao_lidas: N }`
+- [x] Criar função helper `criar_notificacao(destinatario, tipo, titulo, mensagem, link='')` centralizada
 
 ### 8.2 Backend — Celery Tasks
 
-- [ ] Configurar Celery com broker Redis
-- [ ] Configurar `django-celery-beat` para agendamento no banco
-- [ ] Criar task `enviar_email_notificacao(usuario_id, assunto, template_name, contexto)`:
-  - [ ] Verificar preferência de notificação do usuário antes de enviar
-  - [ ] Usar Django `send_mail` com templates HTML em `notificacoes/templates/emails/`
-- [ ] Criar task `verificar_diarios_atrasados()`:
-  - [ ] Para cada obra ativa, calcular dias desde último diário
-  - [ ] Se ≥ `limiar_alerta_dias`: criar `Notificacao` e disparar e-mail para empresa
-  - [ ] Agendar no `CELERY_BEAT_SCHEDULE` para rodar às 08h diariamente
-- [ ] Integrar `criar_notificacao` + `enviar_email_notificacao.delay()` em todos os eventos:
-  - [ ] Medição submetida → notificar engenheiros vinculados
-  - [ ] Medição aprovada → notificar empresa
-  - [ ] Medição retornada → notificar empresa
-  - [ ] Diário marcado como visto → notificar empresa
-  - [ ] Diário comentado → notificar empresa
-  - [ ] Nova vistoria → notificar empresa
+- [x] Configurar Celery com broker Redis
+- [x] Configurar `django-celery-beat` para agendamento no banco
+- [x] Criar task `enviar_email_notificacao(usuario_id, assunto, template_name, contexto)`:
+  - [x] Verificar preferência de notificação do usuário antes de enviar
+  - [x] Usar Django `send_mail` com templates HTML em `notificacoes/templates/emails/`
+- [x] Criar task `verificar_diarios_atrasados()`:
+  - [x] Para cada obra ativa, calcular dias desde último diário
+  - [x] Se ≥ `limiar_alerta_dias`: criar `Notificacao` e disparar e-mail para empresa
+  - [x] Agendar no `CELERY_BEAT_SCHEDULE` para rodar às 08h diariamente
+- [x] Integrar `criar_notificacao` + `enviar_email_notificacao.delay()` em todos os eventos:
+  - [x] Medição submetida → notificar engenheiros vinculados
+  - [x] Medição aprovada → notificar empresa
+  - [x] Medição retornada → notificar empresa
+  - [x] Diário marcado como visto → notificar empresa
+  - [x] Diário comentado → notificar empresa
+  - [x] Nova vistoria → notificar empresa
 
 ### 8.3 Frontend — Notificações
 

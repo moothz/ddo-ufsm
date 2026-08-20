@@ -55,10 +55,11 @@ def verificar_diarios_atrasados():
     from django.utils import timezone
     from apps.obras.models import Obra
     from apps.diarios.models import Diario
-    from apps.notificacoes.models import Notificacao
+    from apps.accounts.models import Usuario
+    from apps.notificacoes.services import criar_notificacao
 
     hoje = timezone.now().date()
-    obras_ativas = Obra.objects.filter(status=Obra.STATUS_ATIVA).select_related('empresa__usuario')
+    obras_ativas = Obra.objects.filter(status=Obra.STATUS_ATIVA).select_related('empresa__usuario').prefetch_related('engenheiros__usuario')
 
     for obra in obras_ativas:
         ultimo_diario = Diario.objects.filter(obra=obra).order_by('-data_publicacao').first()
@@ -70,27 +71,39 @@ def verificar_diarios_atrasados():
             dias_sem_diario = (hoje - obra.data_inicio).days
 
         if dias_sem_diario >= obra.limiar_alerta_dias:
-            empresa_user = obra.empresa.usuario
-            if empresa_user:
-                titulo = f"Alerta de Diário Atrasado - Obra {obra.id_obra}"
-                mensagem = (
-                    f"A obra {obra.id_obra} ({obra.nome or obra.objeto_contratado[:40]}) "
-                    f"está há {dias_sem_diario} dias sem publicação de diário de obras."
-                )
-                link = f"/empresa/obras/{obra.id}/diarios"
+            titulo = f"Alerta: Obra {obra.id_obra} com Diário Atrasado ({dias_sem_diario} dias)"
+            mensagem = (
+                f"A obra {obra.id_obra} ({obra.nome or obra.objeto_contratado[:40]}) "
+                f"está há {dias_sem_diario} dias sem publicação de diário de obras."
+            )
 
-                Notificacao.objects.create(
-                    destinatario=empresa_user,
+            # Notificar empresa
+            if obra.empresa and obra.empresa.usuario:
+                criar_notificacao(
+                    destinatario=obra.empresa.usuario,
                     tipo='alerta_diario',
                     titulo=titulo,
                     mensagem=mensagem,
-                    link=link,
+                    link=f"/empresa/obras/{obra.id}/diarios"
                 )
 
-                if getattr(empresa_user, 'notif_alerta_diario', True):
-                    enviar_email_notificacao.delay(
-                        empresa_user.id,
-                        titulo,
-                        'notificacoes/emails/alerta_diario.html',
-                        {'mensagem': mensagem, 'obra': obra, 'dias': dias_sem_diario}
+            # Notificar engenheiros vinculados
+            for eng in obra.engenheiros.all():
+                if eng.usuario:
+                    criar_notificacao(
+                        destinatario=eng.usuario,
+                        tipo='alerta_diario',
+                        titulo=titulo,
+                        mensagem=mensagem,
+                        link=f"/engenheiro/obras/{obra.id}/diarios"
                     )
+
+            # Notificar PROINFRA superadmins
+            for admin_user in Usuario.objects.filter(tipo='proinfra', ativo=True):
+                criar_notificacao(
+                    destinatario=admin_user,
+                    tipo='alerta_diario',
+                    titulo=titulo,
+                    mensagem=mensagem,
+                    link=f"/admin/obras/{obra.id}/diarios"
+                )

@@ -1,0 +1,12 @@
+{% extends "notificacoes/emails/base_email.html" %}
+
+{% block content %}
+<h3 style="color: #dc3545;">Medição de Obra Retornada para Correção</h3>
+<p>Olá, {{ usuario.nome }}.</p>
+<p>{{ mensagem }}</p>
+{% if link %}
+<p style="text-align: center;">
+  <a href="http://{{ host }}{{ link }}" class="btn" style="background-color: #dc3545;">Ver Justificativa e Ajustar</a>
+</p>
+{% endif %}
+{% endblock %}
