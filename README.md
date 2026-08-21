@@ -261,6 +261,8 @@ O projeto possui um **`Makefile`** completo para gerenciar o ciclo de vida da ap
 | `make migrate` | Aplica migrations pendentes no banco |
 | `make makemigrations` | Cria novas migrations a partir dos models |
 | `make superadmin` | Cria/atualiza o usuário PROINFRA inicial |
+| `make dump` | Exporta banco PostgreSQL e arquivos MinIO para `.tar.gz` |
+| `make import-dump <arquivo>` | Restaura banco PostgreSQL e arquivos MinIO a partir de dump |
 | `make collectstatic` | Coleta arquivos estáticos do Django |
 | `make dev` | Sobe o ambiente de desenvolvimento local (hot-reload) |
 | `make dev-down` | Para o ambiente de desenvolvimento |
@@ -350,7 +352,7 @@ ddo-ufsm/
 
 Os arquivos de orçamento e cronograma são exportados pelo **OrcaFascio** (software de orçamentação da UFSM).
 
-### Orçamento (`Orcamento_exemplo.xlsx`)
+### Orçamento (`example-assets/Orcamento_exemplo.xlsx`)
 
 - **Linhas 4–5:** cabeçalho da tabela
 - **A partir da linha 6:** dados dos itens
@@ -359,7 +361,7 @@ Os arquivos de orçamento e cronograma são exportados pelo **OrcaFascio** (soft
 - **Hierarquia:** itens sem ponto (`1`, `2`) são **itens pai**; itens com ponto (`1.1`, `1.2`) são **subitens**
 - **Medições** só permitem lançar quantidade em **subitens** (itens folha)
 
-### Cronograma (`Cronograma_exemplo.xlsx`)
+### Cronograma (`example-assets/Cronograma_exemplo.xlsx`)
 
 - Estrutura similar ao orçamento
 - Colunas mensais identificadas por padrão de data no cabeçalho
@@ -374,14 +376,30 @@ Os arquivos de orçamento e cronograma são exportados pelo **OrcaFascio** (soft
 # Via API diretamente:
 curl -X POST "http://localhost/api/v1/obras/{id}/orcamento/importar/" \
   -H "Authorization: Bearer <token>" \
-  -F "arquivo=@Orcamento_exemplo.xlsx"
+  -F "arquivo=@example-assets/Orcamento_exemplo.xlsx"
 ```
 
 ---
 
-## 🗃️ Backup e Recuperação
+## 🗃️ Backup, Dump e Migração (Local ↔ Remoto)
 
-### PostgreSQL
+### Exportação e Restauração Unificada (Recomendado)
+
+O sistema possui suporte a dumps completos contendo o banco de dados PostgreSQL e todos os arquivos armazenados no MinIO (diários, anexos, vistorias, orçamentos, etc.):
+
+```bash
+# 1. Gerar dump completo (cria pacote em dumps/ddo_dump_YYYYMMDD_HHMMSS.tar.gz)
+make dump
+
+# 2. Restaurar dump (no ambiente local ou remoto)
+make import-dump ddo_dump_20260821_085635.tar.gz
+# ou passando o caminho completo:
+make import-dump dumps/ddo_dump_20260821_085635.tar.gz
+```
+
+### Backup Manual por Camada
+
+#### PostgreSQL
 
 ```bash
 # Backup manual
@@ -391,7 +409,7 @@ docker compose exec db pg_dump -U $DB_USER $DB_NAME > backup_$(date +%Y%m%d).sql
 cat backup_YYYYMMDD.sql | docker compose exec -T db psql -U $DB_USER $DB_NAME
 ```
 
-### MinIO (Arquivos)
+#### MinIO (Arquivos)
 
 ```bash
 # Sincronizar bucket para diretório local

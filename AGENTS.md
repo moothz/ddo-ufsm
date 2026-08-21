@@ -9,9 +9,9 @@
 
 1. **[`PROJECT.md`](./PROJECT.md)** — Especificação técnica completa: modelos, API, frontend, infra, identidade visual UFSM
 2. **[`TODOLIST.md`](./TODOLIST.md)** — Lista de tarefas por fase; consulte antes de implementar qualquer feature
-3. **[`Orcamento_exemplo.xlsx`](./Orcamento_exemplo.xlsx)** — Arquivo real do OrcaFascio para entender o formato de importação
-4. **[`Cronograma_exemplo.xlsx`](./Cronograma_exemplo.xlsx)** — Idem para o cronograma
-5. **[`Anexo 4 - Modelo de diário de obra.docx`](./Anexo%204%20-%20Modelo%20de%20diário%20de%20obra.docx)** — Modelo físico de diário de obra da UFSM (referência para PDF)
+3. **[`Orcamento_exemplo.xlsx`](./example-assets/Orcamento_exemplo.xlsx)** — Arquivo real do OrcaFascio para entender o formato de importação
+4. **[`Cronograma_exemplo.xlsx`](./example-assets/Cronograma_exemplo.xlsx)** — Idem para o cronograma
+5. **[`Anexo 4 - Modelo de diário de obra.docx`](./example-assets/Anexo%204%20-%20Modelo%20de%20diário%20de%20obra.docx)** — Modelo físico de diário de obra da UFSM (referência para PDF)
 
 ---
 
@@ -355,6 +355,8 @@ O projeto possui um **`Makefile`** completo e um script **`check.sh`** com argum
 | `make migrate` | Executa `python manage.py migrate` no backend | Aplicar novas tabelas/campos |
 | `make makemigrations` | Executa `python manage.py makemigrations` no backend | Criar migrations após alterar `models.py` |
 | `make superadmin` | Executa `python manage.py create_admin` | Criar/atualizar admin inicial |
+| `make dump` | Exporta banco PostgreSQL e arquivos MinIO para `.tar.gz` | Backup e migração para ambiente remoto |
+| `make import-dump <arquivo>` | Restaura banco PostgreSQL e arquivos MinIO a partir de dump | Importar dados em ambiente local ou remoto |
 | `make dev` | Sobe ambiente de desenvolvimento com hot-reload | Desenvolvimento local dinâmico |
 | `make dev-down` | Para ambiente de desenvolvimento local | Finalizar dev |
 | `make logs` | Exibe logs unificados de todos os containers | Depuração geral |

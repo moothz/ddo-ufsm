@@ -2,9 +2,17 @@
 # Makefile — Diário de Obras PROINFRA UFSM (DDO-UFSM)
 # ==============================================================================
 
+# Suporte a argumentos posicionais para comandos como import-dump
+ifeq (import-dump,$(firstword $(MAKECMDGOALS)))
+  IMPORT_ARGS := $(wordlist 2,$(words $(MAKECMDGOALS)),$(MAKECMDGOALS))
+  $(eval .PHONY: $(IMPORT_ARGS))
+  $(eval $(IMPORT_ARGS):;@:)
+endif
+
 .PHONY: help up down restart build rebuild frontend backend nginx restart-be restart-fe \
         migrate makemigrations collectstatic superadmin check check-fe check-be dev dev-down clean \
-        logs logs-backend logs-frontend logs-nginx shell-backend test
+        dump import-dump \
+        logs logs-backend logs-frontend logs-nginx logs-celery shell-backend test
 
 # Cores para o help
 CYAN  := \033[36m
@@ -54,7 +62,7 @@ restart-fe: ## Re-sincroniza o volume do frontend e reinicia o Nginx
 	docker compose up -d --force-recreate frontend
 	docker compose restart nginx
 
-# --- Banco de Dados e Django ---
+# --- Banco de Dados, Backup e Migração ---
 
 migrate: ## Aplica as migrations pendentes no banco
 	docker compose exec backend python manage.py migrate
@@ -67,6 +75,12 @@ collectstatic: ## Coleta arquivos estáticos do Django
 
 superadmin: ## Cria ou atualiza o usuário superadmin inicial (create_admin)
 	docker compose exec backend python manage.py create_admin
+
+dump: ## Exporta banco de dados (PostgreSQL) e arquivos (MinIO) para arquivo .tar.gz (Uso: make dump [FILE=arquivo.tar.gz])
+	@./dump.sh $(FILE)
+
+import-dump: ## Importa dump completo (Uso: make import-dump <arquivo.tar.gz> ou make import-dump FILE=<arquivo.tar.gz>)
+	@./import-dump.sh $(or $(FILE),$(IMPORT_ARGS))
 
 test: ## Executa os testes automatizados do Django
 	docker compose exec backend python manage.py test
