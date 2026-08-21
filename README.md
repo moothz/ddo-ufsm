@@ -264,6 +264,7 @@ O projeto possui um **`Makefile`** completo para gerenciar o ciclo de vida da ap
 | `make dump` | Exporta banco PostgreSQL e arquivos MinIO para `.tar.gz` |
 | `make import-dump <arquivo>` | Restaura banco PostgreSQL e arquivos MinIO a partir de dump |
 | `make collectstatic` | Coleta arquivos estáticos do Django |
+| `make docs` | Converte todos os arquivos `.md` do projeto em PDFs na pasta `docs/` |
 | `make dev` | Sobe o ambiente de desenvolvimento local (hot-reload) |
 | `make dev-down` | Para o ambiente de desenvolvimento |
 | `make logs` | Exibe os logs unificados em tempo real |

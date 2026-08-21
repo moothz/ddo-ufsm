@@ -11,7 +11,7 @@ endif
 
 .PHONY: help up down restart build rebuild frontend backend nginx restart-be restart-fe \
         migrate makemigrations collectstatic superadmin check check-fe check-be dev dev-down clean \
-        dump import-dump \
+        dump import-dump docs docs-pdf \
         logs logs-backend logs-frontend logs-nginx logs-celery shell-backend test
 
 # Cores para o help
@@ -87,6 +87,13 @@ test: ## Executa os testes automatizados do Django
 
 shell-backend: ## Abre uma sessão bash interativa dentro do container backend
 	docker compose exec backend bash
+
+# --- Documentação e Relatórios ---
+
+docs: ## Converte todos os arquivos .md do projeto para PDF formatados estilo GitHub na pasta docs/
+	@python3 generate_docs_pdf.py
+
+docs-pdf: docs ## Atalho para conversão de documentação em PDF
 
 # --- Verificação e Qualidade ---
 

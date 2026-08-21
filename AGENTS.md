@@ -357,6 +357,7 @@ O projeto possui um **`Makefile`** completo e um script **`check.sh`** com argum
 | `make superadmin` | Executa `python manage.py create_admin` | Criar/atualizar admin inicial |
 | `make dump` | Exporta banco PostgreSQL e arquivos MinIO para `.tar.gz` | Backup e migração para ambiente remoto |
 | `make import-dump <arquivo>` | Restaura banco PostgreSQL e arquivos MinIO a partir de dump | Importar dados em ambiente local ou remoto |
+| `make docs` | Converte arquivos `.md` do projeto em PDFs na pasta `docs/` | Atualização da documentação em PDF |
 | `make dev` | Sobe ambiente de desenvolvimento com hot-reload | Desenvolvimento local dinâmico |
 | `make dev-down` | Para ambiente de desenvolvimento local | Finalizar dev |
 | `make logs` | Exibe logs unificados de todos os containers | Depuração geral |
@@ -405,7 +406,11 @@ O script `check.sh` realiza validações pré-deploy (sintaxe Python, `.env`, Do
 3. **Se alterou `views.py`, `serializers.py`, `tasks.py` ou configurações Django:**
    - Execute: `make restart-be` (ou `make backend`)
 
-4. **Antes de finalizar qualquer tarefa:**
+4. **Se alterou arquivos de documentação (`*.md`):**
+   - Execute: `make docs`
+   - Isso regenera e atualiza todos os arquivos PDF na pasta `docs/` mantendo a documentação sincronizada.
+
+5. **Antes de finalizar qualquer tarefa:**
    - Execute: `make check` (ou `./check.sh`) para garantir que 100% dos testes e verificações passaram.
 
 ---
