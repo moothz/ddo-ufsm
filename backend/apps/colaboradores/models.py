@@ -16,6 +16,13 @@ class Colaborador(models.Model):
         max_length=255,
         verbose_name='Cargo / Função'
     )
+    obras = models.ManyToManyField(
+        'obras.Obra',
+        blank=True,
+        related_name='colaboradores_alocados',
+        verbose_name='Obras Vinculadas',
+        help_text='Obras específicas onde o colaborador atua. Se vazio, atua em todas as obras da empresa.'
+    )
     ativo = models.BooleanField(
         default=True,
         verbose_name='Ativo',

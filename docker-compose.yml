@@ -55,6 +55,7 @@ services:
       redis:
         condition: service_healthy
     volumes:
+      - ./backend:/app
       - static_volume:/app/staticfiles
 
   celery:
@@ -65,6 +66,8 @@ services:
     command: celery -A config worker --loglevel=info
     env_file:
       - .env
+    volumes:
+      - ./backend:/app
     depends_on:
       db:
         condition: service_healthy
@@ -81,6 +84,8 @@ services:
     command: celery -A config beat --loglevel=info --scheduler django_celery_beat.schedulers:DatabaseScheduler
     env_file:
       - .env
+    volumes:
+      - ./backend:/app
     depends_on:
       db:
         condition: service_healthy

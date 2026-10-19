@@ -152,7 +152,7 @@
         <template v-else-if="authStore.isEngenheiro">
           <q-item clickable v-ripple to="/engenheiro/obras" active-class="text-primary bg-blue-1">
             <q-item-section avatar><q-icon name="domain" /></q-item-section>
-            <q-item-section>Minhas Obras</q-item-section>
+            <q-item-section>Obras</q-item-section>
           </q-item>
 
           <q-item clickable v-ripple to="/engenheiro/auditoria" active-class="text-primary bg-blue-1">
@@ -171,6 +171,11 @@
           <q-item clickable v-ripple to="/empresa/diarios/publicar" active-class="text-primary bg-blue-1">
             <q-item-section avatar><q-icon name="edit_note" /></q-item-section>
             <q-item-section>Publicar Diário</q-item-section>
+          </q-item>
+
+          <q-item clickable v-ripple to="/empresa/colaboradores" active-class="text-primary bg-blue-1">
+            <q-item-section avatar><q-icon name="people" /></q-item-section>
+            <q-item-section>Funcionários</q-item-section>
           </q-item>
         </template>
 

@@ -1,3 +1,4 @@
+from django.db.models import Q
 from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -13,7 +14,7 @@ class ColaboradorViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
-        queryset = Colaborador.objects.select_related('empresa__usuario').all()
+        queryset = Colaborador.objects.select_related('empresa__usuario').prefetch_related('obras').all()
 
         if user.tipo == 'empresa' and hasattr(user, 'empresa'):
             queryset = queryset.filter(empresa=user.empresa)
@@ -21,6 +22,13 @@ class ColaboradorViewSet(viewsets.ModelViewSet):
         empresa_id = self.request.query_params.get('empresa') or self.request.query_params.get('empresa_id')
         if empresa_id:
             queryset = queryset.filter(empresa_id=empresa_id)
+
+        obra_param = self.request.query_params.get('obra') or self.request.query_params.get('obra_id')
+        if obra_param:
+            if obra_param.isdigit():
+                queryset = queryset.filter(Q(obras__id=int(obra_param)) | Q(obras__isnull=True)).distinct()
+            else:
+                queryset = queryset.filter(Q(obras__id_obra=obra_param) | Q(obras__isnull=True)).distinct()
 
         ativo = self.request.query_params.get('ativo')
         if ativo is not None:
