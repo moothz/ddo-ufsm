@@ -41,6 +41,8 @@
       </div>
     </div>
 
+    <ObraTabNav :obra-id="obraId" active-tab="medicoes" :obra-data="obra" />
+
     <!-- Banner de Alerta de Medição Retornada (Empresa) -->
     <q-banner
       v-if="temMedicaoRetornada && authStore.isEmpresa"
@@ -318,6 +320,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from 'src/stores/auth'
 import apiService from 'src/services/api'
+import ObraTabNav from 'src/components/ObraTabNav.vue'
 import { useQuasar } from 'quasar'
 
 const $q = useQuasar()

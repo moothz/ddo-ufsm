@@ -41,6 +41,8 @@
       </div>
     </div>
 
+    <ObraTabNav :obra-id="obraId" active-tab="diarios" :obra-data="obra" />
+
     <!-- Modal Exportar PDF do Diário -->
     <q-dialog v-model="dialogExportarPdf">
       <q-card style="min-width: 380px;" class="card-rounded">
@@ -396,6 +398,7 @@ import { ref, onMounted, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from 'src/stores/auth'
 import apiService from 'src/services/api'
+import ObraTabNav from 'src/components/ObraTabNav.vue'
 import { useQuasar } from 'quasar'
 
 const $q = useQuasar()

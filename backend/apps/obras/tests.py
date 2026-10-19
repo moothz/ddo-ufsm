@@ -261,5 +261,35 @@ class ObraAPITests(APITestCase):
         self.assertIn('total_vistorias', obra_data)
         self.assertIn('total_fotos', obra_data)
         self.assertIn('total_documentos', obra_data)
+        self.assertIn('visibilidade_tabs', obra_data)
+        self.assertIn('engenheiros_detalhes', obra_data)
+
+    def test_visibilidade_tabs_e_engenheiros_painel_publico(self):
+        # Empresa não pode alterar visibilidade das abas
+        self.client.force_authenticate(user=self.emp_user1)
+        res_emp = self.client.patch(f'/api/v1/obras/{self.obra1.id}/visibilidade-tabs/', {
+            'tab': 'orcamento',
+            'publico': True
+        })
+        self.assertEqual(res_emp.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Engenheiro vinculado pode alterar visibilidade das abas
+        self.client.force_authenticate(user=self.eng_user1)
+        res_eng = self.client.patch(f'/api/v1/obras/{self.obra1.id}/visibilidade-tabs/', {
+            'tab': 'orcamento',
+            'publico': True
+        })
+        self.assertEqual(res_eng.status_code, status.HTTP_200_OK)
+        self.assertTrue(res_eng.data['visibilidade_tabs']['orcamento'])
+        self.assertFalse(res_eng.data['visibilidade_tabs']['diarios'])
+
+        # Painel público retorna engenheiros_vinculados e visibilidade_tabs
+        self.client.logout()
+        res_pub = self.client.get(f'/api/v1/publico/obras/{self.obra1.id}/')
+        self.assertEqual(res_pub.status_code, status.HTTP_200_OK)
+        self.assertIn('engenheiros_vinculados', res_pub.data)
+        self.assertEqual(len(res_pub.data['engenheiros_vinculados']), 1)
+        self.assertEqual(res_pub.data['engenheiros_vinculados'][0]['siape'], '1111111')
+        self.assertTrue(res_pub.data['visibilidade_tabs']['orcamento'])
 
 

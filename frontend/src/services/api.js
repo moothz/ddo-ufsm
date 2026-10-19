@@ -81,6 +81,9 @@ export default {
   getObraDashboard(id) {
     return api.get(`/api/v1/obras/${id}/dashboard/`)
   },
+  updateVisibilidadeTab(obraId, tab, publico) {
+    return api.patch(`/api/v1/obras/${obraId}/visibilidade-tabs/`, { tab, publico })
+  },
   getDashboardGeral() {
     return api.get('/api/v1/obras/dashboard-geral/')
   },

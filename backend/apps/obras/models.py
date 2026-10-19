@@ -94,8 +94,26 @@ class Obra(models.Model):
         verbose_name='Limiar de Alerta de Diário (dias)',
         help_text='Dias sem publicação de diário para disparar alerta'
     )
+    visibilidade_tabs = models.JSONField(
+        default=dict,
+        blank=True,
+        verbose_name='Visibilidade das Abas no Painel Público',
+        help_text='Flags de visibilidade pública por aba (padrão privado)'
+    )
     criado_em = models.DateTimeField(auto_now_add=True)
     atualizado_em = models.DateTimeField(auto_now=True)
+
+    DEFAULT_VISIBILIDADE_TABS = {
+        'dashboard': False,
+        'engenheiros': False,
+        'diarios': False,
+        'medicoes': False,
+        'orcamento': False,
+        'cronograma': False,
+        'vistorias': False,
+        'documentos': False,
+        'galeria': False,
+    }
 
     class Meta:
         verbose_name = 'Obra'
@@ -104,6 +122,13 @@ class Obra(models.Model):
 
     def __str__(self):
         return f"[{self.id_obra}] {self.nome or self.objeto_contratado[:60]}"
+
+    def get_visibilidade_tabs(self):
+        merged = dict(self.DEFAULT_VISIBILIDADE_TABS)
+        if isinstance(self.visibilidade_tabs, dict):
+            for k, v in self.visibilidade_tabs.items():
+                merged[k] = bool(v)
+        return merged
 
     def save(self, *args, **kwargs):
         # Sincroniza o CNPJ da empresa se ela estiver vinculada

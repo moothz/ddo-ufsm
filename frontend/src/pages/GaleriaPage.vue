@@ -28,6 +28,8 @@
       </div>
     </div>
 
+    <ObraTabNav :obra-id="obraId" active-tab="galeria" :obra-data="obra" />
+
     <!-- Loading -->
     <div v-if="loading" class="text-center q-py-xl">
       <q-spinner-dots size="48px" color="primary" />
@@ -147,6 +149,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import apiService from 'src/services/api'
+import ObraTabNav from 'src/components/ObraTabNav.vue'
 import { useQuasar } from 'quasar'
 
 const $q = useQuasar()

@@ -213,11 +213,22 @@ class ObraViewSet(viewsets.ModelViewSet):
                     'percentual_executado_acumulado': percentual_executado,
                 })
 
+        is_vinculado = False
+        user = request.user
+        if user.tipo == 'proinfra' or user.is_superuser:
+            is_vinculado = True
+        elif user.tipo == 'engenheiro' and hasattr(user, 'engenheiro'):
+            is_vinculado = obra.engenheiros.filter(id=user.engenheiro.id).exists()
+        elif user.tipo == 'empresa' and hasattr(user, 'empresa'):
+            is_vinculado = obra.empresa_id == user.empresa.id
+
         return Response({
             'obra_id': obra.id,
             'id_obra': obra.id_obra,
             'nome': obra.nome or obra.objeto_contratado,
             'objeto_contratado': obra.objeto_contratado,
+            'numero_contrato': obra.numero_contrato,
+            'numero_processo': obra.numero_processo,
             'status': obra.status,
             'status_display': obra.get_status_display(),
             'valor_contrato': float(obra.valor_contrato),
@@ -236,6 +247,46 @@ class ObraViewSet(viewsets.ModelViewSet):
             'ultima_publicacao': ultima_publicacao,
             'medicoes_por_numero': medicoes_por_numero,
             'cronograma_previsto_vs_executado': cronograma_previsto_vs_executado,
+            'engenheiros_detalhes': EngenheiroSimplesSerializer(obra.engenheiros.all(), many=True).data,
+            'visibilidade_tabs': obra.get_visibilidade_tabs(),
+            'is_vinculado': is_vinculado,
+        })
+
+    @action(detail=True, methods=['patch', 'post'], url_path='visibilidade-tabs')
+    def visibilidade_tabs(self, request, pk=None):
+        obra = self.get_object()
+        user = request.user
+
+        pode_editar = False
+        if user.tipo == 'proinfra' or user.is_superuser:
+            pode_editar = True
+        elif user.tipo == 'engenheiro' and hasattr(user, 'engenheiro'):
+            pode_editar = obra.engenheiros.filter(id=user.engenheiro.id).exists()
+
+        if not pode_editar:
+            raise PermissionDenied('Apenas administradores PROINFRA ou engenheiros fiscais vinculados podem alterar a visibilidade das abas.')
+
+        vis_atual = obra.get_visibilidade_tabs()
+        tab = request.data.get('tab')
+        if tab:
+            publico_val = request.data.get('publico', False)
+            if isinstance(publico_val, str):
+                publico_val = publico_val.lower() in ['true', '1', 't', 'yes']
+            else:
+                publico_val = bool(publico_val)
+            vis_atual[str(tab)] = publico_val
+        elif isinstance(request.data.get('visibilidade_tabs'), dict):
+            for k, v in request.data['visibilidade_tabs'].items():
+                vis_atual[str(k)] = bool(v)
+        else:
+            return Response({'detail': 'Informe a aba (tab) e o status (publico).'}, status=status.HTTP_400_BAD_REQUEST)
+
+        obra.visibilidade_tabs = vis_atual
+        obra.save(update_fields=['visibilidade_tabs', 'atualizado_em'])
+
+        return Response({
+            'status': 'success',
+            'visibilidade_tabs': obra.get_visibilidade_tabs(),
         })
 
     @action(detail=False, methods=['get'], url_path='dashboard-geral', permission_classes=[permissions.IsAuthenticated, IsProinfra])

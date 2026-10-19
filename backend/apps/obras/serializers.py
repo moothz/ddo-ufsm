@@ -30,12 +30,14 @@ class ObraListSerializer(serializers.ModelSerializer):
     empresa_nome = serializers.SerializerMethodField()
     empresa_cnpj = serializers.CharField(source='cnpj_empresa', read_only=True)
     empresa_detalhes = EmpresaSimplesSerializer(source='empresa', read_only=True)
+    engenheiros_detalhes = EngenheiroSimplesSerializer(source='engenheiros', many=True, read_only=True)
     qtd_engenheiros = serializers.SerializerMethodField()
     percentual_executado = serializers.SerializerMethodField()
     valor_executado = serializers.SerializerMethodField()
     dias_de_obra = serializers.SerializerMethodField()
     dias_restantes = serializers.SerializerMethodField()
     is_vinculado = serializers.SerializerMethodField()
+    visibilidade_tabs = serializers.SerializerMethodField()
     has_orcamento = serializers.SerializerMethodField()
     has_cronograma = serializers.SerializerMethodField()
     total_diarios = serializers.SerializerMethodField()
@@ -64,12 +66,14 @@ class ObraListSerializer(serializers.ModelSerializer):
             'empresa_nome',
             'empresa_cnpj',
             'empresa_detalhes',
+            'engenheiros_detalhes',
             'qtd_engenheiros',
             'percentual_executado',
             'valor_executado',
             'dias_de_obra',
             'dias_restantes',
             'is_vinculado',
+            'visibilidade_tabs',
             'has_orcamento',
             'has_cronograma',
             'total_diarios',
@@ -81,6 +85,9 @@ class ObraListSerializer(serializers.ModelSerializer):
             'total_documentos',
             'criado_em',
         ]
+
+    def get_visibilidade_tabs(self, obj):
+        return obj.get_visibilidade_tabs()
 
     def get_empresa_nome(self, obj):
         if obj.empresa:
@@ -201,6 +208,7 @@ class ObraSerializer(serializers.ModelSerializer):
     dias_de_obra = serializers.SerializerMethodField()
     dias_restantes = serializers.SerializerMethodField()
     is_vinculado = serializers.SerializerMethodField()
+    visibilidade_tabs = serializers.SerializerMethodField()
     has_orcamento = serializers.SerializerMethodField()
     has_cronograma = serializers.SerializerMethodField()
     total_diarios = serializers.SerializerMethodField()
@@ -233,6 +241,7 @@ class ObraSerializer(serializers.ModelSerializer):
             'engenheiros',
             'engenheiros_detalhes',
             'limiar_alerta_dias',
+            'visibilidade_tabs',
             'percentual_executado',
             'valor_executado',
             'dias_de_obra',
@@ -251,6 +260,9 @@ class ObraSerializer(serializers.ModelSerializer):
             'atualizado_em',
         ]
         read_only_fields = ['id', 'cnpj_empresa', 'criado_em', 'atualizado_em']
+
+    def get_visibilidade_tabs(self, obj):
+        return obj.get_visibilidade_tabs()
 
     def get_percentual_executado(self, obj):
         if hasattr(obj, 'medicoes'):

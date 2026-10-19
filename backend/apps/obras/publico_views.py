@@ -91,7 +91,10 @@ class PublicoObraDetailView(APIView):
     permission_classes = [permissions.AllowAny]
 
     def get(self, request, id):
-        obra = get_object_or_404(Obra.objects.prefetch_related('medicoes'), pk=id)
+        obra = get_object_or_404(
+            Obra.objects.prefetch_related('medicoes', 'engenheiros__usuario'),
+            pk=id
+        )
         hoje = datetime.date.today()
 
         dias_de_obra = (hoje - obra.data_inicio).days if obra.data_inicio and hoje >= obra.data_inicio else 0
@@ -111,6 +114,17 @@ class PublicoObraDetailView(APIView):
         num_diarios = obra.diarios.count() if hasattr(obra, 'diarios') else 0
         num_vistorias = obra.vistorias.count() if hasattr(obra, 'vistorias') else 0
 
+        engenheiros_vinculados = [
+            {
+                'id': eng.id,
+                'siape': eng.siape,
+                'nome': eng.usuario.nome if hasattr(eng, 'usuario') and eng.usuario else '',
+                'email': eng.usuario.email if hasattr(eng, 'usuario') and eng.usuario else '',
+            }
+            for eng in obra.engenheiros.all()
+            if hasattr(eng, 'usuario') and eng.usuario and eng.usuario.ativo
+        ]
+
         return Response({
             'id': obra.id,
             'id_obra': obra.id_obra,
@@ -127,6 +141,8 @@ class PublicoObraDetailView(APIView):
             'percentual_executado': perc_exec,
             'num_diarios': num_diarios,
             'num_vistorias': num_vistorias,
+            'engenheiros_vinculados': engenheiros_vinculados,
+            'visibilidade_tabs': obra.get_visibilidade_tabs(),
         })
 
 

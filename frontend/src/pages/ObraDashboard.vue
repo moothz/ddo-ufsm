@@ -34,18 +34,73 @@
       </div>
     </div>
 
-    <!-- Barra de Navegação Rápida da Obra -->
-    <div class="row q-gutter-xs q-mb-lg bg-grey-2 q-pa-sm card-rounded">
-      <q-btn flat dense no-caps color="primary" icon="dashboard" label="Dashboard" class="text-weight-bold" />
-      <q-btn flat dense no-caps color="grey-8" icon="menu_book" label="Diários" :to="getObraRoute('diarios')" />
-      <q-btn flat dense no-caps color="grey-8" icon="straighten" label="Medições" :to="getObraRoute('medicoes')" />
-      <q-btn flat dense no-caps color="grey-8" icon="request_quote" label="Orçamento" :to="getObraRoute('orcamento')" />
-      <q-btn flat dense no-caps color="grey-8" icon="calendar_month" label="Cronograma" :to="getObraRoute('cronograma')" />
-      <q-btn flat dense no-caps color="grey-8" icon="visibility" label="Vistorias" :to="getObraRoute('vistorias')" />
-      <q-btn flat dense no-caps color="grey-8" icon="folder" label="Documentos" :to="getObraRoute('documentos')" />
-      <q-btn flat dense no-caps color="grey-8" icon="collections" label="Galeria" :to="getObraRoute('galeria')" />
+    <!-- Barra de Abas e Controle de Visibilidade Pública -->
+    <ObraTabNav
+      :obra-id="obraId"
+      :active-tab="abaAtiva"
+      :obra-data="dashboard"
+      @select-tab="abaAtiva = $event"
+    />
+
+    <!-- ABA: ENGENHEIROS VINCULADOS -->
+    <div v-if="abaAtiva === 'engenheiros'">
+      <q-card class="card-rounded shadow-1 bg-white q-mb-lg">
+        <q-card-section class="row justify-between items-center">
+          <div class="row items-center q-gutter-sm">
+            <q-icon name="engineering" size="26px" color="primary" />
+            <div>
+              <div class="text-subtitle1 text-weight-bold text-primary">
+                Engenheiros Fiscais Vinculados à Obra
+              </div>
+              <div class="text-caption text-grey-7">
+                Servidores técnicos da PROINFRA/UFSM responsáveis pelo acompanhamento e fiscalização deste contrato
+              </div>
+            </div>
+          </div>
+
+          <q-btn
+            v-if="authStore.isProinfra"
+            color="primary"
+            icon="manage_accounts"
+            label="Gerenciar Vínculos"
+            unelevated
+            no-caps
+            :to="`/admin/obras/${obraId}`"
+          />
+        </q-card-section>
+        <q-separator />
+
+        <q-card-section v-if="dashboard.engenheiros_detalhes && dashboard.engenheiros_detalhes.length > 0" class="q-pa-none">
+          <q-list separator>
+            <q-item v-for="eng in dashboard.engenheiros_detalhes" :key="eng.id" class="q-py-md">
+              <q-item-section avatar>
+                <q-avatar color="primary" text-color="white" icon="engineering" />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label class="text-subtitle1 text-weight-bold text-primary">{{ eng.nome }}</q-item-label>
+                <q-item-label caption class="text-grey-8">
+                  <strong>SIAPE:</strong> {{ eng.siape }}
+                  <span v-if="eng.email" class="q-ml-md"><strong>E-mail:</strong> {{ eng.email }}</span>
+                </q-item-label>
+              </q-item-section>
+              <q-item-section side>
+                <q-badge :color="eng.ativo !== false ? 'positive' : 'grey'" class="q-px-sm py-xs">
+                  {{ eng.ativo !== false ? 'Fiscal Ativo' : 'Inativo' }}
+                </q-badge>
+              </q-item-section>
+            </q-item>
+          </q-list>
+        </q-card-section>
+
+        <q-card-section v-else class="text-center text-grey-6 q-py-xl">
+          <q-icon name="group_off" size="48px" color="grey-4" class="q-mb-sm" />
+          <div class="text-subtitle1">Nenhum engenheiro fiscal vinculado a esta obra no momento.</div>
+        </q-card-section>
+      </q-card>
     </div>
 
+    <!-- ABA: DASHBOARD GERAL -->
+    <div v-else>
     <!-- Alertas Ativos da Obra -->
     <div v-if="dashboard.alerta_diario_ativo" class="q-mb-md">
       <q-banner rounded class="bg-warning text-dark shadow-1">
@@ -295,15 +350,60 @@
         </template>
       </q-table>
     </q-card>
+
+    <!-- Card Resumo de Engenheiros Fiscais Vinculados -->
+    <q-card class="card-rounded shadow-1 bg-white q-mb-lg">
+      <q-card-section class="row justify-between items-center">
+        <div class="row items-center q-gutter-sm">
+          <q-icon name="engineering" size="22px" color="primary" />
+          <div>
+            <div class="text-subtitle1 text-weight-bold text-primary">Engenheiros Fiscais Vinculados</div>
+            <div class="text-caption text-grey-7">Responsáveis técnicos pela fiscalização da obra</div>
+          </div>
+        </div>
+        <q-btn
+          flat
+          color="primary"
+          label="Ver Aba de Engenheiros"
+          icon-right="open_in_new"
+          no-caps
+          @click="abaAtiva = 'engenheiros'"
+        />
+      </q-card-section>
+      <q-separator />
+      <q-card-section v-if="dashboard.engenheiros_detalhes && dashboard.engenheiros_detalhes.length > 0">
+        <div class="row q-col-gutter-md">
+          <div
+            v-for="eng in dashboard.engenheiros_detalhes"
+            :key="eng.id"
+            class="col-12 col-sm-6 col-md-4"
+          >
+            <div class="row items-center no-wrap q-pa-sm bg-grey-1 card-rounded" style="border: 1px solid #e0e0e0;">
+              <q-avatar color="primary" text-color="white" icon="engineering" size="38px" class="q-mr-sm" />
+              <div class="ellipsis">
+                <div class="text-weight-bold text-primary ellipsis">{{ eng.nome }}</div>
+                <div class="text-caption text-grey-8">SIAPE: {{ eng.siape }}</div>
+                <div v-if="eng.email" class="text-caption text-grey-6 ellipsis">{{ eng.email }}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </q-card-section>
+      <q-card-section v-else class="text-caption text-grey-6">
+        Nenhum engenheiro fiscal vinculado no momento.
+      </q-card-section>
+    </q-card>
+    </div>
   </q-page>
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { useAuthStore } from 'src/stores/auth'
 import apiService from 'src/services/api'
+import ObraTabNav from 'src/components/ObraTabNav.vue'
 import dayjs from 'dayjs'
 
 import {
@@ -339,6 +439,14 @@ const authStore = useAuthStore()
 const obraId = route.params.id
 
 const loading = ref(false)
+const abaAtiva = ref(route.query.tab === 'engenheiros' ? 'engenheiros' : 'dashboard')
+
+watch(
+  () => route.query.tab,
+  (val) => {
+    abaAtiva.value = val === 'engenheiros' ? 'engenheiros' : 'dashboard'
+  }
+)
 
 const dashboard = reactive({
   obra_id: null,
@@ -363,6 +471,9 @@ const dashboard = reactive({
   ultima_publicacao: null,
   medicoes_por_numero: [],
   cronograma_previsto_vs_executado: [],
+  engenheiros_detalhes: [],
+  visibilidade_tabs: {},
+  is_vinculado: false,
 })
 
 const colunasMedicoes = [

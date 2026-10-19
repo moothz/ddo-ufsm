@@ -72,6 +72,8 @@
       </div>
     </div>
 
+    <ObraTabNav :obra-id="obraId" active-tab="orcamento" :obra-data="obra" />
+
     <!-- Cards de Resumo Financeiro -->
     <div class="row q-col-gutter-md q-mb-lg" v-if="orcamento">
       <div class="col-12 col-sm-6 col-md-3">
@@ -477,6 +479,7 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from 'src/stores/auth'
 import apiService from 'src/services/api'
+import ObraTabNav from 'src/components/ObraTabNav.vue'
 import { useQuasar } from 'quasar'
 
 const $q = useQuasar()
