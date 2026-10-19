@@ -73,6 +73,8 @@ Thumbs.db
 .docker/
 docker-compose.override.yml
 
-# Dumps e Backups
+# Dumps, Backups e Arquivos de Debug Sensíveis
 dumps/
 *.tar.gz
+debug_*
+

@@ -9,7 +9,7 @@ ifeq (import-dump,$(firstword $(MAKECMDGOALS)))
   $(eval $(IMPORT_ARGS):;@:)
 endif
 
-.PHONY: help up down restart build rebuild frontend backend nginx restart-be restart-fe \
+.PHONY: help up down restart build rebuild update-git frontend backend nginx restart-be restart-fe \
         migrate makemigrations collectstatic superadmin check check-fe check-be dev dev-down clean \
         dump import-dump docs docs-pdf \
         logs logs-backend logs-frontend logs-nginx logs-celery shell-backend test
@@ -41,6 +41,38 @@ build: ## Rebuild total e reinicialização de todos os serviços
 	docker compose up -d --build
 
 rebuild: build ## Atalho para build completo
+
+update-git: ## Puxa atualizações do GitHub, verifica conflitos, roda testes e recompila tudo se OK
+	@echo "=== [1/4] Buscando atualizações do GitHub e verificando conflitos ==="
+	@if [ -n "$$(git ls-files -u)" ]; then \
+		echo "[ERRO] Existem conflitos de merge pendentes no repositório. Resolva-os antes de continuar."; \
+		exit 1; \
+	fi
+	git fetch origin
+	@BRANCH=$$(git rev-parse --abbrev-ref HEAD); \
+	if ! git merge-base --is-ancestor HEAD origin/$$BRANCH; then \
+		echo "[AVISO] Branch local possui commits à frente ou divergentes de origin/$$BRANCH. Tentando git pull --no-rebase..."; \
+	fi; \
+	if ! git pull --no-rebase origin $$BRANCH; then \
+		echo "[ERRO] Conflito detectado ao puxar atualizações do GitHub! Abortando merge para manter o servidor íntegro."; \
+		git merge --abort 2>/dev/null || true; \
+		exit 1; \
+	fi
+	@if [ -n "$$(git ls-files -u)" ]; then \
+		echo "[ERRO] Conflitos detectados após o pull. Abortando."; \
+		exit 1; \
+	fi
+	@echo "=== [2/4] Garantindo containers base ativos e executando testes automatizados ==="
+	docker compose up -d db redis minio backend
+	docker compose exec -T backend python manage.py migrate --noinput
+	docker compose exec -T backend python manage.py test
+	./check.sh
+	@echo "=== [3/4] Testes aprovados! Recompilando imagens e atualizando containers ==="
+	docker compose up -d --build
+	docker compose up -d --force-recreate frontend
+	docker compose exec -T backend python manage.py collectstatic --noinput
+	docker compose restart backend celery celery-beat nginx
+	@echo "=== [4/4] Atualização concluída com sucesso! ==="
 
 # --- Rebuilds Específicos por Camada ---
 
