@@ -37,6 +37,26 @@
       </div>
 
       <div class="row items-center q-gutter-sm">
+        <!-- Ações da Empresa quando pendente de visto -->
+        <template v-if="podeEditarDescartar">
+          <q-btn
+            outline
+            color="secondary"
+            icon="edit"
+            label="Editar Diário"
+            no-caps
+            :to="`/empresa/obras/${diario.obra}/diarios/${diario.id}/editar`"
+          />
+          <q-btn
+            outline
+            color="negative"
+            icon="delete"
+            label="Descartar"
+            no-caps
+            @click="confirmarDescarte"
+          />
+        </template>
+
         <!-- Ação Engenheiro: Marcar como Visto -->
         <q-btn
           v-if="podeMarcarVisto"
@@ -63,6 +83,31 @@
     <div class="row q-col-gutter-lg">
       <!-- Coluna Esquerda: Descrição, Colaboradores e Anexos -->
       <div class="col-12 col-lg-8">
+        <!-- Card Condições Climáticas -->
+        <q-card v-if="diario.clima && diario.clima.length > 0" class="card-rounded shadow-1 q-mb-lg">
+          <q-card-section class="q-py-sm">
+            <div class="row items-center justify-between">
+              <div class="text-subtitle2 text-weight-bold text-primary row items-center q-gutter-xs">
+                <q-icon name="wb_sunny" size="20px" />
+                <span>Condições Climáticas Registradas</span>
+              </div>
+              <div class="row q-gutter-xs">
+                <q-chip
+                  v-for="cond in diario.clima"
+                  :key="cond"
+                  dense
+                  color="blue-1"
+                  text-color="primary"
+                  class="text-weight-bold text-capitalize"
+                >
+                  <q-icon :name="getClimaIcon(cond)" size="14px" class="q-mr-xs" />
+                  {{ cond }}
+                </q-chip>
+              </div>
+            </div>
+          </q-card-section>
+        </q-card>
+
         <!-- Card Descrição das Atividades -->
         <q-card class="card-rounded shadow-1 q-mb-lg">
           <q-card-section>
@@ -340,6 +385,42 @@ const podeMarcarVisto = computed(() => {
 const podeComentar = computed(() => {
   return authStore.isEngenheiro || authStore.isProinfra
 })
+
+const podeEditarDescartar = computed(() => {
+  if (!diario.value) return false
+  if (diario.value.visto_por) return false
+  if (authStore.isEmpresa) return true
+  return authStore.isProinfra
+})
+
+function getClimaIcon(cond) {
+  const map = {
+    seco: 'wb_sunny',
+    ensolarado: 'light_mode',
+    nublado: 'cloud',
+    chuvoso: 'water_drop',
+    ventoso: 'air',
+  }
+  return map[cond] || 'wb_sunny'
+}
+
+function confirmarDescarte() {
+  $q.dialog({
+    title: 'Descartar Diário de Obra',
+    message: `Tem certeza que deseja descartar o Diário #${diario.value.id}? Todos os dados, relatórios e anexos serão perdidos permanentemente.`,
+    cancel: { label: 'Cancelar', flat: true },
+    ok: { label: 'Descartar Diário', color: 'negative' },
+    persistent: true,
+  }).onOk(async () => {
+    try {
+      await apiService.deleteDiario(diario.value.id)
+      $q.notify({ type: 'positive', message: 'Diário de obra descartado com sucesso.' })
+      router.push(`/empresa/obras/${diario.value.obra}/diarios`)
+    } catch (e) {
+      $q.notify({ type: 'negative', message: 'Erro ao descartar diário de obra.' })
+    }
+  })
+}
 
 async function carregarDiario() {
   try {

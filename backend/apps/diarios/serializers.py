@@ -61,6 +61,8 @@ class DiarioSerializer(serializers.ModelSerializer):
     colaboradores_detalhes = ColaboradorSerializer(source='colaboradores', many=True, read_only=True)
     total_anexos = serializers.IntegerField(source='anexos.count', read_only=True)
     total_comentarios = serializers.IntegerField(source='comentarios.count', read_only=True)
+    pode_editar = serializers.SerializerMethodField()
+    pode_descartar = serializers.SerializerMethodField()
 
     class Meta:
         model = Diario
@@ -72,6 +74,7 @@ class DiarioSerializer(serializers.ModelSerializer):
             'empresa',
             'empresa_nome',
             'descricao',
+            'clima',
             'data_publicacao',
             'atualizado_em',
             'visto_por',
@@ -84,10 +87,11 @@ class DiarioSerializer(serializers.ModelSerializer):
             'comentarios',
             'total_anexos',
             'total_comentarios',
+            'pode_editar',
+            'pode_descartar',
         ]
         read_only_fields = [
             'id',
-            'data_publicacao',
             'atualizado_em',
             'visto_por',
             'data_visto',
@@ -98,3 +102,16 @@ class DiarioSerializer(serializers.ModelSerializer):
         if obj.empresa:
             return obj.empresa.razao_social or obj.empresa.usuario.nome
         return ''
+
+    def get_pode_editar(self, obj):
+        request = self.context.get('request')
+        if not request or not request.user.is_authenticated:
+            return False
+        if obj.visto_por is not None:
+            return False
+        if request.user.tipo == 'empresa' and hasattr(request.user, 'empresa'):
+            return obj.empresa_id == request.user.empresa.id
+        return request.user.tipo == 'proinfra' or request.user.is_superuser
+
+    def get_pode_descartar(self, obj):
+        return self.get_pode_editar(obj)

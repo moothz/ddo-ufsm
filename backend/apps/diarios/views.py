@@ -129,6 +129,8 @@ class DiarioViewSet(viewsets.ModelViewSet):
         if user.tipo == 'empresa':
             if not hasattr(user, 'empresa') or diario.empresa_id != user.empresa.id:
                 raise PermissionDenied('Permissão negada.')
+            if diario.visto_por is not None:
+                raise PermissionDenied('Diários que já receberam visto da fiscalização não podem ser alterados.')
         elif user.tipo != 'proinfra' and not user.is_superuser:
             raise PermissionDenied('Permissão negada.')
 
@@ -139,6 +141,8 @@ class DiarioViewSet(viewsets.ModelViewSet):
         if user.tipo == 'empresa':
             if not hasattr(user, 'empresa') or instance.empresa_id != user.empresa.id:
                 raise PermissionDenied('Permissão negada.')
+            if instance.visto_por is not None:
+                raise PermissionDenied('Diários que já receberam visto da fiscalização não podem ser descartados.')
         elif user.tipo != 'proinfra' and not user.is_superuser:
             raise PermissionDenied('Permissão negada.')
 

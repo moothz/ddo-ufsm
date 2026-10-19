@@ -108,6 +108,17 @@
       </div>
 
       <div class="diario-corpo">
+        {% if d.clima %}
+        <div style="margin-bottom: 8px;">
+          <strong style="color: #21376b; font-size: 8.5pt;">Condições Climáticas:</strong>
+          {% for cond in d.clima %}
+            <span class="tag-colaborador" style="background-color: #e8f4fd; color: #027be3; font-weight: bold; text-transform: capitalize;">
+              {{ cond }}
+            </span>
+          {% endfor %}
+        </div>
+        {% endif %}
+
         <div style="font-weight: bold; color: #21376b; margin-bottom: 4px;">Relatório de Atividades:</div>
         <div class="diario-descricao">{{ d.descricao }}</div>
 

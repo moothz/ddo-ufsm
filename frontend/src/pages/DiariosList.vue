@@ -225,6 +225,21 @@
             </div>
           </div>
 
+          <!-- Condições Climáticas -->
+          <div v-if="diario.clima && diario.clima.length > 0" class="row q-gutter-xs q-mb-xs">
+            <q-chip
+              v-for="cond in diario.clima"
+              :key="cond"
+              dense
+              size="sm"
+              color="blue-1"
+              text-color="primary"
+              class="text-weight-medium text-capitalize"
+            >
+              {{ cond }}
+            </q-chip>
+          </div>
+
           <!-- Descrição -->
           <div class="text-body1 text-grey-9 q-my-md text-pre-line">
             {{ diario.descricao }}
@@ -307,7 +322,30 @@
             </span>
           </div>
 
-          <div class="row items-center q-gutter-sm">
+          <div class="row items-center q-gutter-xs">
+            <template v-if="(authStore.isEmpresa || authStore.isProinfra) && !diario.visto_por">
+              <q-btn
+                flat
+                dense
+                round
+                color="secondary"
+                icon="edit"
+                :to="`/empresa/obras/${obraId}/diarios/${diario.id}/editar`"
+              >
+                <q-tooltip>Editar Diário</q-tooltip>
+              </q-btn>
+              <q-btn
+                flat
+                dense
+                round
+                color="negative"
+                icon="delete"
+                @click="confirmarDescarteList(diario)"
+              >
+                <q-tooltip>Descartar Diário</q-tooltip>
+              </q-btn>
+            </template>
+
             <q-btn
               flat
               color="primary"
@@ -460,6 +498,24 @@ function getRotaDetalhe(diario) {
   if (authStore.isProinfra) return `/admin/obras/${diario.obra}/diarios/${diario.id}`
   if (authStore.isEngenheiro) return `/engenheiro/obras/${diario.obra}/diarios/${diario.id}`
   return `/empresa/obras/${diario.obra}/diarios/${diario.id}`
+}
+
+function confirmarDescarteList(diario) {
+  $q.dialog({
+    title: 'Descartar Diário de Obra',
+    message: `Tem certeza que deseja descartar o Diário #${diario.id}? Todos os dados e anexos serão perdidos permanentemente.`,
+    cancel: { label: 'Cancelar', flat: true },
+    ok: { label: 'Descartar Diário', color: 'negative' },
+    persistent: true,
+  }).onOk(async () => {
+    try {
+      await apiService.deleteDiario(diario.id)
+      $q.notify({ type: 'positive', message: 'Diário de obra descartado com sucesso.' })
+      await carregarDiarios()
+    } catch (e) {
+      $q.notify({ type: 'negative', message: 'Erro ao descartar diário de obra.' })
+    }
+  })
 }
 
 function voltar() {

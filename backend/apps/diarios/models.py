@@ -1,4 +1,5 @@
 from django.db import models
+from django.utils import timezone
 
 
 def diario_upload_path(instance, filename):
@@ -23,8 +24,14 @@ class Diario(models.Model):
     descricao = models.TextField(
         verbose_name='Descrição das Atividades'
     )
+    clima = models.JSONField(
+        default=list,
+        blank=True,
+        verbose_name='Condições Climáticas',
+        help_text='Lista de condições climáticas (ex: ["seco", "ensolarado"])'
+    )
     data_publicacao = models.DateTimeField(
-        auto_now_add=True,
+        default=timezone.now,
         verbose_name='Data de Publicação'
     )
     atualizado_em = models.DateTimeField(

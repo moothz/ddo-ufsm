@@ -5,36 +5,84 @@
       <div class="row items-center q-gutter-sm">
         <q-btn flat round icon="arrow_back" color="primary" @click="voltar" />
         <div>
-          <h1 class="text-h5 text-weight-bold text-primary q-ma-none">Publicar Diário de Obra</h1>
+          <h1 class="text-h5 text-weight-bold text-primary q-ma-none">
+            {{ isEdicao ? `Editar Diário de Obra #${diarioId}` : 'Publicar Diário de Obra' }}
+          </h1>
           <div class="text-caption text-grey-7">
-            Registro diário de atividades executadas, mão de obra presente e registros fotográficos
+            Registro diário de atividades executadas, condições climáticas, mão de obra e fotos
           </div>
         </div>
       </div>
     </div>
 
     <!-- Formulário -->
-    <q-form @submit.prevent="submeterDiario" class="q-gutter-y-lg">
-      <!-- Card Seleção de Obra -->
+    <q-form @submit.prevent="submeterDiario" class="q-gutter-y-lg" style="max-width: 960px;">
+      <!-- Card Identificação da Obra e Data -->
       <q-card class="card-rounded shadow-1">
         <q-card-section>
           <div class="text-subtitle1 text-weight-bold text-primary row items-center q-gutter-sm">
             <q-icon name="construction" size="22px" />
-            <span>Identificação da Obra</span>
+            <span>Identificação da Obra e Data do Diário</span>
           </div>
         </q-card-section>
         <q-separator />
         <q-card-section>
-          <q-select
-            v-model="obraSelecionada"
-            :options="obrasDisponiveis"
-            label="Selecione a Obra *"
-            outlined
-            dense
-            emit-value
-            map-options
-            :rules="[val => !!val || 'A seleção da obra é obrigatória']"
-          />
+          <div class="row q-col-gutter-md">
+            <div class="col-12 col-md-8">
+              <q-select
+                v-model="obraSelecionada"
+                :options="obrasDisponiveis"
+                label="Selecione a Obra *"
+                outlined
+                dense
+                emit-value
+                map-options
+                :disable="isEdicao"
+                :rules="[val => !!val || 'A seleção da obra é obrigatória']"
+                @update:model-value="onObraAlterada"
+              />
+            </div>
+            <div class="col-12 col-md-4">
+              <q-input
+                v-model="dataDiario"
+                type="date"
+                label="Data do Diário *"
+                outlined
+                dense
+                stack-label
+                :rules="[val => !!val || 'Informe a data do diário']"
+              />
+            </div>
+          </div>
+        </q-card-section>
+      </q-card>
+
+      <!-- Card Condições Climáticas (Igual Vistoria) -->
+      <q-card class="card-rounded shadow-1">
+        <q-card-section>
+          <div class="text-subtitle1 text-weight-bold text-primary row items-center q-gutter-sm q-mb-xs">
+            <q-icon name="wb_sunny" size="22px" />
+            <span>Condições Climáticas no Dia</span>
+          </div>
+          <div class="text-caption text-grey-7 q-mb-md">
+            Selecione uma ou mais condições climáticas observadas no canteiro de obras:
+          </div>
+
+          <div class="row q-gutter-sm">
+            <q-chip
+              v-for="cond in opcoesClima"
+              :key="cond.value"
+              clickable
+              :selected="climaSelecionado.includes(cond.value)"
+              @click="toggleClima(cond.value)"
+              :color="climaSelecionado.includes(cond.value) ? 'primary' : 'grey-2'"
+              :text-color="climaSelecionado.includes(cond.value) ? 'white' : 'grey-9'"
+              :icon="cond.icon"
+              class="text-weight-medium"
+            >
+              {{ cond.label }}
+            </q-chip>
+          </div>
         </q-card-section>
       </q-card>
 
@@ -78,12 +126,17 @@
         </q-card-section>
         <q-separator />
         <q-card-section>
-          <div v-if="colaboradoresEmpresa.length === 0" class="text-grey-6 text-center q-py-md">
-            Nenhum colaborador cadastrado na empresa.
+          <div v-if="loadingColaboradores" class="text-center q-py-md">
+            <q-spinner-dots size="32px" color="primary" />
+          </div>
+
+          <div v-else-if="colaboradoresEmpresa.length === 0" class="text-grey-6 text-center q-py-md">
+            Nenhum colaborador ativo encontrado para esta obra.
             <q-btn flat dense color="primary" label="Cadastrar agora" to="/empresa/colaboradores" />
           </div>
 
-          <div v-else class="row q-col-gutter-sm">
+          <!-- Modo 1: Grid de checkboxes (quando <= 8 funcionários) -->
+          <div v-else-if="colaboradoresEmpresa.length <= 8" class="row q-col-gutter-sm">
             <div
               v-for="colab in colaboradoresEmpresa"
               :key="colab.id"
@@ -97,6 +150,37 @@
                 dense
               />
             </div>
+          </div>
+
+          <!-- Modo 2: Select com busca e checkboxes (quando > 8 funcionários) -->
+          <div v-else class="q-gutter-y-sm">
+            <div class="text-caption text-grey-7 q-mb-xs">
+              Selecione os colaboradores presentes (total disponível: {{ colaboradoresEmpresa.length }}):
+            </div>
+            <q-select
+              v-model="colaboradoresSelecionados"
+              :options="colaboradoresSelectOptions"
+              label="Clique para abrir a lista e marcar com checkbox *"
+              outlined
+              dense
+              multiple
+              use-chips
+              emit-value
+              map-options
+              clearable
+            >
+              <template v-slot:option="{ itemProps, opt, selected, toggleOption }">
+                <q-item v-bind="itemProps">
+                  <q-item-section side>
+                    <q-checkbox :model-value="selected" @update:model-value="toggleOption(opt)" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label class="text-weight-bold">{{ opt.label }}</q-item-label>
+                    <q-item-label caption>{{ opt.cargo }}</q-item-label>
+                  </q-item-section>
+                </q-item>
+              </template>
+            </q-select>
           </div>
         </q-card-section>
       </q-card>
@@ -116,7 +200,7 @@
         <q-card-section>
           <q-file
             v-model="arquivosUpload"
-            label="Clique ou arraste arquivos para anexar"
+            label="Clique ou arraste novos arquivos para anexar"
             outlined
             multiple
             append
@@ -129,9 +213,9 @@
             </template>
           </q-file>
 
-          <!-- Lista de Pré-visualização dos Anexos -->
+          <!-- Lista de Pré-visualização dos Novos Anexos -->
           <div v-if="listaPrevia.length > 0" class="q-mt-md q-gutter-y-sm">
-            <div class="text-caption text-weight-bold text-grey-8">Arquivos a serem enviados ({{ listaPrevia.length }}):</div>
+            <div class="text-caption text-weight-bold text-grey-8">Novos arquivos a serem enviados ({{ listaPrevia.length }}):</div>
             <div
               v-for="(item, idx) in listaPrevia"
               :key="idx"
@@ -192,8 +276,8 @@
         />
         <q-btn
           type="submit"
-          label="Publicar Diário de Obra"
-          icon="send"
+          :label="isEdicao ? 'Salvar Alterações' : 'Publicar Diário de Obra'"
+          :icon="isEdicao ? 'save' : 'send'"
           color="primary"
           unelevated
           no-caps
@@ -216,26 +300,59 @@ const $q = useQuasar()
 const route = useRoute()
 const router = useRouter()
 
+const diarioId = computed(() => route.params.diarioId)
+const isEdicao = computed(() => !!diarioId.value)
+
 const obraSelecionada = ref(null)
 const obrasDisponiveis = ref([])
+const dataDiario = ref(new Date().toISOString().split('T')[0])
 const descricao = ref('')
+const climaSelecionado = ref(['seco', 'ensolarado'])
 const colaboradoresEmpresa = ref([])
 const colaboradoresSelecionados = ref([])
+const loadingColaboradores = ref(false)
 
 const arquivosUpload = ref([])
 const listaPrevia = ref([])
 const salvando = ref(false)
+
+const opcoesClima = [
+  { label: 'Seco', value: 'seco', icon: 'wb_sunny' },
+  { label: 'Ensolarado', value: 'ensolarado', icon: 'light_mode' },
+  { label: 'Nublado', value: 'nublado', icon: 'cloud' },
+  { label: 'Chuvoso', value: 'chuvoso', icon: 'water_drop' },
+  { label: 'Ventoso', value: 'ventoso', icon: 'air' },
+]
+
+const colaboradoresSelectOptions = computed(() => {
+  return colaboradoresEmpresa.value.map(c => ({
+    label: c.nome,
+    value: c.id,
+    cargo: c.cargo,
+  }))
+})
+
+function toggleClima(val) {
+  const idx = climaSelecionado.value.indexOf(val)
+  if (idx > -1) climaSelecionado.value.splice(idx, 1)
+  else climaSelecionado.value.push(val)
+}
+
+async function onObraAlterada() {
+  if (obraSelecionada.value) {
+    await carregarColaboradores(obraSelecionada.value)
+  }
+}
 
 async function carregarObras() {
   try {
     const res = await apiService.getObras()
     const lista = res.data.results || res.data || []
     obrasDisponiveis.value = lista.map(o => ({
-      label: `[${o.id_obra}] ${o.nome || o.objeto_contratado.slice(0, 50)}`,
+      label: `[${o.id_obra}] ${o.nome || o.objeto_contratado?.slice(0, 50)}`,
       value: o.id,
     }))
 
-    // Se houver id na rota, pré-seleciona
     const paramId = route.params.id || route.params.obraId
     if (paramId) {
       const match = lista.find(o => o.id === Number(paramId) || o.id_obra === paramId)
@@ -248,12 +365,43 @@ async function carregarObras() {
   }
 }
 
-async function carregarColaboradores() {
+async function carregarColaboradores(obraId) {
+  loadingColaboradores.value = true
   try {
-    const res = await apiService.getColaboradores({ ativo: true })
+    const params = { ativo: true }
+    if (obraId) params.obra = obraId
+    const res = await apiService.getColaboradores(params)
     colaboradoresEmpresa.value = res.data.results || res.data || []
   } catch (e) {
     console.error(e)
+  } finally {
+    loadingColaboradores.value = false
+  }
+}
+
+async function carregarDiarioExistente() {
+  if (!isEdicao.value) return
+  try {
+    const res = await apiService.getDiario(diarioId.value)
+    const d = res.data
+
+    if (d.visto_por) {
+      $q.notify({ type: 'warning', message: 'Este diário já recebeu visto e não pode mais ser editado.' })
+      router.push(`/empresa/obras/${d.obra}/diarios/${d.id}`)
+      return
+    }
+
+    obraSelecionada.value = d.obra
+    descricao.value = d.descricao
+    climaSelecionado.value = Array.isArray(d.clima) ? d.clima : []
+    if (d.data_publicacao) {
+      dataDiario.value = d.data_publicacao.split('T')[0]
+    }
+    colaboradoresSelecionados.value = d.colaboradores || []
+
+    await carregarColaboradores(d.obra)
+  } catch (e) {
+    $q.notify({ type: 'negative', message: 'Erro ao carregar diário existente.' })
   }
 }
 
@@ -283,42 +431,78 @@ async function submeterDiario() {
     $q.notify({ type: 'warning', message: 'Selecione uma obra.' })
     return
   }
+  if (!dataDiario.value) {
+    $q.notify({ type: 'warning', message: 'Informe a data do diário.' })
+    return
+  }
 
   salvando.value = true
   try {
-    const formData = new FormData()
-    formData.append('obra', obraSelecionada.value)
-    formData.append('descricao', descricao.value)
-
-    colaboradoresSelecionados.value.forEach(cid => {
-      formData.append('colaboradores', cid)
-    })
-
-    // Cria o diário base
-    const resDiario = await apiService.createDiario(formData)
-    const diarioId = resDiario.data.id
-
-    // Faz upload individual dos anexos com suas respectivas legendas e visibilidade
-    if (listaPrevia.value.length > 0) {
-      for (let i = 0; i < listaPrevia.value.length; i++) {
-        const item = listaPrevia.value[i]
-        const anexoForm = new FormData()
-        anexoForm.append('arquivo', item.file)
-        anexoForm.append('tipo', item.tipo)
-        anexoForm.append('legenda', item.legenda || '')
-        anexoForm.append('publico', item.publico ? 'true' : 'false')
-        anexoForm.append('ordem', i)
-
-        await apiService.uploadAnexoDiario(diarioId, anexoForm)
+    if (isEdicao.value) {
+      // Atualização
+      const payload = {
+        obra: obraSelecionada.value,
+        data_publicacao: `${dataDiario.value}T12:00:00`,
+        clima: climaSelecionado.value,
+        descricao: descricao.value,
+        colaboradores: colaboradoresSelecionados.value,
       }
-    }
+      await apiService.updateDiario(diarioId.value, payload)
 
-    $q.notify({ type: 'positive', message: 'Diário de Obra publicado com sucesso!' })
-    router.push(`/empresa/obras/${obraSelecionada.value}/diarios`)
+      // Upload de eventuais novos anexos
+      if (listaPrevia.value.length > 0) {
+        for (let i = 0; i < listaPrevia.value.length; i++) {
+          const item = listaPrevia.value[i]
+          const anexoForm = new FormData()
+          anexoForm.append('arquivo', item.file)
+          anexoForm.append('tipo', item.tipo)
+          anexoForm.append('legenda', item.legenda || '')
+          anexoForm.append('publico', item.publico ? 'true' : 'false')
+          anexoForm.append('ordem', i)
+          await apiService.uploadAnexoDiario(diarioId.value, anexoForm)
+        }
+      }
+
+      $q.notify({ type: 'positive', message: 'Diário de Obra atualizado com sucesso!' })
+      router.push(`/empresa/obras/${obraSelecionada.value}/diarios/${diarioId.value}`)
+    } else {
+      // Criação nova
+      const formData = new FormData()
+      formData.append('obra', obraSelecionada.value)
+      formData.append('descricao', descricao.value)
+      formData.append('data_publicacao', `${dataDiario.value}T12:00:00`)
+
+      climaSelecionado.value.forEach(c => {
+        formData.append('clima', c)
+      })
+
+      colaboradoresSelecionados.value.forEach(cid => {
+        formData.append('colaboradores', cid)
+      })
+
+      const resDiario = await apiService.createDiario(formData)
+      const novoId = resDiario.data.id
+
+      if (listaPrevia.value.length > 0) {
+        for (let i = 0; i < listaPrevia.value.length; i++) {
+          const item = listaPrevia.value[i]
+          const anexoForm = new FormData()
+          anexoForm.append('arquivo', item.file)
+          anexoForm.append('tipo', item.tipo)
+          anexoForm.append('legenda', item.legenda || '')
+          anexoForm.append('publico', item.publico ? 'true' : 'false')
+          anexoForm.append('ordem', i)
+          await apiService.uploadAnexoDiario(novoId, anexoForm)
+        }
+      }
+
+      $q.notify({ type: 'positive', message: 'Diário de Obra publicado com sucesso!' })
+      router.push(`/empresa/obras/${obraSelecionada.value}/diarios`)
+    }
   } catch (e) {
     $q.notify({
       type: 'negative',
-      message: e.response?.data?.erro || e.response?.data?.detail || 'Erro ao publicar diário de obra.',
+      message: e.response?.data?.erro || e.response?.data?.detail || 'Erro ao salvar diário de obra.',
     })
   } finally {
     salvando.value = false
@@ -329,8 +513,12 @@ function voltar() {
   router.back()
 }
 
-onMounted(() => {
-  carregarObras()
-  carregarColaboradores()
+onMounted(async () => {
+  await carregarObras()
+  if (isEdicao.value) {
+    await carregarDiarioExistente()
+  } else if (obraSelecionada.value) {
+    await carregarColaboradores(obraSelecionada.value)
+  }
 })
 </script>

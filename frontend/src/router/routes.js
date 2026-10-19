@@ -107,6 +107,7 @@ const routes = [
       { path: 'obras/:id/diarios', component: () => import('pages/DiariosList.vue') },
       { path: 'obras/:id/diarios/publicar', component: () => import('pages/empresa/DiarioPublicar.vue') },
       { path: 'obras/:id/diarios/:diarioId', component: () => import('pages/DiarioDetalhe.vue') },
+      { path: 'obras/:id/diarios/:diarioId/editar', component: () => import('pages/empresa/DiarioPublicar.vue') },
       { path: 'obras/:id/galeria', component: () => import('pages/GaleriaPage.vue') },
       { path: 'obras/:id/medicoes', component: () => import('pages/MedicoesList.vue') },
       { path: 'obras/:id/medicoes/nova', component: () => import('pages/MedicaoForm.vue') },
