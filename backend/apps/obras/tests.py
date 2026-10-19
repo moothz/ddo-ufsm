@@ -1,12 +1,15 @@
 import datetime
+import io
+import zipfile
 from decimal import Decimal
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase, APIClient
 from rest_framework import status
 
 from apps.accounts.models import Engenheiro, Empresa
-from apps.obras.models import Obra
+from apps.obras.models import Obra, PastaDocumento, DocumentoObra
 
 Usuario = get_user_model()
 
@@ -291,5 +294,135 @@ class ObraAPITests(APITestCase):
         self.assertEqual(len(res_pub.data['engenheiros_vinculados']), 1)
         self.assertEqual(res_pub.data['engenheiros_vinculados'][0]['siape'], '1111111')
         self.assertTrue(res_pub.data['visibilidade_tabs']['orcamento'])
+
+    def test_pastas_drive_e_ciclo(self):
+        self.client.force_authenticate(user=self.eng_user1)
+
+        # Criar pasta normal
+        res_p1 = self.client.post('/api/v1/pastas-documento/', {
+            'obra': self.obra1.id,
+            'nome': 'Projetos Executivos',
+            'publico': False,
+        })
+        self.assertEqual(res_p1.status_code, status.HTTP_201_CREATED)
+        p1_id = res_p1.data['id']
+
+        # Criar subpasta
+        res_p2 = self.client.post('/api/v1/pastas-documento/', {
+            'obra': self.obra1.id,
+            'nome': 'Elétrico',
+            'pasta_pai': p1_id,
+            'publico': False,
+        })
+        self.assertEqual(res_p2.status_code, status.HTTP_201_CREATED)
+        p2_id = res_p2.data['id']
+        self.assertEqual(res_p2.data['caminho_completo'], 'Projetos Executivos / Elétrico')
+
+        # Impedir ciclo (mover pasta pai para dentro da subpasta filha)
+        res_ciclo = self.client.patch(f'/api/v1/pastas-documento/{p1_id}/', {
+            'pasta_pai': p2_id
+        })
+        self.assertEqual(res_ciclo.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Criar múltiplas Pastas do Google Drive
+        res_d1 = self.client.post('/api/v1/pastas-documento/', {
+            'obra': self.obra1.id,
+            'nome': 'Drive - Plantas BIM',
+            'eh_drive': True,
+            'link_drive': 'https://drive.google.com/drive/folders/abc123',
+            'publico': True,
+        })
+        self.assertEqual(res_d1.status_code, status.HTTP_201_CREATED)
+
+        res_d2 = self.client.post('/api/v1/pastas-documento/', {
+            'obra': self.obra1.id,
+            'nome': 'Drive - Fotos Drone',
+            'eh_drive': True,
+            'link_drive': 'https://drive.google.com/drive/folders/xyz789',
+            'publico': False,
+        })
+        self.assertEqual(res_d2.status_code, status.HTTP_201_CREATED)
+
+    def test_upload_conflito_atualizar_e_visibilidade_publica(self):
+        self.client.force_authenticate(user=self.eng_user1)
+
+        arq1 = SimpleUploadedFile('contrato_assinado.pdf', b'conteudo v1', content_type='application/pdf')
+        res1 = self.client.post('/api/v1/documentos-obra/', {
+            'obra': self.obra1.id,
+            'titulo': 'Contrato Assinado',
+            'tipo': 'contrato',
+            'publico': False,
+            'arquivo': arq1,
+        }, format='multipart')
+        self.assertEqual(res1.status_code, status.HTTP_201_CREATED)
+        doc_id = res1.data['id']
+        self.assertEqual(res1.data['versao'], 1)
+        self.assertFalse(res1.data['publico'])
+
+        # Atualizar arquivo existente com mesmo nome (modo_conflito='atualizar')
+        arq2 = SimpleUploadedFile('contrato_assinado.pdf', b'conteudo v2 atualizado', content_type='application/pdf')
+        res2 = self.client.post('/api/v1/documentos-obra/', {
+            'obra': self.obra1.id,
+            'titulo': 'Contrato Assinado',
+            'tipo': 'contrato',
+            'modo_conflito': 'atualizar',
+            'substituir_id': doc_id,
+            'arquivo': arq2,
+        }, format='multipart')
+        self.assertEqual(res2.status_code, status.HTTP_200_OK)
+        self.assertEqual(res2.data['id'], doc_id)
+        self.assertEqual(res2.data['versao'], 2)
+        self.assertEqual(DocumentoObra.objects.filter(obra=self.obra1).count(), 1)
+
+        # Enquanto publico=False, não aparece no endpoint público
+        self.client.logout()
+        res_pub1 = self.client.get(f'/api/v1/publico/obras/{self.obra1.id}/')
+        self.assertEqual(len(res_pub1.data['documentos_publicos']), 0)
+
+        # Tornar público e verificar presença e download no painel público
+        self.client.force_authenticate(user=self.eng_user1)
+        self.client.patch(f'/api/v1/documentos-obra/{doc_id}/', {'publico': True})
+
+        self.client.logout()
+        res_pub2 = self.client.get(f'/api/v1/publico/obras/{self.obra1.id}/')
+        self.assertEqual(len(res_pub2.data['documentos_publicos']), 1)
+        self.assertEqual(res_pub2.data['documentos_publicos'][0]['id'], doc_id)
+
+        res_dl = self.client.get(f'/api/v1/publico/obras/{self.obra1.id}/documentos/{doc_id}/download/')
+        self.assertEqual(res_dl.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_dl.content, b'conteudo v2 atualizado')
+
+    def test_importar_zip_e_download_zip(self):
+        self.client.force_authenticate(user=self.eng_user1)
+
+        # Criar um arquivo .zip em memória com estrutura de pastas
+        zip_buf = io.BytesIO()
+        with zipfile.ZipFile(zip_buf, 'w', zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr('Projetos/Arquitetonico/planta_baixa.pdf', b'PDF Planta Baixa')
+            zf.writestr('Projetos/Estrutural/pilares.pdf', b'PDF Pilares')
+            zf.writestr('memorial_descritivo.pdf', b'PDF Memorial')
+        zip_buf.seek(0)
+
+        zip_upload = SimpleUploadedFile('pacote_obra.zip', zip_buf.read(), content_type='application/zip')
+        res_imp = self.client.post('/api/v1/documentos-obra/importar-zip/', {
+            'obra': self.obra1.id,
+            'publico': True,
+            'arquivo': zip_upload,
+        }, format='multipart')
+        self.assertEqual(res_imp.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(res_imp.data['pastas_criadas'], 3)
+        self.assertEqual(res_imp.data['arquivos_importados'], 3)
+
+        # Download ZIP completo autenticado
+        res_zip = self.client.get(f'/api/v1/documentos-obra/download-zip/?obra={self.obra1.id}')
+        self.assertEqual(res_zip.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_zip['Content-Type'], 'application/zip')
+
+        with zipfile.ZipFile(io.BytesIO(res_zip.content), 'r') as zf_out:
+            namelist = zf_out.namelist()
+            self.assertIn('Projetos/Arquitetonico/planta_baixa.pdf', namelist)
+            self.assertIn('Projetos/Estrutural/pilares.pdf', namelist)
+            self.assertIn('memorial_descritivo.pdf', namelist)
+
 
 

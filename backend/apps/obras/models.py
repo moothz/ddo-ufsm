@@ -162,6 +162,68 @@ def documento_obra_upload_path(instance, filename):
     return f"obras/{obra_id}/documentos/{filename}"
 
 
+class PastaDocumento(models.Model):
+    obra = models.ForeignKey(
+        Obra,
+        on_delete=models.CASCADE,
+        related_name='pastas_documento',
+        verbose_name='Obra'
+    )
+    nome = models.CharField(
+        max_length=255,
+        verbose_name='Nome da Pasta'
+    )
+    pasta_pai = models.ForeignKey(
+        'self',
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name='subpastas',
+        verbose_name='Pasta Pai'
+    )
+    eh_drive = models.BooleanField(
+        default=False,
+        verbose_name='É Pasta do Google Drive'
+    )
+    link_drive = models.URLField(
+        max_length=500,
+        null=True,
+        blank=True,
+        verbose_name='Link do Google Drive'
+    )
+    publico = models.BooleanField(
+        default=False,
+        verbose_name='Visível no Painel Público'
+    )
+    criado_por = models.ForeignKey(
+        'accounts.Usuario',
+        on_delete=models.PROTECT,
+        related_name='pastas_documento_criadas',
+        verbose_name='Criado por'
+    )
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Pasta de Documento'
+        verbose_name_plural = 'Pastas de Documentos'
+        ordering = ['eh_drive', 'nome', 'id']
+
+    def __str__(self):
+        prefixo = '[Drive] ' if self.eh_drive else ''
+        return f"{prefixo}{self.nome} - Obra {self.obra.id_obra}"
+
+    def get_caminho_completo(self):
+        partes = [self.nome]
+        atual = self.pasta_pai
+        visitados = {self.id}
+        while atual and atual.id not in visitados:
+            visitados.add(atual.id)
+            partes.append(atual.nome)
+            atual = atual.pasta_pai
+        return ' / '.join(reversed(partes))
+
+
 class DocumentoObra(models.Model):
     TIPO_CONTRATO = 'contrato'
     TIPO_ADITIVO = 'aditivo'
@@ -181,9 +243,23 @@ class DocumentoObra(models.Model):
         related_name='documentos',
         verbose_name='Obra'
     )
+    pasta = models.ForeignKey(
+        PastaDocumento,
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name='documentos',
+        verbose_name='Pasta'
+    )
     titulo = models.CharField(
         max_length=255,
         verbose_name='Título do Documento'
+    )
+    nome_arquivo = models.CharField(
+        max_length=255,
+        blank=True,
+        default='',
+        verbose_name='Nome Original do Arquivo'
     )
     arquivo = models.FileField(
         upload_to=documento_obra_upload_path,
@@ -194,6 +270,18 @@ class DocumentoObra(models.Model):
         choices=TIPO_CHOICES,
         default=TIPO_OUTRO,
         verbose_name='Tipo de Documento'
+    )
+    publico = models.BooleanField(
+        default=False,
+        verbose_name='Visível no Painel Público'
+    )
+    tamanho_bytes = models.BigIntegerField(
+        default=0,
+        verbose_name='Tamanho (bytes)'
+    )
+    versao = models.IntegerField(
+        default=1,
+        verbose_name='Versão'
     )
     criado_por = models.ForeignKey(
         'accounts.Usuario',
@@ -213,7 +301,8 @@ class DocumentoObra(models.Model):
     class Meta:
         verbose_name = 'Documento da Obra'
         verbose_name_plural = 'Documentos da Obra'
-        ordering = ['-criado_em']
+        ordering = ['titulo', '-criado_em']
 
     def __str__(self):
         return f"[{self.get_tipo_display()}] {self.titulo} - Obra {self.obra.id_obra}"
+

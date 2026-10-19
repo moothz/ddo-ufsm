@@ -1,20 +1,30 @@
 import datetime
+import io
+import mimetypes
+import os
+import posixpath
+import zipfile
 from decimal import Decimal
+from django.core.files.base import ContentFile
 from django.db.models import Count, Q
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404
 from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.accounts.permissions import IsProinfra, IsEngenheiroVinculado, IsEmpresaVinculada
 from apps.accounts.models import Engenheiro
-from .models import Obra
+from .models import Obra, PastaDocumento, DocumentoObra
 from .serializers import (
     ObraSerializer,
     ObraListSerializer,
     ObraCreateUpdateSerializer,
     VincularEngenheiroSerializer,
     EngenheiroSimplesSerializer,
+    PastaDocumentoSerializer,
+    DocumentoObraSerializer,
 )
 
 
@@ -381,57 +391,464 @@ class ObraViewSet(viewsets.ModelViewSet):
         })
 
 
-class DocumentoObraViewSet(viewsets.ModelViewSet):
+def _verificar_permissao_escrita_documentos(user, obra):
+    if user.tipo == 'proinfra' or user.is_superuser:
+        return True
+    if user.tipo == 'engenheiro' and hasattr(user, 'engenheiro'):
+        if obra.engenheiros.filter(id=user.engenheiro.id).exists():
+            return True
+        raise PermissionDenied('Você não é fiscal vinculado a esta obra.')
+    raise PermissionDenied('Apenas engenheiros fiscais vinculados e PROINFRA podem gerenciar pastas e documentos da obra.')
+
+
+def _propagar_visibilidade_pasta(pasta, publico):
+    """Propaga recursivamente o flag publico para subpastas e documentos internos."""
+    DocumentoObra.objects.filter(pasta=pasta).update(publico=publico)
+    for sub in PastaDocumento.objects.filter(pasta_pai=pasta):
+        sub.publico = publico
+        sub.save(update_fields=['publico', 'atualizado_em'])
+        _propagar_visibilidade_pasta(sub, publico)
+
+
+class PastaDocumentoViewSet(viewsets.ModelViewSet):
     """
-    API de Documentos Gerais da Obra (Contratos, Aditivos, Projetos).
-    - PROINFRA e Engenheiro vinculado: criam e deletam.
-    - Empresa vinculada: pode visualizar e baixar.
+    API de Pastas de Documentos da Obra (inclui Pastas do Google Drive).
+    - PROINFRA e Engenheiro vinculado: criam, editam/movem e deletam.
+    - Empresa vinculada: visualiza.
     """
+    serializer_class = PastaDocumentoSerializer
     permission_classes = [permissions.IsAuthenticated]
 
-    def get_serializer_class(self):
-        from .serializers import DocumentoObraSerializer
-        return DocumentoObraSerializer
-
     def get_queryset(self):
-        from .models import DocumentoObra
         user = self.request.user
-        qs = DocumentoObra.objects.select_related('obra', 'criado_por').all()
+        qs = PastaDocumento.objects.select_related('obra', 'pasta_pai', 'criado_por').prefetch_related('subpastas', 'documentos').all()
 
         if user.tipo == 'empresa' and hasattr(user, 'empresa'):
             qs = qs.filter(obra__empresa=user.empresa)
 
         obra_param = self.request.query_params.get('obra') or self.request.query_params.get('obra_id')
         if obra_param:
-            if obra_param.isdigit():
+            if str(obra_param).isdigit():
                 qs = qs.filter(obra_id=int(obra_param))
             else:
                 qs = qs.filter(obra__id_obra=obra_param)
+
+        raiz = self.request.query_params.get('raiz')
+        pasta_pai = self.request.query_params.get('pasta_pai')
+        if raiz and str(raiz).lower() in ['true', '1']:
+            qs = qs.filter(pasta_pai__isnull=True)
+        elif pasta_pai:
+            if str(pasta_pai).isdigit():
+                qs = qs.filter(pasta_pai_id=int(pasta_pai))
+
+        return qs.order_by('-eh_drive', 'nome', 'id')
+
+    def perform_create(self, serializer):
+        user = self.request.user
+        obra = serializer.validated_data.get('obra')
+        _verificar_permissao_escrita_documentos(user, obra)
+        serializer.save(criado_por=user)
+
+    def perform_update(self, serializer):
+        user = self.request.user
+        obra = serializer.instance.obra
+        _verificar_permissao_escrita_documentos(user, obra)
+        instance = serializer.save()
+
+        propagar = self.request.data.get('propagar_publico', True)
+        if isinstance(propagar, str):
+            propagar = propagar.lower() in ['true', '1', 't', 'yes']
+        if 'publico' in self.request.data and propagar:
+            _propagar_visibilidade_pasta(instance, instance.publico)
+
+    def perform_destroy(self, instance):
+        user = self.request.user
+        _verificar_permissao_escrita_documentos(user, instance.obra)
+        instance.delete()
+
+
+class DocumentoObraViewSet(viewsets.ModelViewSet):
+    """
+    API de Documentos Gerais da Obra (Contratos, Aditivos, Projetos, Portarias, etc.).
+    - PROINFRA e Engenheiro vinculado: criam, editam, movem, importam ZIP e deletam.
+    - Empresa vinculada: pode visualizar e baixar.
+    """
+    serializer_class = DocumentoObraSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        qs = DocumentoObra.objects.select_related('obra', 'pasta', 'criado_por').all()
+
+        if user.tipo == 'empresa' and hasattr(user, 'empresa'):
+            qs = qs.filter(obra__empresa=user.empresa)
+
+        obra_param = self.request.query_params.get('obra') or self.request.query_params.get('obra_id')
+        if obra_param:
+            if str(obra_param).isdigit():
+                qs = qs.filter(obra_id=int(obra_param))
+            else:
+                qs = qs.filter(obra__id_obra=obra_param)
+
+        raiz = self.request.query_params.get('raiz')
+        pasta_param = self.request.query_params.get('pasta')
+        if raiz and str(raiz).lower() in ['true', '1']:
+            qs = qs.filter(pasta__isnull=True)
+        elif pasta_param:
+            if str(pasta_param).isdigit():
+                qs = qs.filter(pasta_id=int(pasta_param))
 
         tipo = self.request.query_params.get('tipo')
         if tipo:
             qs = qs.filter(tipo=tipo)
 
-        return qs
+        return qs.order_by('-criado_em')
+
+    def create(self, request, *args, **kwargs):
+        obra_id = request.data.get('obra')
+        if not obra_id:
+            return Response({'obra': ['Este campo é obrigatório.']}, status=status.HTTP_400_BAD_REQUEST)
+
+        obra = get_object_or_404(Obra, pk=obra_id)
+        _verificar_permissao_escrita_documentos(request.user, obra)
+
+        arquivo = request.FILES.get('arquivo')
+        modo_conflito = str(request.data.get('modo_conflito', '')).lower().strip()
+        substituir_id = request.data.get('substituir_id')
+
+        pasta_id = request.data.get('pasta') or None
+        if pasta_id in ['', 'null', 'None']:
+            pasta_id = None
+        elif pasta_id is not None and str(pasta_id).isdigit():
+            pasta_id = int(pasta_id)
+
+        nome_arq = request.data.get('nome_arquivo') or (os.path.basename(arquivo.name) if arquivo else '')
+
+        # Verifica se é uma atualização explícita de arquivo existente com mesmo nome
+        doc_existente = None
+        if substituir_id and str(substituir_id).isdigit():
+            doc_existente = DocumentoObra.objects.filter(id=int(substituir_id), obra=obra).first()
+        elif modo_conflito == 'atualizar' and nome_arq:
+            doc_existente = DocumentoObra.objects.filter(
+                obra=obra,
+                pasta_id=pasta_id,
+                nome_arquivo__iexact=nome_arq
+            ).first()
+
+        if doc_existente and arquivo and (modo_conflito == 'atualizar' or substituir_id):
+            doc_existente.arquivo = arquivo
+            doc_existente.nome_arquivo = nome_arq
+            doc_existente.tamanho_bytes = getattr(arquivo, 'size', 0) or 0
+            doc_existente.versao = (doc_existente.versao or 1) + 1
+            doc_existente.criado_por = request.user
+            if request.data.get('titulo'):
+                doc_existente.titulo = request.data.get('titulo')
+            if request.data.get('tipo'):
+                doc_existente.tipo = request.data.get('tipo')
+            if 'publico' in request.data:
+                pub_val = request.data.get('publico')
+                if isinstance(pub_val, str):
+                    doc_existente.publico = pub_val.lower() in ['true', '1', 't', 'yes']
+                else:
+                    doc_existente.publico = bool(pub_val)
+            doc_existente.save()
+            serializer = self.get_serializer(doc_existente)
+            return Response(serializer.data, status=status.HTTP_200_OK)
+
+        return super().create(request, *args, **kwargs)
 
     def perform_create(self, serializer):
         user = self.request.user
         obra = serializer.validated_data.get('obra')
-
-        if user.tipo == 'empresa':
-            raise PermissionDenied('Apenas engenheiros fiscais e PROINFRA podem adicionar documentos gerais à obra.')
-        elif user.tipo == 'engenheiro' and hasattr(user, 'engenheiro'):
-            if not obra.engenheiros.filter(id=user.engenheiro.id).exists():
-                raise PermissionDenied('Você não é fiscal vinculado a esta obra.')
-
+        _verificar_permissao_escrita_documentos(user, obra)
         serializer.save(criado_por=user)
+
+    def perform_update(self, serializer):
+        user = self.request.user
+        _verificar_permissao_escrita_documentos(user, serializer.instance.obra)
+        serializer.save()
 
     def perform_destroy(self, instance):
         user = self.request.user
-        if user.tipo == 'empresa':
-            raise PermissionDenied('Permissão negada.')
-        elif user.tipo == 'engenheiro' and hasattr(user, 'engenheiro'):
-            if not instance.obra.engenheiros.filter(id=user.engenheiro.id).exists():
+        _verificar_permissao_escrita_documentos(user, instance.obra)
+        instance.delete()
+
+    @action(detail=True, methods=['get'], url_path='download')
+    def download(self, request, pk=None):
+        doc = self.get_object()
+        if not doc.arquivo:
+            return Response({'detail': 'Arquivo não encontrado.'}, status=status.HTTP_404_NOT_FOUND)
+
+        nome_download = doc.nome_arquivo or os.path.basename(doc.arquivo.name) or f"documento_{doc.id}"
+        content_type, _ = mimetypes.guess_type(nome_download)
+        if not content_type:
+            content_type = 'application/octet-stream'
+
+        try:
+            doc.arquivo.open('rb')
+            conteudo = doc.arquivo.read()
+            doc.arquivo.close()
+        except Exception:
+            return Response({'detail': 'Não foi possível ler o arquivo no armazenamento.'}, status=status.HTTP_404_NOT_FOUND)
+
+        response = HttpResponse(conteudo, content_type=content_type)
+        response['Content-Disposition'] = f'attachment; filename="{nome_download}"'
+        return response
+
+    @action(detail=False, methods=['post'], url_path='importar-zip')
+    def importar_zip(self, request):
+        obra_id = request.data.get('obra')
+        if not obra_id:
+            return Response({'detail': 'Informe o ID da obra.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        obra = get_object_or_404(Obra, pk=obra_id)
+        _verificar_permissao_escrita_documentos(request.user, obra)
+
+        arquivo_zip = request.FILES.get('arquivo')
+        if not arquivo_zip:
+            return Response({'detail': 'Envie um arquivo .zip no campo "arquivo".'}, status=status.HTTP_400_BAD_REQUEST)
+
+        pasta_raiz_id = request.data.get('pasta') or request.data.get('pasta_pai') or None
+        pasta_raiz = None
+        if pasta_raiz_id and str(pasta_raiz_id).isdigit():
+            pasta_raiz = get_object_or_404(PastaDocumento, id=int(pasta_raiz_id), obra=obra)
+            if pasta_raiz.eh_drive:
+                return Response({'detail': 'Não é possível extrair arquivos dentro de uma Pasta do Google Drive.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        publico_padrao = request.data.get('publico', False)
+        if isinstance(publico_padrao, str):
+            publico_padrao = publico_padrao.lower() in ['true', '1', 't', 'yes']
+        else:
+            publico_padrao = bool(publico_padrao)
+
+        tipo_padrao = request.data.get('tipo', 'outro') or 'outro'
+
+        if not zipfile.is_zipfile(arquivo_zip):
+            return Response({'detail': 'O arquivo enviado não é um arquivo ZIP válido.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        arquivo_zip.seek(0)
+        pastas_criadas = 0
+        arquivos_importados = 0
+        arquivos_atualizados = 0
+        cache_pastas = {}
+
+        def obter_ou_criar_pasta(nome_pasta, pai_obj):
+            nonlocal pastas_criadas
+            chave = (pai_obj.id if pai_obj else None, nome_pasta.strip().lower())
+            if chave in cache_pastas:
+                return cache_pastas[chave]
+            existente = PastaDocumento.objects.filter(
+                obra=obra,
+                pasta_pai=pai_obj,
+                eh_drive=False,
+                nome__iexact=nome_pasta.strip()
+            ).first()
+            if existente:
+                cache_pastas[chave] = existente
+                return existente
+            nova = PastaDocumento.objects.create(
+                obra=obra,
+                pasta_pai=pai_obj,
+                nome=nome_pasta.strip(),
+                eh_drive=False,
+                publico=publico_padrao,
+                criado_por=request.user,
+            )
+            pastas_criadas += 1
+            cache_pastas[chave] = nova
+            return nova
+
+        with zipfile.ZipFile(arquivo_zip, 'r') as zf:
+            for info in zf.infolist():
+                raw_name = info.filename.replace('\\', '/')
+                norm_path = posixpath.normpath(raw_name).lstrip('/')
+                if not norm_path or norm_path == '.' or norm_path.startswith('..'):
+                    continue
+
+                partes = [p for p in norm_path.split('/') if p and p != '.']
+                if not partes:
+                    continue
+
+                # Ignora metadados de sistema operacional
+                if any(p.startswith('__MACOSX') or p in ['.DS_Store', 'Thumbs.db'] for p in partes):
+                    continue
+
+                eh_diretorio = info.is_dir() or raw_name.endswith('/')
+                pasta_atual = pasta_raiz
+
+                partes_pastas = partes if eh_diretorio else partes[:-1]
+                for nome_p in partes_pastas:
+                    pasta_atual = obter_ou_criar_pasta(nome_p, pasta_atual)
+
+                if not eh_diretorio:
+                    nome_arquivo_final = partes[-1].strip()
+                    if not nome_arquivo_final or nome_arquivo_final.startswith('.'):
+                        continue
+
+                    conteudo_bytes = zf.read(info.filename)
+                    titulo_base = os.path.splitext(nome_arquivo_final)[0] or nome_arquivo_final
+
+                    doc_exist = DocumentoObra.objects.filter(
+                        obra=obra,
+                        pasta=pasta_atual,
+                        nome_arquivo__iexact=nome_arquivo_final
+                    ).first()
+
+                    content_file = ContentFile(conteudo_bytes, name=nome_arquivo_final)
+                    if doc_exist:
+                        doc_exist.arquivo = content_file
+                        doc_exist.nome_arquivo = nome_arquivo_final
+                        doc_exist.tamanho_bytes = len(conteudo_bytes)
+                        doc_exist.versao = (doc_exist.versao or 1) + 1
+                        doc_exist.criado_por = request.user
+                        doc_exist.save()
+                        arquivos_atualizados += 1
+                    else:
+                        DocumentoObra.objects.create(
+                            obra=obra,
+                            pasta=pasta_atual,
+                            titulo=titulo_base[:200],
+                            nome_arquivo=nome_arquivo_final[:255],
+                            tipo=tipo_padrao,
+                            arquivo=content_file,
+                            publico=publico_padrao,
+                            tamanho_bytes=len(conteudo_bytes),
+                            versao=1,
+                            criado_por=request.user,
+                        )
+                        arquivos_importados += 1
+
+        return Response({
+            'status': 'success',
+            'pastas_criadas': pastas_criadas,
+            'arquivos_importados': arquivos_importados,
+            'arquivos_atualizados': arquivos_atualizados,
+        }, status=status.HTTP_201_CREATED)
+
+    @action(detail=False, methods=['get'], url_path='download-zip')
+    def download_zip(self, request):
+        obra_param = request.query_params.get('obra') or request.query_params.get('obra_id')
+        if not obra_param:
+            return Response({'detail': 'Informe o parâmetro obra.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        obra = get_object_or_404(Obra, pk=obra_param) if str(obra_param).isdigit() else get_object_or_404(Obra, id_obra=obra_param)
+
+        user = request.user
+        if user.tipo == 'empresa' and hasattr(user, 'empresa'):
+            if obra.empresa_id != user.empresa.id:
                 raise PermissionDenied('Permissão negada.')
 
-        instance.delete()
+        pasta_param = request.query_params.get('pasta')
+        pasta_inicial = None
+        if pasta_param and str(pasta_param).isdigit():
+            pasta_inicial = get_object_or_404(PastaDocumento, id=int(pasta_param), obra=obra)
+
+        buffer = _gerar_zip_documentos_obra(obra, apenas_publicos=False, pasta_raiz=pasta_inicial)
+        codigo_limpo = str(obra.id_obra or obra.id).replace('/', '-')
+        filename = f"documentos_obra_{codigo_limpo}.zip"
+
+        response = HttpResponse(buffer.getvalue(), content_type='application/zip')
+        response['Content-Disposition'] = f'attachment; filename="{filename}"'
+        return response
+
+
+def _gerar_zip_documentos_obra(obra, apenas_publicos=False, pasta_raiz=None):
+    """
+    Empacota documentos e pastas da obra preservando a hierarquia de pastas em memória.
+    """
+    buffer = io.BytesIO()
+    pastas_qs = PastaDocumento.objects.filter(obra=obra)
+    docs_qs = DocumentoObra.objects.filter(obra=obra).select_related('pasta')
+
+    if apenas_publicos:
+        pastas_qs = pastas_qs.filter(publico=True)
+        docs_qs = docs_qs.filter(publico=True)
+
+    pastas_map = {p.id: p for p in pastas_qs}
+
+    def caminho_pasta_relativo(pasta_obj):
+        partes = []
+        atual = pasta_obj
+        visitados = set()
+        while atual and atual.id not in visitados:
+            if pasta_raiz and atual.id == pasta_raiz.id:
+                break
+            if apenas_publicos and atual.id not in pastas_map:
+                # Se alguma pasta ancestral for privada no modo público, ignora ou coloca na raiz
+                return None
+            visitados.add(atual.id)
+            partes.append(atual.nome.replace('/', '_'))
+            atual = pastas_map.get(atual.pasta_pai_id) if atual.pasta_pai_id else None
+        partes.reverse()
+        return '/'.join(partes)
+
+    def pertence_a_subarvore(pasta_obj, raiz_alvo):
+        if not raiz_alvo:
+            return True
+        atual = pasta_obj
+        visitados = set()
+        while atual and atual.id not in visitados:
+            if atual.id == raiz_alvo.id:
+                return True
+            visitados.add(atual.id)
+            atual = pastas_map.get(atual.pasta_pai_id) if atual.pasta_pai_id else None
+        return False
+
+    nomes_usados = set()
+
+    with zipfile.ZipFile(buffer, 'w', zipfile.ZIP_DEFLATED) as zf:
+        # Cria entradas de diretórios vazios e links do Google Drive
+        for p in pastas_qs:
+            if pasta_raiz and not pertence_a_subarvore(p, pasta_raiz):
+                continue
+            rel = caminho_pasta_relativo(p)
+            if rel is None:
+                continue
+            if p.eh_drive:
+                nome_link = f"{rel + '/' if rel else ''}{p.nome.replace('/', '_')} - Google Drive.txt"
+                zf.writestr(nome_link, f"Pasta do Google Drive: {p.nome}\nLink: {p.link_drive}\n")
+            elif rel:
+                zf.writestr(f"{rel}/", "")
+
+        for doc in docs_qs:
+            if not doc.arquivo:
+                continue
+            if pasta_raiz:
+                if not doc.pasta or not pertence_a_subarvore(doc.pasta, pasta_raiz):
+                    continue
+
+            rel_dir = ''
+            if doc.pasta_id:
+                if apenas_publicos and doc.pasta_id not in pastas_map:
+                    # Documento público dentro de pasta ancestral privada: verifica cadeia
+                    rel_dir = ''
+                else:
+                    pasta_obj = pastas_map.get(doc.pasta_id)
+                    rel_calc = caminho_pasta_relativo(pasta_obj) if pasta_obj else ''
+                    if rel_calc is None:
+                        rel_dir = ''
+                    else:
+                        rel_dir = rel_calc
+
+            nome_base = (doc.nome_arquivo or os.path.basename(doc.arquivo.name) or f"documento_{doc.id}").replace('/', '_')
+            caminho_zip = f"{rel_dir}/{nome_base}" if rel_dir else nome_base
+
+            # Evita colisão de nomes no mesmo diretório do ZIP
+            contador = 1
+            caminho_final = caminho_zip
+            while caminho_final.lower() in nomes_usados:
+                base, ext = os.path.splitext(caminho_zip)
+                caminho_final = f"{base} ({contador}){ext}"
+                contador += 1
+            nomes_usados.add(caminho_final.lower())
+
+            try:
+                doc.arquivo.open('rb')
+                zf.writestr(caminho_final, doc.arquivo.read())
+                doc.arquivo.close()
+            except Exception:
+                continue
+
+    buffer.seek(0)
+    return buffer
+

@@ -426,9 +426,75 @@ class VincularEngenheiroSerializer(serializers.Serializer):
         return value
 
 
+class PastaDocumentoSerializer(serializers.ModelSerializer):
+    criado_por_nome = serializers.CharField(source='criado_por.nome', read_only=True)
+    caminho_completo = serializers.SerializerMethodField()
+    total_subpastas = serializers.SerializerMethodField()
+    total_documentos = serializers.SerializerMethodField()
+
+    class Meta:
+        from .models import PastaDocumento
+        model = PastaDocumento
+        fields = [
+            'id',
+            'obra',
+            'nome',
+            'pasta_pai',
+            'eh_drive',
+            'link_drive',
+            'publico',
+            'caminho_completo',
+            'total_subpastas',
+            'total_documentos',
+            'criado_por',
+            'criado_por_nome',
+            'criado_em',
+            'atualizado_em',
+        ]
+        read_only_fields = ['id', 'criado_por', 'criado_em', 'atualizado_em']
+
+    def get_caminho_completo(self, obj):
+        return obj.get_caminho_completo()
+
+    def get_total_subpastas(self, obj):
+        return obj.subpastas.count() if hasattr(obj, 'subpastas') else 0
+
+    def get_total_documentos(self, obj):
+        return obj.documentos.count() if hasattr(obj, 'documentos') else 0
+
+    def validate(self, attrs):
+        eh_drive = attrs.get('eh_drive', getattr(self.instance, 'eh_drive', False))
+        link_drive = attrs.get('link_drive', getattr(self.instance, 'link_drive', None))
+        pasta_pai = attrs.get('pasta_pai', getattr(self.instance, 'pasta_pai', None))
+        obra = attrs.get('obra', getattr(self.instance, 'obra', None))
+
+        if eh_drive and not link_drive:
+            raise serializers.ValidationError({'link_drive': 'Informe o link do Google Drive para criar uma Pasta do Drive.'})
+
+        if pasta_pai:
+            if obra and pasta_pai.obra_id != obra.id:
+                raise serializers.ValidationError({'pasta_pai': 'A pasta pai deve pertencer à mesma obra.'})
+            if pasta_pai.eh_drive:
+                raise serializers.ValidationError({'pasta_pai': 'Não é possível criar ou mover pastas para dentro de um atalho do Google Drive.'})
+            if self.instance and self.instance.id:
+                # Verifica ciclo na árvore de pastas
+                atual = pasta_pai
+                visitados = set()
+                while atual:
+                    if atual.id == self.instance.id:
+                        raise serializers.ValidationError({'pasta_pai': 'Não é possível mover uma pasta para dentro de si mesma ou de uma subpasta sua.'})
+                    if atual.id in visitados:
+                        break
+                    visitados.add(atual.id)
+                    atual = atual.pasta_pai
+
+        return attrs
+
+
 class DocumentoObraSerializer(serializers.ModelSerializer):
     tipo_display = serializers.CharField(source='get_tipo_display', read_only=True)
     criado_por_nome = serializers.CharField(source='criado_por.nome', read_only=True)
+    pasta_nome = serializers.CharField(source='pasta.nome', read_only=True, default=None)
     arquivo_url = serializers.SerializerMethodField()
 
     class Meta:
@@ -437,17 +503,23 @@ class DocumentoObraSerializer(serializers.ModelSerializer):
         fields = [
             'id',
             'obra',
+            'pasta',
+            'pasta_nome',
             'titulo',
+            'nome_arquivo',
             'arquivo',
             'arquivo_url',
             'tipo',
             'tipo_display',
+            'publico',
+            'tamanho_bytes',
+            'versao',
             'criado_por',
             'criado_por_nome',
             'criado_em',
             'atualizado_em',
         ]
-        read_only_fields = ['id', 'criado_por', 'criado_em', 'atualizado_em']
+        read_only_fields = ['id', 'criado_por', 'tamanho_bytes', 'versao', 'criado_em', 'atualizado_em']
 
     def get_arquivo_url(self, obj):
         if obj.arquivo:
@@ -456,3 +528,4 @@ class DocumentoObraSerializer(serializers.ModelSerializer):
                 return request.build_absolute_uri(obj.arquivo.url)
             return obj.arquivo.url
         return None
+

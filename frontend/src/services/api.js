@@ -252,17 +252,53 @@ export default {
     })
   },
 
-  // Documentos da Obra
+  // Pastas e Documentos da Obra
+  getPastasDocumento(params) {
+    return api.get('/api/v1/pastas-documento/', { params })
+  },
+  createPastaDocumento(data) {
+    return api.post('/api/v1/pastas-documento/', data)
+  },
+  updatePastaDocumento(id, data) {
+    return api.patch(`/api/v1/pastas-documento/${id}/`, data)
+  },
+  deletePastaDocumento(id) {
+    return api.delete(`/api/v1/pastas-documento/${id}/`)
+  },
   getDocumentosObra(params) {
     return api.get('/api/v1/documentos-obra/', { params })
+  },
+  createDocumentoObra(formData) {
+    return api.post('/api/v1/documentos-obra/', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
   },
   uploadDocumentoObra(formData) {
     return api.post('/api/v1/documentos-obra/', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
     })
   },
+  updateDocumentoObra(id, data) {
+    return api.patch(`/api/v1/documentos-obra/${id}/`, data)
+  },
   deleteDocumentoObra(id) {
     return api.delete(`/api/v1/documentos-obra/${id}/`)
+  },
+  downloadDocumentoObra(id) {
+    return api.get(`/api/v1/documentos-obra/${id}/download/`, {
+      responseType: 'blob',
+    })
+  },
+  importarDocumentosZip(formData) {
+    return api.post('/api/v1/documentos-obra/importar-zip/', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+  },
+  downloadDocumentosZip(params) {
+    return api.get('/api/v1/documentos-obra/download-zip/', {
+      params,
+      responseType: 'blob',
+    })
   },
 
   // Notificações
@@ -314,6 +350,16 @@ export default {
   },
   getFotosPublicas(obraId) {
     return api.get(`/api/v1/publico/obras/${obraId}/fotos/`)
+  },
+  downloadDocumentoPublico(obraId, docId) {
+    return api.get(`/api/v1/publico/obras/${obraId}/documentos/${docId}/download/`, {
+      responseType: 'blob',
+    })
+  },
+  downloadDocumentosPublicosZip(obraId) {
+    return api.get(`/api/v1/publico/obras/${obraId}/documentos/download-zip/`, {
+      responseType: 'blob',
+    })
   },
 
   // Auditoria

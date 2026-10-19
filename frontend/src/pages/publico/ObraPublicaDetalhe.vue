@@ -112,7 +112,7 @@
         </q-card>
       </div>
 
-      <!-- Coluna Lateral (Progresso e Resumo) -->
+      <!-- Coluna Lateral (Progresso, Engenheiros Fiscais e Documentos Públicos) -->
       <div class="col-12 col-md-4">
         <!-- Progresso Físico Executado -->
         <q-card class="shadow-1 card-rounded q-mb-md bg-white text-center">
@@ -134,31 +134,144 @@
           </q-card-section>
         </q-card>
 
-        <!-- Indicadores de Fiscalização -->
-        <q-card class="shadow-1 card-rounded bg-white">
+        <!-- Card de Engenheiros Fiscais Vinculados -->
+        <q-card class="shadow-1 card-rounded q-mb-md bg-white">
           <q-card-section>
-            <div class="text-subtitle2 text-weight-bold text-primary q-mb-sm">Transparência e Registros</div>
-            <q-list dense separator>
-              <q-item class="q-px-none">
+            <div class="row items-center justify-between q-mb-sm">
+              <div class="text-subtitle2 text-weight-bold text-primary">Engenheiros Fiscais Vinculados</div>
+              <q-badge color="primary" outline>{{ (obra.engenheiros_vinculados || []).length }}</q-badge>
+            </div>
+
+            <div
+              v-if="!obra.engenheiros_vinculados || obra.engenheiros_vinculados.length === 0"
+              class="text-caption text-grey-6 q-py-sm"
+            >
+              Nenhum engenheiro fiscal vinculado informado.
+            </div>
+            <q-list v-else dense separator>
+              <q-item
+                v-for="eng in obra.engenheiros_vinculados"
+                :key="eng.id"
+                class="q-px-none"
+              >
                 <q-item-section avatar>
-                  <q-icon name="menu_book" color="primary" />
+                  <q-avatar color="primary" text-color="white" size="30px" icon="engineering" />
                 </q-item-section>
                 <q-item-section>
-                  <q-item-label>Diários de Obra</q-item-label>
-                </q-item-section>
-                <q-item-section side class="text-weight-bold text-primary">
-                  {{ obra.num_diarios || 0 }}
+                  <q-item-label class="text-weight-bold text-dark">{{ eng.nome }}</q-item-label>
+                  <q-item-label caption>SIAPE: {{ eng.siape }}</q-item-label>
                 </q-item-section>
               </q-item>
-              <q-item class="q-px-none">
+            </q-list>
+          </q-card-section>
+        </q-card>
+
+        <!-- Card de Documentos Públicos da Obra -->
+        <q-card class="shadow-1 card-rounded bg-white">
+          <q-card-section>
+            <div class="row items-center justify-between q-mb-xs">
+              <div>
+                <div class="text-subtitle2 text-weight-bold text-primary">Documentos Públicos</div>
+                <div class="text-caption text-grey-7">Arquivos e pastas de transparência da obra</div>
+              </div>
+              <q-btn
+                v-if="temDocumentosPublicos"
+                flat
+                dense
+                size="sm"
+                color="primary"
+                icon="folder_zip"
+                label="Baixar .zip"
+                no-caps
+                :loading="baixandoZip"
+                @click="baixarZipPublico"
+              />
+            </div>
+
+            <!-- Breadcrumb de pastas públicas -->
+            <div v-if="pastaPublicaAtualId" class="row items-center q-gutter-xs q-my-xs bg-grey-2 q-pa-xs rounded-borders">
+              <q-btn
+                flat
+                dense
+                size="sm"
+                icon="arrow_back"
+                color="primary"
+                label="Voltar"
+                no-caps
+                @click="voltarPastaPublica"
+              />
+              <q-separator vertical inset />
+              <q-icon name="folder_open" color="primary" size="16px" />
+              <span class="text-caption text-weight-bold text-primary ellipsis">{{ pastaPublicaAtualObj?.nome }}</span>
+            </div>
+
+            <q-separator class="q-my-sm" />
+
+            <div
+              v-if="pastasPublicasVisiveis.length === 0 && documentosPublicosVisiveis.length === 0"
+              class="text-caption text-grey-6 text-center q-py-md"
+            >
+              <q-icon name="folder_open" size="36px" color="grey-4" class="q-mb-xs" />
+              <div>Nenhum documento público disponível nesta seção.</div>
+            </div>
+
+            <q-list v-else dense separator>
+              <!-- Pastas Públicas e Pastas do Google Drive -->
+              <q-item
+                v-for="pasta in pastasPublicasVisiveis"
+                :key="`pasta_${pasta.id}`"
+                clickable
+                class="q-px-xs rounded-borders"
+                @click="clicarPastaPublica(pasta)"
+              >
                 <q-item-section avatar>
-                  <q-icon name="engineering" color="secondary" />
+                  <q-icon
+                    :name="pasta.eh_drive ? 'add_to_drive' : 'folder'"
+                    :color="pasta.eh_drive ? 'accent' : 'amber-8'"
+                    size="24px"
+                  />
                 </q-item-section>
                 <q-item-section>
-                  <q-item-label>Vistorias Técnicas</q-item-label>
+                  <q-item-label class="text-weight-bold text-dark ellipsis">{{ pasta.nome }}</q-item-label>
+                  <q-item-label caption>
+                    {{ pasta.eh_drive ? 'Pasta Externa (Google Drive)' : 'Pasta de Documentos' }}
+                  </q-item-label>
                 </q-item-section>
-                <q-item-section side class="text-weight-bold text-secondary">
-                  {{ obra.num_vistorias || 0 }}
+                <q-item-section side>
+                  <q-icon :name="pasta.eh_drive ? 'open_in_new' : 'chevron_right'" color="grey-7" size="18px" />
+                </q-item-section>
+              </q-item>
+
+              <!-- Documentos Públicos -->
+              <q-item
+                v-for="doc in documentosPublicosVisiveis"
+                :key="`doc_${doc.id}`"
+                class="q-px-xs"
+              >
+                <q-item-section avatar>
+                  <q-icon name="description" color="primary" size="22px" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label class="text-weight-medium text-dark ellipsis" :title="doc.titulo">
+                    {{ doc.titulo }}
+                  </q-item-label>
+                  <q-item-label caption class="ellipsis">
+                    {{ doc.tipo_display || doc.tipo }} • {{ formatData(doc.criado_em) }}
+                  </q-item-label>
+                </q-item-section>
+                <q-item-section side>
+                  <q-btn
+                    flat
+                    round
+                    dense
+                    color="primary"
+                    icon="download"
+                    size="sm"
+                    :loading="baixandoDocId === doc.id"
+                    @click="baixarDocumentoPublico(doc)"
+                  >
+                    <q-tooltip>Baixar Documento</q-tooltip>
+                  </q-btn>
                 </q-item-section>
               </q-item>
             </q-list>
@@ -219,7 +332,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import apiService from 'src/services/api'
 import { useQuasar } from 'quasar'
@@ -234,8 +347,89 @@ const fotos = ref([])
 const loading = ref(false)
 const loadingFotos = ref(false)
 
+const pastaPublicaAtualId = ref(null)
+const baixandoDocId = ref(null)
+const baixandoZip = ref(false)
+
 const lightboxAberto = ref(false)
 const fotoIndex = ref(0)
+
+const pastasPublicas = computed(() => obra.value?.pastas_publicas || [])
+const documentosPublicos = computed(() => obra.value?.documentos_publicos || [])
+
+const temDocumentosPublicos = computed(() => {
+  return pastasPublicas.value.length > 0 || documentosPublicos.value.length > 0
+})
+
+const pastaPublicaAtualObj = computed(() => {
+  if (!pastaPublicaAtualId.value) return null
+  return pastasPublicas.value.find(p => p.id === pastaPublicaAtualId.value) || null
+})
+
+const pastasPublicasVisiveis = computed(() => {
+  return pastasPublicas.value.filter(p => (p.pasta_pai || null) === (pastaPublicaAtualId.value || null))
+})
+
+const documentosPublicosVisiveis = computed(() => {
+  return documentosPublicos.value.filter(d => (d.pasta || null) === (pastaPublicaAtualId.value || null))
+})
+
+function clicarPastaPublica(pasta) {
+  if (pasta.eh_drive && pasta.link_drive) {
+    window.open(pasta.link_drive, '_blank', 'noopener,noreferrer')
+  } else {
+    pastaPublicaAtualId.value = pasta.id
+  }
+}
+
+function voltarPastaPublica() {
+  if (!pastaPublicaAtualObj.value) {
+    pastaPublicaAtualId.value = null
+    return
+  }
+  pastaPublicaAtualId.value = pastaPublicaAtualObj.value.pasta_pai || null
+}
+
+async function baixarDocumentoPublico(doc) {
+  baixandoDocId.value = doc.id
+  try {
+    const res = await apiService.downloadDocumentoPublico(obraId, doc.id)
+    const blob = new Blob([res.data], { type: res.headers?.['content-type'] || 'application/octet-stream' })
+    const url = window.URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.setAttribute('download', doc.nome_arquivo || doc.titulo || 'documento')
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.URL.revokeObjectURL(url)
+  } catch (e) {
+    $q.notify({ type: 'negative', message: 'Erro ao baixar documento público.' })
+  } finally {
+    baixandoDocId.value = null
+  }
+}
+
+async function baixarZipPublico() {
+  baixandoZip.value = true
+  try {
+    const res = await apiService.downloadDocumentosPublicosZip(obraId)
+    const blob = new Blob([res.data], { type: 'application/zip' })
+    const url = window.URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    const codigo = (obra.value?.id_obra || obraId).toString().replace('/', '-')
+    link.setAttribute('download', `documentos_publicos_obra_${codigo}.zip`)
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.URL.revokeObjectURL(url)
+  } catch (e) {
+    $q.notify({ type: 'negative', message: 'Erro ao baixar pacote ZIP de documentos públicos.' })
+  } finally {
+    baixandoZip.value = false
+  }
+}
 
 async function carregarObra() {
   loading.value = true

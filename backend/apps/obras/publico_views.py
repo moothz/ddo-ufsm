@@ -1,12 +1,16 @@
 import datetime
+import mimetypes
+import os
 from decimal import Decimal
 from django.db.models import Q
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from rest_framework.views import APIView
 from rest_framework import permissions, status
 from rest_framework.response import Response
 
-from .models import Obra
+from .models import Obra, PastaDocumento, DocumentoObra
+from .views import _gerar_zip_documentos_obra
 from apps.diarios.models import AnexoDiario
 from apps.vistorias.models import FotoVistoria
 
@@ -125,6 +129,44 @@ class PublicoObraDetailView(APIView):
             if hasattr(eng, 'usuario') and eng.usuario and eng.usuario.ativo
         ]
 
+        pastas_qs = PastaDocumento.objects.filter(obra=obra, publico=True).order_by('-eh_drive', 'nome', 'id')
+        pastas_publicas_ids = {p.id for p in pastas_qs}
+
+        pastas_publicas = [
+            {
+                'id': p.id,
+                'nome': p.nome,
+                'pasta_pai': p.pasta_pai_id if p.pasta_pai_id in pastas_publicas_ids else None,
+                'eh_drive': p.eh_drive,
+                'link_drive': p.link_drive,
+                'criado_em': p.criado_em,
+            }
+            for p in pastas_qs
+        ]
+
+        docs_qs = DocumentoObra.objects.filter(obra=obra, publico=True).order_by('-criado_em')
+        documentos_publicos = []
+        for doc in docs_qs:
+            url_arq = None
+            if doc.arquivo:
+                try:
+                    url_arq = request.build_absolute_uri(doc.arquivo.url) if request else doc.arquivo.url
+                except Exception:
+                    url_arq = None
+            documentos_publicos.append({
+                'id': doc.id,
+                'titulo': doc.titulo,
+                'nome_arquivo': doc.nome_arquivo or (os.path.basename(doc.arquivo.name) if doc.arquivo else doc.titulo),
+                'tipo': doc.tipo,
+                'tipo_display': doc.get_tipo_display(),
+                'pasta': doc.pasta_id if doc.pasta_id in pastas_publicas_ids else None,
+                'tamanho_bytes': doc.tamanho_bytes,
+                'versao': doc.versao,
+                'arquivo_url': url_arq,
+                'download_url': f"/api/v1/publico/obras/{obra.id}/documentos/{doc.id}/download/",
+                'criado_em': doc.criado_em,
+            })
+
         return Response({
             'id': obra.id,
             'id_obra': obra.id_obra,
@@ -143,7 +185,55 @@ class PublicoObraDetailView(APIView):
             'num_vistorias': num_vistorias,
             'engenheiros_vinculados': engenheiros_vinculados,
             'visibilidade_tabs': obra.get_visibilidade_tabs(),
+            'pastas_publicas': pastas_publicas,
+            'documentos_publicos': documentos_publicos,
         })
+
+
+class PublicoDocumentoDownloadView(APIView):
+    """
+    Endpoint público para download direto de um documento público da obra.
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request, id, doc_id):
+        obra = get_object_or_404(Obra, pk=id)
+        doc = get_object_or_404(DocumentoObra, pk=doc_id, obra=obra, publico=True)
+        if not doc.arquivo:
+            return Response({'detail': 'Arquivo não encontrado.'}, status=status.HTTP_404_NOT_FOUND)
+
+        nome_download = doc.nome_arquivo or os.path.basename(doc.arquivo.name) or f"documento_{doc.id}"
+        content_type, _ = mimetypes.guess_type(nome_download)
+        if not content_type:
+            content_type = 'application/octet-stream'
+
+        try:
+            doc.arquivo.open('rb')
+            conteudo = doc.arquivo.read()
+            doc.arquivo.close()
+        except Exception:
+            return Response({'detail': 'Não foi possível ler o arquivo.'}, status=status.HTTP_404_NOT_FOUND)
+
+        response = HttpResponse(conteudo, content_type=content_type)
+        response['Content-Disposition'] = f'attachment; filename="{nome_download}"'
+        return response
+
+
+class PublicoDocumentosZipDownloadView(APIView):
+    """
+    Endpoint público para download em .zip de todos os documentos públicos da obra.
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request, id):
+        obra = get_object_or_404(Obra, pk=id)
+        buffer = _gerar_zip_documentos_obra(obra, apenas_publicos=True)
+        codigo_limpo = str(obra.id_obra or obra.id).replace('/', '-')
+        filename = f"documentos_publicos_obra_{codigo_limpo}.zip"
+
+        response = HttpResponse(buffer.getvalue(), content_type='application/zip')
+        response['Content-Disposition'] = f'attachment; filename="{filename}"'
+        return response
 
 
 class PublicoObraFotosView(APIView):
@@ -195,3 +285,4 @@ class PublicoObraFotosView(APIView):
 
         fotos.sort(key=lambda x: x['data'] if x['data'] else datetime.datetime.min, reverse=True)
         return Response(fotos)
+
