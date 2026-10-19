@@ -180,6 +180,11 @@ class RelatorioMedicoesView(APIView):
             itens_qs = list(orcamento.itens.select_related('orcamento').prefetch_related('itens_medicao__medicao').all().order_by('ordem', 'id'))
             medicoes_filtradas_ids = set([m.id for m in medicoes_list])
 
+            def _fmt_num(val):
+                d = Decimal(str(val)).quantize(Decimal('0.0001'))
+                s = format(d.normalize(), 'f')
+                return s if s not in ('-0', '') else '0'
+
             # Passo 1: Calcula valores para todos os itens folha
             for item in itens_qs:
                 if not item.eh_item_pai:
@@ -193,9 +198,11 @@ class RelatorioMedicoesView(APIView):
                     v_unit = item.valor_unitario_reajustado
                     v_total_nesta = round(qtd_nesta * v_unit, 2)
                     saldo_qtd = max(Decimal('0.0000'), item.quantidade_contratada - qtd_acumulada)
+                    pct_nesta = (qtd_nesta / item.quantidade_contratada * Decimal('100')) if item.quantidade_contratada > Decimal('0') else Decimal('0')
 
                     item.foi_medido = foi_medido
                     item.qtd_nesta = float(qtd_nesta)
+                    item.qtd_nesta_formatada = f"{_fmt_num(pct_nesta)}% ({_fmt_num(qtd_nesta)})"
                     item.valor_nesta = float(v_total_nesta)
                     item._valor_nesta_dec = v_total_nesta
                     item.qtd_acumulada = float(qtd_acumulada)
@@ -209,6 +216,7 @@ class RelatorioMedicoesView(APIView):
                     soma_nesta = sum((f._valor_nesta_dec for f in folhas_list if f.codigo.startswith(prefixo)), Decimal('0.00'))
                     item.foi_medido = False
                     item.qtd_nesta = 0.0
+                    item.qtd_nesta_formatada = "-"
                     item.valor_nesta = float(soma_nesta)
                     item.qtd_acumulada = 0.0
                     item.saldo_qtd = 0.0

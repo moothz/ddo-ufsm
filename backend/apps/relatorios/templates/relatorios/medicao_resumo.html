@@ -151,7 +151,7 @@
         <td class="text-right">{% if not item.eh_item_pai %}R$ {{ item.valor_unitario_reajustado|floatformat:2 }}{% else %}-{% endif %}</td>
         <td class="text-right text-bold">R$ {{ item.valor_total_reajustado|floatformat:2 }}</td>
         <td class="text-right text-bold" style="{% if item.foi_medido %}color: #198754; font-size: 9pt;{% endif %}">
-          {% if not item.eh_item_pai %}{% if item.foi_medido %}{{ item.qtd_nesta|floatformat:2 }}{% else %}0,00{% endif %}{% else %}-{% endif %}
+          {% if not item.eh_item_pai %}{{ item.qtd_nesta_formatada }}{% else %}-{% endif %}
         </td>
         <td class="text-right text-bold" style="{% if item.foi_medido %}color: #198754; font-size: 9pt;{% endif %}">
           {% if item.foi_medido %}R$ {{ item.valor_nesta|floatformat:2 }}{% else %}R$ 0,00{% endif %}

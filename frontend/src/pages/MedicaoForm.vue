@@ -29,7 +29,7 @@
       </template>
       <div class="text-weight-bold">Instruções de Lançamento:</div>
       <div class="text-caption">
-        Insira as quantidades executadas exclusivamente nos subitens (itens folha). Você pode digitar tanto a quantidade numérica quanto uma porcentagem (ex: <strong>25%</strong>) — o sistema calculará automaticamente o valor correspondente logo abaixo.
+        Insira a porcentagem executada em <strong>Qtd Nesta Medição</strong> (ex: digite <strong>25</strong> para <strong>25%</strong>) — o sistema completa com o <strong>%</strong> automaticamente e exibe logo abaixo a quantidade correspondente da Qtd Contratada.
       </div>
     </q-banner>
 
@@ -110,10 +110,10 @@
                   {{ item.descricao }}
                 </td>
                 <td class="text-center">{{ item.eh_item_pai ? '' : item.unidade }}</td>
-                <td class="text-right">{{ item.eh_item_pai ? '' : item.quantidade_contratada }}</td>
+                <td class="text-right">{{ item.eh_item_pai ? '' : formatQtdLimpa(item.quantidade_contratada) }}</td>
                 <td class="text-right">
                   <span v-if="!item.eh_item_pai" :class="item.saldo_disponivel <= 0 ? 'text-negative' : 'text-positive'">
-                    {{ Number(item.saldo_disponivel).toFixed(4) }}
+                    {{ formatQtdLimpa(item.saldo_disponivel) }}
                   </span>
                 </td>
                 <td class="text-right">{{ item.eh_item_pai ? '' : formatMoeda(item.valor_unitario_reajustado) }}</td>
@@ -123,10 +123,11 @@
                       v-model="item.quantidade_medir"
                       dense
                       outlined
-                      placeholder="0 ou 0%"
+                      suffix="%"
+                      placeholder="0"
                       style="max-width: 130px; margin: 0 auto;"
                       class="bg-white"
-                      input-class="text-center"
+                      input-class="text-right"
                       @focus="$event.target.select()"
                     />
                     <div
@@ -239,38 +240,38 @@ const salvando = ref(false)
 const periodoInicio = ref('')
 const periodoFim = ref('')
 
+function formatQtdLimpa(val) {
+  const num = Number(val)
+  if (!num || isNaN(num)) return '0'
+  return String(Number(num.toFixed(4)))
+}
+
 function calcularQtdEPercentual(item) {
   if (!item) return { qtd: 0, percentual: 0, textoAbaixo: '' }
-  const valStr = String(item.quantidade_medir || '').trim()
+  const valStr = String(item.quantidade_medir || '').replace('%', '').trim()
   const qtdContratada = Number(item.quantidade_contratada) || 0
 
   if (!valStr || valStr === '0') {
     return { qtd: 0, percentual: 0, textoAbaixo: '' }
   }
 
-  if (valStr.includes('%')) {
-    const percStr = valStr.replace('%', '').trim().replace(',', '.')
-    const perc = parseFloat(percStr) || 0
-    const qtdCalc = (perc / 100) * qtdContratada
-    return {
-      qtd: qtdCalc,
-      percentual: perc,
-      textoAbaixo: `= ${qtdCalc.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 })} ${item.unidade || 'un'}`
-    }
+  let str = valStr
+  if (str.includes(',') && str.includes('.')) {
+    str = str.replace(/\./g, '').replace(',', '.')
   } else {
-    let str = valStr
-    if (str.includes(',') && str.includes('.')) {
-      str = str.replace(/\./g, '').replace(',', '.')
-    } else {
-      str = str.replace(',', '.')
-    }
-    const qtd = parseFloat(str) || 0
-    const perc = qtdContratada > 0 ? (qtd / qtdContratada) * 100 : 0
-    return {
-      qtd: qtd,
-      percentual: perc,
-      textoAbaixo: qtdContratada > 0 ? `= ${perc.toFixed(2)}%` : ''
-    }
+    str = str.replace(',', '.')
+  }
+
+  const perc = parseFloat(str) || 0
+  if (perc <= 0) {
+    return { qtd: 0, percentual: 0, textoAbaixo: '' }
+  }
+
+  const qtdCalc = Number(((perc / 100) * qtdContratada).toFixed(4))
+  return {
+    qtd: qtdCalc,
+    percentual: perc,
+    textoAbaixo: `${formatQtdLimpa(qtdCalc)}${item.unidade ? ' ' + item.unidade : ''}`,
   }
 }
 
@@ -341,9 +342,11 @@ async function carregarOrcamentoResumo() {
       const qtdJaAprovada = Number(it.total_medido_aprovado) || Number(it.quantidade_acumulada_medicoes) || 0
       const saldo = it.saldo_quantidade !== undefined ? Number(it.saldo_quantidade) : Math.max(0, qtdContratada - qtdJaAprovada)
       const qtdMedirVal = itensMedicaoMap[it.id]
-      const qtdMedir = qtdMedirVal !== undefined && qtdMedirVal !== null
-        ? String(qtdMedirVal).replace('.', ',')
-        : '0'
+      let qtdMedir = ''
+      if (qtdMedirVal !== undefined && qtdMedirVal !== null && qtdMedirVal > 0 && qtdContratada > 0) {
+        const percExistente = Number(((qtdMedirVal / qtdContratada) * 100).toFixed(4))
+        qtdMedir = String(percExistente)
+      }
 
       return {
         ...it,

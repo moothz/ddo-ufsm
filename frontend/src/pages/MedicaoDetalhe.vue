@@ -208,13 +208,13 @@
                   {{ item.descricao }}
                 </td>
                 <td class="text-center">{{ item.eh_item_pai ? '' : item.unidade }}</td>
-                <td class="text-right">{{ item.eh_item_pai ? '' : item.quantidade_contratada }}</td>
+                <td class="text-right">{{ item.eh_item_pai ? '' : formatQtdLimpa(item.quantidade_contratada) }}</td>
                 <td class="text-right">{{ item.eh_item_pai ? '' : formatMoeda(item.valor_unitario_reajustado) }}</td>
                 <td class="text-right text-weight-bold">
                   {{ formatMoeda(item.valor_total_reajustado) }}
                 </td>
                 <td class="text-right text-weight-bold" :class="item.foi_medido ? 'text-positive' : 'text-grey-6'">
-                  {{ item.eh_item_pai ? '-' : (item.foi_medido ? item.qtd_medida_nesta : '0,0000') }}
+                  {{ item.eh_item_pai ? '-' : (item.foi_medido ? item.qtd_medida_formatada : '0% (0)') }}
                 </td>
                 <td class="text-right text-weight-bold" :class="item.foi_medido ? 'text-positive' : 'text-grey-6'">
                   {{ formatMoeda(item.total_medido_nesta) }}
@@ -377,6 +377,12 @@ function getPaddingPorNivel(codigo) {
   return `${8 + dots * 10}px`
 }
 
+function formatQtdLimpa(val) {
+  const num = Number(val)
+  if (!num || isNaN(num)) return '0'
+  return String(Number(num.toFixed(4)))
+}
+
 async function carregarPlanilhaCompleta(medicaoData) {
   loadingOrcamento.value = true
   try {
@@ -396,14 +402,17 @@ async function carregarPlanilhaCompleta(medicaoData) {
 
     const mapped = itensOrc.map(it => {
       const medidoInfo = itensMedicaoMap[it.id]
+      const qtdContratada = Number(it.quantidade_contratada) || 0
       const qtdMedida = medidoInfo ? medidoInfo.quantidade : 0
       const totalMedido = medidoInfo ? medidoInfo.valor_total : 0
       const foiMedido = qtdMedida > 0
+      const pctMedido = qtdContratada > 0 ? (qtdMedida / qtdContratada) * 100 : 0
 
       return {
         ...it,
         foi_medido: foiMedido,
-        qtd_medida_nesta: qtdMedida.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 }),
+        qtd_medida_nesta: formatQtdLimpa(qtdMedida),
+        qtd_medida_formatada: `${formatQtdLimpa(pctMedido)}% (${formatQtdLimpa(qtdMedida)})`,
         total_medido_nesta: totalMedido,
         valor_unitario_reajustado: Number(it.valor_unitario_reajustado) || Number(it.valor_unitario) || 0,
         valor_total_reajustado: Number(it.valor_total_reajustado) !== undefined
