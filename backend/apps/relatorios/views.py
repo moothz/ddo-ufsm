@@ -125,7 +125,8 @@ class RelatorioVistoriaView(APIView):
 
 class RelatorioMedicoesView(APIView):
     """
-    Gera o PDF consolidado com o extrato e histórico de todas as medições de uma obra.
+    Gera o PDF consolidado com o extrato e histórico das medições de uma obra,
+    suportando seleção de medições específicas e detalhamento completo com itens do orçamento.
     """
     permission_classes = [permissions.IsAuthenticated]
 
@@ -134,41 +135,96 @@ class RelatorioMedicoesView(APIView):
         verificar_acesso_obra(request.user, obra)
         download = request.query_params.get('download', 'false').lower() == 'true'
 
-        medicoes_qs = obra.medicoes.select_related('aprovada_por__usuario', 'empresa__usuario').prefetch_related('itens__item_orcamento__orcamento').all().order_by('numero')
+        medicao_id = request.query_params.get('medicao_id')
+        medicoes_ids_str = request.query_params.get('medicoes_ids')
 
-        medicoes_list = []
+        todas_medicoes_qs = obra.medicoes.select_related('aprovada_por__usuario', 'empresa__usuario').prefetch_related('itens__item_orcamento__orcamento').all().order_by('numero')
+
+        if medicao_id:
+            medicoes_list = [m for m in todas_medicoes_qs if str(m.id) == str(medicao_id)]
+        elif medicoes_ids_str:
+            ids_set = set([i.strip() for i in medicoes_ids_str.split(',') if i.strip()])
+            medicoes_list = [m for m in todas_medicoes_qs if str(m.id) in ids_set]
+        else:
+            medicoes_list = list(todas_medicoes_qs)
+
+        # Calcula acumulado sequencial geral para exibição
+        acumulado_geral = Decimal('0.00')
+        acumulado_por_id = {}
         total_aprovado = Decimal('0.00')
-        acumulado = Decimal('0.00')
-
-        for m in medicoes_qs:
+        for m in todas_medicoes_qs:
             v_total = Decimal(str(m.valor_total))
             if m.status == 'aprovada':
                 total_aprovado += v_total
-                acumulado += v_total
-            
-            m.valor_acumulado = acumulado
-            medicoes_list.append(m)
+                acumulado_geral += v_total
+            acumulado_por_id[m.id] = acumulado_geral
+
+        for m in medicoes_list:
+            m.valor_acumulado = acumulado_por_id.get(m.id, Decimal('0.00'))
 
         valor_total_orcamento = obra.valor_contrato
-        if hasattr(obra, 'orcamento') and obra.orcamento:
-            itens_folha = obra.orcamento.itens.filter(eh_item_pai=False)
+        orcamento = getattr(obra, 'orcamento', None)
+        if orcamento:
+            itens_folha = orcamento.itens.filter(eh_item_pai=False)
             if itens_folha.exists():
                 valor_total_orcamento = sum((i.valor_total_reajustado for i in itens_folha), Decimal('0.00'))
 
         percentual_executado = float(round((total_aprovado / valor_total_orcamento) * Decimal('100.0'), 2)) if valor_total_orcamento > Decimal('0.00') else 0.0
         saldo_restante = max(Decimal('0.00'), valor_total_orcamento - total_aprovado)
 
+        total_selecionado = sum((Decimal(str(m.valor_total)) for m in medicoes_list), Decimal('0.00'))
+
+        # Itens completos da planilha orçamentária com realce dos medidos na seleção
+        itens_detalhe = []
+        if orcamento:
+            itens_qs = orcamento.itens.select_related('orcamento').prefetch_related('itens_medicao__medicao').all().order_by('ordem', 'id')
+            medicoes_filtradas_ids = set([m.id for m in medicoes_list])
+
+            for item in itens_qs:
+                if not item.eh_item_pai:
+                    ims_selecionadas = [im for im in item.itens_medicao.all() if im.medicao_id in medicoes_filtradas_ids]
+                    qtd_nesta = sum((im.quantidade for im in ims_selecionadas), Decimal('0.0000'))
+                    foi_medido = qtd_nesta > Decimal('0.0000')
+
+                    ims_aprovadas = [im for im in item.itens_medicao.all() if im.medicao.status == 'aprovada']
+                    qtd_acumulada = sum((im.quantidade for im in ims_aprovadas), Decimal('0.0000'))
+
+                    v_unit = item.valor_unitario_reajustado
+                    v_total_nesta = round(qtd_nesta * v_unit, 2)
+                    saldo_qtd = max(Decimal('0.0000'), item.quantidade_contratada - qtd_acumulada)
+
+                    item.foi_medido = foi_medido
+                    item.qtd_nesta = float(qtd_nesta)
+                    item.valor_nesta = float(v_total_nesta)
+                    item.qtd_acumulada = float(qtd_acumulada)
+                    item.saldo_qtd = float(saldo_qtd)
+                else:
+                    item.foi_medido = False
+                    item.qtd_nesta = 0.0
+                    item.valor_nesta = 0.0
+                    item.qtd_acumulada = 0.0
+                    item.saldo_qtd = 0.0
+                itens_detalhe.append(item)
+
         hoje_formatado = datetime.date.today().strftime('%d/%m/%Y')
-        nome_arquivo = f"resumo_medicoes_{obra.id_obra.replace('/', '_')}.pdf"
+        if len(medicoes_list) == 1:
+            nome_arquivo = f"medicao_{medicoes_list[0].numero}_{obra.id_obra.replace('/', '_')}.pdf"
+        else:
+            nome_arquivo = f"resumo_medicoes_{obra.id_obra.replace('/', '_')}.pdf"
 
         contexto = {
             'obra': obra,
+            'orcamento': orcamento,
             'medicoes': medicoes_list,
+            'todas_medicoes_count': todas_medicoes_qs.count(),
+            'total_selecionado': float(total_selecionado),
             'total_aprovado': float(total_aprovado),
             'valor_total_orcamento': float(valor_total_orcamento),
             'percentual_executado': percentual_executado,
             'saldo_restante': float(saldo_restante),
+            'itens_detalhe': itens_detalhe,
             'data_emissao': hoje_formatado,
+            'filtro_ativo': bool(medicao_id or medicoes_ids_str),
         }
 
         return gerar_pdf('relatorios/medicao_resumo.html', contexto, nome_arquivo, request=request, download=download)

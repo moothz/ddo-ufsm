@@ -20,12 +20,26 @@
           </div>
           <div class="text-caption text-grey-7">
             Obra: [{{ medicao.obra_id_formatado }}] {{ medicao.obra_nome }} | Lançada em {{ formatData(medicao.data_criacao) }}
+            <span v-if="medicao.data_inicio && medicao.data_fim" class="text-weight-bold text-primary q-ml-sm">
+              | Período: {{ formatData(medicao.data_inicio) }} a {{ formatData(medicao.data_fim) }}
+            </span>
           </div>
         </div>
       </div>
 
       <!-- Botões de Ação por Perfil e Status -->
       <div class="row items-center q-gutter-sm">
+        <!-- Botão Exportar PDF da Medição Atual (à esquerda dos botões de ação) -->
+        <q-btn
+          color="secondary"
+          icon="picture_as_pdf"
+          label="Exportar PDF"
+          unelevated
+          no-caps
+          :loading="exportandoPdf"
+          @click="exportarPdfMedicao"
+        />
+
         <!-- Ações do Engenheiro / PROINFRA -->
         <template v-if="podeAprovarRetornar">
           <q-btn
@@ -109,8 +123,10 @@
       <div class="col-12 col-sm-6 col-md-3">
         <q-card class="card-rounded shadow-1 bg-secondary text-white">
           <q-card-section>
-            <div class="text-caption text-blue-1">Total de Itens Medidos</div>
-            <div class="text-h6 text-weight-bold">{{ medicao.itens ? medicao.itens.length : 0 }} itens</div>
+            <div class="text-caption text-blue-1">Itens Medidos / Total</div>
+            <div class="text-h6 text-weight-bold">
+              {{ itensMedidosCount }} de {{ totalItensOrcamento }} itens
+            </div>
           </q-card-section>
         </q-card>
       </div>
@@ -118,8 +134,11 @@
       <div class="col-12 col-sm-6 col-md-3">
         <q-card class="card-rounded shadow-1 bg-grey-9 text-white">
           <q-card-section>
-            <div class="text-caption text-grey-4">Empresa Contratada</div>
-            <div class="text-subtitle1 text-weight-bold ellipsis">{{ medicao.empresa_nome }}</div>
+            <div class="text-caption text-grey-4">Período de Referência</div>
+            <div class="text-subtitle1 text-weight-bold ellipsis" v-if="medicao.data_inicio && medicao.data_fim">
+              {{ formatData(medicao.data_inicio) }} a {{ formatData(medicao.data_fim) }}
+            </div>
+            <div class="text-subtitle1 text-weight-bold" v-else>Não especificado</div>
           </q-card-section>
         </q-card>
       </div>
@@ -137,37 +156,80 @@
       </div>
     </div>
 
-    <!-- Tabela de Itens Medidos -->
+    <!-- Tabela com Todas as Linhas do Orçamento (Realçando as Medidas nesta Medição) -->
     <q-card class="card-rounded shadow-1 q-mb-lg">
-      <q-card-section>
+      <q-card-section class="row items-center justify-between">
         <div class="text-subtitle1 text-weight-bold text-primary row items-center q-gutter-sm">
           <q-icon name="format_list_numbered" size="22px" />
-          <span>Itens e Quantidades Medidas</span>
+          <span>Planilha Orçamentária Completa da Medição</span>
+        </div>
+        <div class="row items-center q-gutter-sm">
+          <q-badge color="amber-3" text-color="dark" class="text-weight-bold q-pa-xs">
+            Linhas destacadas: Medidas nesta medição
+          </q-badge>
         </div>
       </q-card-section>
       <q-separator />
 
       <q-card-section class="q-pa-none">
-        <q-table
-          :rows="medicao.itens || []"
-          :columns="colunasItens"
-          row-key="id"
-          flat
-          hide-pagination
-          :pagination="{ rowsPerPage: 0 }"
-        >
-          <template v-slot:body-cell-valor_unitario_aplicado="props">
-            <q-td :props="props" class="text-right">
-              {{ formatMoeda(props.row.valor_unitario_aplicado) }}
-            </q-td>
-          </template>
+        <div v-if="loadingOrcamento" class="text-center q-py-xl">
+          <q-spinner-dots size="48px" color="primary" />
+        </div>
 
-          <template v-slot:body-cell-valor_total="props">
-            <q-td :props="props" class="text-right text-weight-bold text-primary">
-              {{ formatMoeda(props.row.valor_total) }}
-            </q-td>
-          </template>
-        </q-table>
+        <div v-else class="q-pa-md overflow-auto">
+          <table class="tabela-orcamento full-width">
+            <thead>
+              <tr class="bg-grey-2 text-grey-9 text-weight-bold">
+                <th style="width: 80px;">Código</th>
+                <th>Descrição do Serviço</th>
+                <th style="width: 60px;" class="text-center">Un.</th>
+                <th style="width: 100px;" class="text-right">Qtd Contratada</th>
+                <th style="width: 120px;" class="text-right">V. Unitário (R$)</th>
+                <th style="width: 120px;" class="text-right">Total Contratado (R$)</th>
+                <th style="width: 110px;" class="text-right">Qtd Medida</th>
+                <th style="width: 130px;" class="text-right">Total Medido (R$)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="item in todasLinhasPlanilha"
+                :key="item.id"
+                :class="{
+                  'linha-pai text-weight-bold bg-blue-1': item.eh_item_pai,
+                  'linha-alterada': !item.eh_item_pai && item.foi_medido
+                }"
+              >
+                <td class="text-weight-bold">
+                  {{ item.codigo }}
+                  <q-badge v-if="item.foi_medido" color="positive" dense class="q-ml-xs">Medido</q-badge>
+                </td>
+                <td :style="{ paddingLeft: item.eh_item_pai ? '8px' : '24px' }">
+                  {{ item.descricao }}
+                </td>
+                <td class="text-center">{{ item.eh_item_pai ? '' : item.unidade }}</td>
+                <td class="text-right">{{ item.eh_item_pai ? '' : item.quantidade_contratada }}</td>
+                <td class="text-right">{{ item.eh_item_pai ? '' : formatMoeda(item.valor_unitario_reajustado) }}</td>
+                <td class="text-right text-weight-bold">
+                  {{ formatMoeda(item.valor_total_reajustado) }}
+                </td>
+                <td class="text-right text-weight-bold" :class="item.foi_medido ? 'text-positive' : 'text-grey-6'">
+                  {{ item.eh_item_pai ? '-' : (item.foi_medido ? item.qtd_medida_nesta : '0,0000') }}
+                </td>
+                <td class="text-right text-weight-bold" :class="item.foi_medido ? 'text-positive' : 'text-grey-6'">
+                  {{ item.eh_item_pai ? '-' : formatMoeda(item.total_medido_nesta) }}
+                </td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr class="bg-grey-2 text-weight-bold">
+                <td colspan="7" class="text-right">Total Medido Desta Medição:</td>
+                <td class="text-right text-h6 text-primary">
+                  {{ formatMoeda(medicao.valor_total) }}
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
       </q-card-section>
     </q-card>
 
@@ -278,7 +340,10 @@ const authStore = useAuthStore()
 const obraId = computed(() => route.params.id || route.params.obraId)
 const medicaoId = computed(() => route.params.medicaoId)
 const medicao = ref(null)
+const todasLinhasPlanilha = ref([])
+const loadingOrcamento = ref(false)
 const processando = ref(false)
+const exportandoPdf = ref(false)
 
 const modalRetornoAberto = ref(false)
 const justificativaRetornoTexto = ref('')
@@ -287,22 +352,87 @@ const podeAprovarRetornar = computed(() => {
   return authStore.isEngenheiro || authStore.isProinfra
 })
 
-const colunasItens = [
-  { name: 'codigo_item', label: 'Código', field: 'codigo_item', align: 'left', sortable: true },
-  { name: 'descricao_item', label: 'Descrição do Serviço', field: 'descricao_item', align: 'left' },
-  { name: 'unidade_item', label: 'Un.', field: 'unidade_item', align: 'center' },
-  { name: 'quantidade_contratada', label: 'Qtd Contratada', field: 'quantidade_contratada', align: 'right' },
-  { name: 'quantidade', label: 'Qtd Medida', field: 'quantidade', align: 'right', sortable: true },
-  { name: 'valor_unitario_aplicado', label: 'V. Unitário (R$)', field: 'valor_unitario_aplicado', align: 'right' },
-  { name: 'valor_total', label: 'Total Medido (R$)', field: 'valor_total', align: 'right' },
-]
+const itensMedidosCount = computed(() => {
+  return todasLinhasPlanilha.value.filter(it => !it.eh_item_pai && it.foi_medido).length
+})
+
+const totalItensOrcamento = computed(() => {
+  return todasLinhasPlanilha.value.filter(it => !it.eh_item_pai).length
+})
 
 async function carregarMedicao() {
   try {
     const res = await apiService.getMedicao(medicaoId.value)
     medicao.value = res.data
+    await carregarPlanilhaCompleta(res.data)
   } catch (e) {
     $q.notify({ type: 'negative', message: 'Erro ao carregar dados da medição.' })
+  }
+}
+
+async function carregarPlanilhaCompleta(medicaoData) {
+  loadingOrcamento.value = true
+  try {
+    const targetObraId = medicaoData.obra || obraId.value
+    const res = await apiService.getOrcamentoResumo(targetObraId)
+    const itensOrc = Array.isArray(res.data) ? res.data : (res.data?.itens || [])
+
+    const itensMedicaoMap = {}
+    if (medicaoData.itens) {
+      medicaoData.itens.forEach(it => {
+        itensMedicaoMap[it.item_orcamento] = {
+          quantidade: Number(it.quantidade) || 0,
+          valor_total: Number(it.valor_total) || 0,
+        }
+      })
+    }
+
+    todasLinhasPlanilha.value = itensOrc.map(it => {
+      const medidoInfo = itensMedicaoMap[it.id]
+      const qtdMedida = medidoInfo ? medidoInfo.quantidade : 0
+      const totalMedido = medidoInfo ? medidoInfo.valor_total : 0
+      const foiMedido = qtdMedida > 0
+
+      return {
+        ...it,
+        foi_medido: foiMedido,
+        qtd_medida_nesta: qtdMedida.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 }),
+        total_medido_nesta: totalMedido,
+        valor_unitario_reajustado: Number(it.valor_unitario_reajustado) || Number(it.valor_unitario) || 0,
+        valor_total_reajustado: Number(it.valor_total_reajustado) || (Number(it.quantidade_contratada) * Number(it.valor_unitario)) || 0,
+      }
+    })
+  } catch (e) {
+    console.error(e)
+  } finally {
+    loadingOrcamento.value = false
+  }
+}
+
+async function exportarPdfMedicao() {
+  if (!medicao.value) return
+  exportandoPdf.value = true
+  try {
+    const targetObraId = medicao.value.obra || obraId.value
+    const res = await apiService.getRelatorioMedicoes(targetObraId, {
+      medicao_id: medicao.value.id,
+      download: true,
+    })
+    const blob = new Blob([res.data], { type: 'application/pdf' })
+    const url = window.URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.setAttribute('download', `medicao_${medicao.value.numero}_${medicao.value.obra_id_formatado?.replace('/', '_') || targetObraId}.pdf`)
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.URL.revokeObjectURL(url)
+
+    $q.notify({ type: 'positive', message: `Relatório da Medição #${medicao.value.numero} exportado com sucesso!` })
+  } catch (e) {
+    $q.notify({ type: 'negative', message: 'Erro ao exportar PDF da medição.' })
+  } finally {
+    exportandoPdf.value = false
   }
 }
 
@@ -410,3 +540,22 @@ onMounted(() => {
   carregarMedicao()
 })
 </script>
+
+<style scoped>
+.tabela-orcamento {
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.tabela-orcamento th,
+.tabela-orcamento td {
+  border: 1px solid #e0e0e0;
+  padding: 6px 8px;
+}
+.linha-pai {
+  color: #21376b;
+}
+.linha-alterada,
+.linha-alterada td {
+  background-color: #fff9c4 !important;
+}
+</style>

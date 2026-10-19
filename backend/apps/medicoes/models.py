@@ -75,6 +75,16 @@ class Medicao(models.Model):
         blank=True,
         verbose_name='Data de Aprovação'
     )
+    data_inicio = models.DateField(
+        null=True,
+        blank=True,
+        verbose_name='Data de Início do Período'
+    )
+    data_fim = models.DateField(
+        null=True,
+        blank=True,
+        verbose_name='Data de Fim do Período'
+    )
 
     class Meta:
         verbose_name = 'Medição'

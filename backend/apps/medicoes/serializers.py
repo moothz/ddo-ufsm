@@ -106,6 +106,8 @@ class MedicaoSerializer(serializers.ModelSerializer):
             'data_criacao',
             'atualizado_em',
             'data_aprovacao',
+            'data_inicio',
+            'data_fim',
             'valor_total',
             'itens',
             'documentos',

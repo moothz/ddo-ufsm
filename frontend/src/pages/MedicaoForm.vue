@@ -23,15 +23,49 @@
     </div>
 
     <!-- Banner informativo -->
-    <q-banner class="bg-blue-1 text-primary card-rounded q-mb-lg shadow-1">
+    <q-banner class="bg-blue-1 text-primary card-rounded q-mb-md shadow-1">
       <template v-slot:avatar>
         <q-icon name="info" color="primary" size="28px" />
       </template>
       <div class="text-weight-bold">Instruções de Lançamento:</div>
       <div class="text-caption">
-        Insira as quantidades executadas exclusivamente nos subitens (itens folha). O valor unitário reflete o reajuste contratual vigente quando aplicável. O saldo restante considera apenas medições já aprovadas.
+        Insira as quantidades executadas exclusivamente nos subitens (itens folha). Você pode digitar tanto a quantidade numérica quanto uma porcentagem (ex: <strong>25%</strong>) — o sistema calculará automaticamente o valor correspondente logo abaixo.
       </div>
     </q-banner>
+
+    <!-- Card de Período da Medição -->
+    <q-card class="card-rounded shadow-1 q-mb-lg">
+      <q-card-section class="q-pb-none">
+        <div class="text-subtitle1 text-weight-bold text-primary row items-center q-gutter-sm">
+          <q-icon name="date_range" size="22px" />
+          <span>Período da Medição</span>
+        </div>
+      </q-card-section>
+      <q-card-section>
+        <div class="row q-col-gutter-md">
+          <div class="col-12 col-sm-6 col-md-4">
+            <q-input
+              v-model="periodoInicio"
+              type="date"
+              outlined
+              dense
+              label="Data Inicial do Período"
+              hint="Início dos serviços medidos"
+            />
+          </div>
+          <div class="col-12 col-sm-6 col-md-4">
+            <q-input
+              v-model="periodoFim"
+              type="date"
+              outlined
+              dense
+              label="Data Final do Período"
+              hint="Término dos serviços medidos"
+            />
+          </div>
+        </div>
+      </q-card-section>
+    </q-card>
 
     <!-- Tabela de Lançamento por Item do Orçamento -->
     <q-card class="card-rounded shadow-1 q-mb-lg">
@@ -57,7 +91,7 @@
                 <th style="width: 100px;" class="text-right">Qtd Contratada</th>
                 <th style="width: 100px;" class="text-right">Saldo Disp.</th>
                 <th style="width: 120px;" class="text-right">V. Unitário</th>
-                <th style="width: 130px;" class="text-center">Qtd Nesta Medição</th>
+                <th style="width: 150px;" class="text-center">Qtd Nesta Medição</th>
                 <th style="width: 130px;" class="text-right">Subtotal (R$)</th>
               </tr>
             </thead>
@@ -82,22 +116,29 @@
                   </span>
                 </td>
                 <td class="text-right">{{ item.eh_item_pai ? '' : formatMoeda(item.valor_unitario_reajustado) }}</td>
-                <td class="text-center">
-                  <q-input
-                    v-if="!item.eh_item_pai"
-                    v-model="item.quantidade_medir"
-                    dense
-                    outlined
-                    inputmode="decimal"
-                    placeholder="0"
-                    style="max-width: 120px; margin: 0 auto;"
-                    class="bg-white"
-                    input-class="text-center"
-                    @focus="$event.target.select()"
-                  />
+                <td class="text-center" style="vertical-align: middle;">
+                  <template v-if="!item.eh_item_pai">
+                    <q-input
+                      v-model="item.quantidade_medir"
+                      dense
+                      outlined
+                      placeholder="0 ou 0%"
+                      style="max-width: 130px; margin: 0 auto;"
+                      class="bg-white"
+                      input-class="text-center"
+                      @focus="$event.target.select()"
+                    />
+                    <div
+                      v-if="calcularQtdEPercentual(item).textoAbaixo"
+                      class="text-caption text-primary text-weight-bold q-mt-xs"
+                      style="font-size: 11px;"
+                    >
+                      {{ calcularQtdEPercentual(item).textoAbaixo }}
+                    </div>
+                  </template>
                 </td>
                 <td class="text-right text-weight-bold">
-                  {{ item.eh_item_pai ? '' : formatMoeda(parseQtd(item.quantidade_medir) * item.valor_unitario_reajustado) }}
+                  {{ item.eh_item_pai ? '' : formatMoeda(calcularQtdEPercentual(item).qtd * item.valor_unitario_reajustado) }}
                 </td>
               </tr>
             </tbody>
@@ -194,32 +235,52 @@ const itensPlanilha = ref([])
 const documentosNovos = ref([])
 const loadingOrcamento = ref(false)
 const salvando = ref(false)
+const periodoInicio = ref('')
+const periodoFim = ref('')
 
-function parseQtd(val) {
-  if (val === null || val === undefined || val === '') return 0
-  if (typeof val === 'number') {
-    if (isNaN(val) || val < 0) return 0
-    return val
+function calcularQtdEPercentual(item) {
+  if (!item) return { qtd: 0, percentual: 0, textoAbaixo: '' }
+  const valStr = String(item.quantidade_medir || '').trim()
+  const qtdContratada = Number(item.quantidade_contratada) || 0
+
+  if (!valStr || valStr === '0') {
+    return { qtd: 0, percentual: 0, textoAbaixo: '' }
   }
-  let str = String(val).trim()
-  if (str.includes(',') && str.includes('.')) {
-    str = str.replace(/\./g, '').replace(',', '.')
+
+  if (valStr.includes('%')) {
+    const percStr = valStr.replace('%', '').trim().replace(',', '.')
+    const perc = parseFloat(percStr) || 0
+    const qtdCalc = (perc / 100) * qtdContratada
+    return {
+      qtd: qtdCalc,
+      percentual: perc,
+      textoAbaixo: `= ${qtdCalc.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 })} ${item.unidade || 'un'}`
+    }
   } else {
-    str = str.replace(',', '.')
+    let str = valStr
+    if (str.includes(',') && str.includes('.')) {
+      str = str.replace(/\./g, '').replace(',', '.')
+    } else {
+      str = str.replace(',', '.')
+    }
+    const qtd = parseFloat(str) || 0
+    const perc = qtdContratada > 0 ? (qtd / qtdContratada) * 100 : 0
+    return {
+      qtd: qtd,
+      percentual: perc,
+      textoAbaixo: qtdContratada > 0 ? `= ${perc.toFixed(2)}%` : ''
+    }
   }
-  const num = parseFloat(str)
-  if (isNaN(num) || num < 0) return 0
-  return num
 }
 
 function isLinhaAlterada(item) {
-  return parseQtd(item.quantidade_medir) > 0
+  return calcularQtdEPercentual(item).qtd > 0
 }
 
 const totalMedicaoCalculado = computed(() => {
   return itensPlanilha.value.reduce((acc, item) => {
     if (item.eh_item_pai) return acc
-    const qtd = parseQtd(item.quantidade_medir)
+    const qtd = calcularQtdEPercentual(item).qtd
     const vunit = Number(item.valor_unitario_reajustado) || 0
     return acc + (qtd * vunit)
   }, 0)
@@ -241,11 +302,13 @@ async function carregarOrcamentoResumo() {
     const resResumo = await apiService.getOrcamentoResumo(obraId.value)
     const itens = Array.isArray(resResumo.data) ? resResumo.data : (resResumo.data?.itens || [])
 
-    // Se estiver editando, busca medição existente para carregar quantidades
     let itensMedicaoMap = {}
     if (isEdicao.value) {
       const resMed = await apiService.getMedicao(medicaoId.value)
       medicaoExistente.value = resMed.data
+      periodoInicio.value = resMed.data.data_inicio || ''
+      periodoFim.value = resMed.data.data_fim || ''
+
       if (resMed.data.itens) {
         resMed.data.itens.forEach(it => {
           itensMedicaoMap[it.item_orcamento] = Number(it.quantidade)
@@ -277,12 +340,11 @@ async function carregarOrcamentoResumo() {
 }
 
 async function salvarMedicao(submeterAposSalvar = false) {
-  // Coletar itens com quantidade informada > 0
   const itensParaSalvar = itensPlanilha.value
-    .filter(it => !it.eh_item_pai && parseQtd(it.quantidade_medir) > 0)
+    .filter(it => !it.eh_item_pai && calcularQtdEPercentual(it).qtd > 0)
     .map(it => ({
       item_orcamento: it.id,
-      quantidade: parseQtd(it.quantidade_medir),
+      quantidade: calcularQtdEPercentual(it).qtd,
     }))
 
   if (itensParaSalvar.length === 0) {
@@ -294,6 +356,8 @@ async function salvarMedicao(submeterAposSalvar = false) {
   try {
     const payload = {
       obra: obra.value.id,
+      data_inicio: periodoInicio.value || null,
+      data_fim: periodoFim.value || null,
       itens_dados: itensParaSalvar,
     }
 
@@ -305,7 +369,6 @@ async function salvarMedicao(submeterAposSalvar = false) {
       medId = res.data.id
     }
 
-    // Upload de documentos anexos se houver
     if (documentosNovos.value && documentosNovos.value.length > 0) {
       for (const doc of documentosNovos.value) {
         const formDoc = new FormData()
@@ -315,7 +378,6 @@ async function salvarMedicao(submeterAposSalvar = false) {
       }
     }
 
-    // Se solicitado, submete para aprovação
     if (submeterAposSalvar) {
       await apiService.submeterMedicao(medId)
       $q.notify({ type: 'positive', message: 'Medição submetida com sucesso para aprovação do Engenheiro!' })

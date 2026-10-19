@@ -19,8 +19,7 @@
           label="Exportar PDF"
           unelevated
           no-caps
-          :loading="exportandoPdf"
-          @click="exportarPdf"
+          @click="abrirModalExportar"
         />
         <q-btn
           v-if="authStore.isEmpresa"
@@ -117,6 +116,16 @@
           </q-td>
         </template>
 
+        <!-- Custom Slot: Período -->
+        <template v-slot:body-cell-periodo="props">
+          <q-td :props="props">
+            <span v-if="props.row.data_inicio && props.row.data_fim">
+              {{ formatData(props.row.data_inicio) }} a {{ formatData(props.row.data_fim) }}
+            </span>
+            <span v-else class="text-grey-5">—</span>
+          </q-td>
+        </template>
+
         <!-- Custom Slot: Status -->
         <template v-slot:body-cell-status="props">
           <q-td :props="props">
@@ -167,6 +176,17 @@
                 flat
                 dense
                 round
+                color="secondary"
+                icon="picture_as_pdf"
+                @click="exportarMedicaoUnica(props.row)"
+              >
+                <q-tooltip>Exportar PDF Desta Medição</q-tooltip>
+              </q-btn>
+
+              <q-btn
+                flat
+                dense
+                round
                 color="primary"
                 icon="visibility"
                 :to="getRotaDetalhe(props.row)"
@@ -190,6 +210,106 @@
         </template>
       </q-table>
     </q-card>
+
+    <!-- Modal Seleção de Medições para Exportação em PDF -->
+    <q-dialog v-model="modalExportarAberto">
+      <q-card style="min-width: 480px; max-width: 600px;" class="card-rounded">
+        <q-card-section class="row items-center justify-between">
+          <div class="text-subtitle1 text-weight-bold text-primary row items-center q-gutter-sm">
+            <q-icon name="picture_as_pdf" color="secondary" size="24px" />
+            <span>Exportar Relatório de Medições</span>
+          </div>
+          <q-btn flat round dense icon="close" v-close-popup />
+        </q-card-section>
+        <q-separator />
+
+        <q-card-section>
+          <div class="text-body2 text-grey-8 q-mb-md">
+            Selecione quais medições devem estar presentes na exportação do relatório PDF:
+          </div>
+
+          <div class="row items-center q-gutter-sm q-mb-md">
+            <q-btn
+              outline
+              dense
+              size="sm"
+              color="primary"
+              label="Marcar Todas"
+              icon="done_all"
+              no-caps
+              @click="marcarTodasMedicoes"
+            />
+            <q-btn
+              outline
+              dense
+              size="sm"
+              color="grey-7"
+              label="Desmarcar Todas"
+              icon="remove_done"
+              no-caps
+              @click="desmarcarTodasMedicoes"
+            />
+            <q-space />
+            <span class="text-caption text-grey-7">
+              {{ medicoesSelecionadasIds.length }} de {{ medicoes.length }} selecionada(s)
+            </span>
+          </div>
+
+          <q-scroll-area style="height: 240px;" class="bg-grey-1 rounded-borders q-pa-sm border">
+            <div v-if="medicoes.length === 0" class="text-center text-grey-6 q-pa-md">
+              Nenhuma medição disponível para exportação.
+            </div>
+            <q-list separator v-else>
+              <q-item
+                v-for="m in medicoes"
+                :key="m.id"
+                clickable
+                @click="toggleMedicaoSelecao(m.id)"
+                class="q-py-xs"
+              >
+                <q-item-section side>
+                  <q-checkbox
+                    :model-value="medicoesSelecionadasIds.includes(m.id)"
+                    @update:model-value="toggleMedicaoSelecao(m.id)"
+                  />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label class="text-weight-bold text-primary">
+                    #{{ m.numero }} — Lançada em {{ formatData(m.data_criacao) }}
+                  </q-item-label>
+                  <q-item-label caption>
+                    <span v-if="m.data_inicio && m.data_fim">
+                      Período: {{ formatData(m.data_inicio) }} a {{ formatData(m.data_fim) }} |
+                    </span>
+                    Valor: {{ formatMoeda(m.valor_total) }}
+                  </q-item-label>
+                </q-item-section>
+                <q-item-section side>
+                  <q-badge :color="getStatusColor(m.status)" dense>
+                    {{ m.status_display || m.status }}
+                  </q-badge>
+                </q-item-section>
+              </q-item>
+            </q-list>
+          </q-scroll-area>
+        </q-card-section>
+
+        <q-separator />
+        <q-card-actions align="right" class="q-pa-md">
+          <q-btn flat label="Cancelar" v-close-popup no-caps />
+          <q-btn
+            color="secondary"
+            icon="download"
+            label="Baixar Relatório PDF"
+            unelevated
+            no-caps
+            :loading="exportandoPdf"
+            :disable="medicoesSelecionadasIds.length === 0"
+            @click="confirmarExportacaoPdf"
+          />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
   </q-page>
 </template>
 
@@ -212,31 +332,12 @@ const loading = ref(false)
 const exportandoPdf = ref(false)
 const filtroStatus = ref(null)
 
-async function exportarPdf() {
-  if (!obraId.value) return
-  exportandoPdf.value = true
-  try {
-    const res = await apiService.getRelatorioMedicoes(obraId.value, { download: true })
-    const blob = new Blob([res.data], { type: 'application/pdf' })
-    const url = window.URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.setAttribute('download', `resumo_medicoes_${obra.value?.id_obra?.replace('/', '_') || obraId.value}.pdf`)
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    window.URL.revokeObjectURL(url)
-
-    $q.notify({ type: 'positive', message: 'Relatório de medições gerado com sucesso!' })
-  } catch (e) {
-    $q.notify({ type: 'negative', message: 'Erro ao gerar relatório em PDF das medições.' })
-  } finally {
-    exportandoPdf.value = false
-  }
-}
+const modalExportarAberto = ref(false)
+const medicoesSelecionadasIds = ref([])
 
 const colunas = [
   { name: 'numero', label: 'Nº Medição', field: 'numero', align: 'left', sortable: true },
+  { name: 'periodo', label: 'Período', field: 'periodo', align: 'left' },
   { name: 'data_criacao', label: 'Data de Lançamento', field: 'data_criacao', align: 'left', sortable: true },
   { name: 'valor_total', label: 'Valor Total Medido', field: 'valor_total', align: 'right', sortable: true },
   { name: 'status', label: 'Status', field: 'status', align: 'center', sortable: true },
@@ -247,6 +348,79 @@ const colunas = [
 const temMedicaoRetornada = computed(() => {
   return medicoes.value.some(m => m.flag_retorno || m.status === 'retornada')
 })
+
+function abrirModalExportar() {
+  medicoesSelecionadasIds.value = medicoes.value.map(m => m.id)
+  modalExportarAberto.value = true
+}
+
+function marcarTodasMedicoes() {
+  medicoesSelecionadasIds.value = medicoes.value.map(m => m.id)
+}
+
+function desmarcarTodasMedicoes() {
+  medicoesSelecionadasIds.value = []
+}
+
+function toggleMedicaoSelecao(id) {
+  const idx = medicoesSelecionadasIds.value.indexOf(id)
+  if (idx > -1) {
+    medicoesSelecionadasIds.value.splice(idx, 1)
+  } else {
+    medicoesSelecionadasIds.value.push(id)
+  }
+}
+
+async function confirmarExportacaoPdf() {
+  if (!obraId.value || medicoesSelecionadasIds.value.length === 0) return
+  exportandoPdf.value = true
+  try {
+    const params = {
+      medicoes_ids: medicoesSelecionadasIds.value.join(','),
+      download: true,
+    }
+    const res = await apiService.getRelatorioMedicoes(obraId.value, params)
+    const blob = new Blob([res.data], { type: 'application/pdf' })
+    const url = window.URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.setAttribute('download', `resumo_medicoes_${obra.value?.id_obra?.replace('/', '_') || obraId.value}.pdf`)
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.URL.revokeObjectURL(url)
+
+    modalExportarAberto.value = false
+    $q.notify({ type: 'positive', message: 'Relatório de medições gerado com sucesso!' })
+  } catch (e) {
+    $q.notify({ type: 'negative', message: 'Erro ao gerar relatório em PDF das medições.' })
+  } finally {
+    exportandoPdf.value = false
+  }
+}
+
+async function exportarMedicaoUnica(medicao) {
+  if (!obraId.value || !medicao) return
+  try {
+    const res = await apiService.getRelatorioMedicoes(obraId.value, {
+      medicao_id: medicao.id,
+      download: true,
+    })
+    const blob = new Blob([res.data], { type: 'application/pdf' })
+    const url = window.URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.setAttribute('download', `medicao_${medicao.numero}_${obra.value?.id_obra?.replace('/', '_') || obraId.value}.pdf`)
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.URL.revokeObjectURL(url)
+
+    $q.notify({ type: 'positive', message: `Relatório da Medição #${medicao.numero} exportado com sucesso!` })
+  } catch (e) {
+    $q.notify({ type: 'negative', message: 'Erro ao gerar relatório da medição.' })
+  }
+}
 
 async function carregarObra() {
   if (!obraId.value) return
