@@ -104,8 +104,8 @@ export default {
   configurarReajusteOrcamento(obraId, data) {
     return api.patch(`/api/v1/obras/${obraId}/orcamento/reajuste/`, data)
   },
-  getOrcamentoResumo(obraId) {
-    return api.get(`/api/v1/obras/${obraId}/orcamento/resumo/`)
+  getOrcamentoResumo(obraId, params) {
+    return api.get(`/api/v1/obras/${obraId}/orcamento/resumo/`, { params })
   },
   updateItemOrcamento(itemId, data) {
     return api.patch(`/api/v1/orcamentos/itens/${itemId}/`, data)

@@ -177,9 +177,10 @@ class RelatorioMedicoesView(APIView):
         # Itens completos da planilha orçamentária com realce dos medidos na seleção
         itens_detalhe = []
         if orcamento:
-            itens_qs = orcamento.itens.select_related('orcamento').prefetch_related('itens_medicao__medicao').all().order_by('ordem', 'id')
+            itens_qs = list(orcamento.itens.select_related('orcamento').prefetch_related('itens_medicao__medicao').all().order_by('ordem', 'id'))
             medicoes_filtradas_ids = set([m.id for m in medicoes_list])
 
+            # Passo 1: Calcula valores para todos os itens folha
             for item in itens_qs:
                 if not item.eh_item_pai:
                     ims_selecionadas = [im for im in item.itens_medicao.all() if im.medicao_id in medicoes_filtradas_ids]
@@ -196,12 +197,19 @@ class RelatorioMedicoesView(APIView):
                     item.foi_medido = foi_medido
                     item.qtd_nesta = float(qtd_nesta)
                     item.valor_nesta = float(v_total_nesta)
+                    item._valor_nesta_dec = v_total_nesta
                     item.qtd_acumulada = float(qtd_acumulada)
                     item.saldo_qtd = float(saldo_qtd)
-                else:
+
+            # Passo 2: Calcula subtotais medidos nos itens pai / subtítulos a partir das folhas descendentes
+            folhas_list = [it for it in itens_qs if not it.eh_item_pai]
+            for item in itens_qs:
+                if item.eh_item_pai:
+                    prefixo = f"{item.codigo}."
+                    soma_nesta = sum((f._valor_nesta_dec for f in folhas_list if f.codigo.startswith(prefixo)), Decimal('0.00'))
                     item.foi_medido = False
                     item.qtd_nesta = 0.0
-                    item.valor_nesta = 0.0
+                    item.valor_nesta = float(soma_nesta)
                     item.qtd_acumulada = 0.0
                     item.saldo_qtd = 0.0
                 itens_detalhe.append(item)
@@ -248,13 +256,12 @@ class RelatorioOrcamentoAcumuladoView(APIView):
         total_medido = Decimal('0.00')
 
         if orcamento:
-            itens_qs = orcamento.itens.select_related('orcamento').prefetch_related('itens_medicao__medicao').all().order_by('ordem', 'id')
+            itens_qs = list(orcamento.itens.select_related('orcamento').prefetch_related('itens_medicao__medicao').all().order_by('ordem', 'id'))
 
-            # Pré-calcula medições aprovadas
+            # Passo 1: Pré-calcula medições aprovadas nos itens folha
             for item in itens_qs:
                 if not item.eh_item_pai:
-                    # Medições aprovadas
-                    itens_medicao_aprovadas = item.itens_medicao.filter(medicao__status='aprovada')
+                    itens_medicao_aprovadas = [im for im in item.itens_medicao.all() if im.medicao.status == 'aprovada']
                     qtd_medida = sum((im.quantidade for im in itens_medicao_aprovadas), Decimal('0.0000'))
                     v_unit = item.valor_unitario_reajustado
                     v_total_item = item.valor_total_reajustado
@@ -265,15 +272,24 @@ class RelatorioOrcamentoAcumuladoView(APIView):
                     total_contratado += v_total_item
                     total_medido += v_medido
 
+                    item._v_medido_dec = v_medido
                     item.qtd_medida = float(qtd_medida)
                     item.valor_medido = float(v_medido)
                     item.saldo_qtd = float(saldo_qtd)
                     item.percentual_executado = perc_exec
-                else:
+
+            # Passo 2: Calcula subtotais medidos e % executado dos itens pai e subtítulos
+            folhas_list = [it for it in itens_qs if not it.eh_item_pai]
+            for item in itens_qs:
+                if item.eh_item_pai:
+                    prefixo = f"{item.codigo}."
+                    v_medido_pai = sum((f._v_medido_dec for f in folhas_list if f.codigo.startswith(prefixo)), Decimal('0.0000'))
+                    v_total_pai = item.valor_total_reajustado
+                    perc_pai = float(round((v_medido_pai / v_total_pai) * Decimal('100.0'), 2)) if v_total_pai > 0 else 0.0
                     item.qtd_medida = 0.0
-                    item.valor_medido = float(item.valor_total_reajustado) # pai representa total
+                    item.valor_medido = float(v_medido_pai)
                     item.saldo_qtd = 0.0
-                    item.percentual_executado = 0.0
+                    item.percentual_executado = perc_pai
 
                 itens_orcamento.append(item)
 

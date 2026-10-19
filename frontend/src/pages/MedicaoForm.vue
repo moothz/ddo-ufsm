@@ -100,12 +100,13 @@
                 v-for="item in itensPlanilha"
                 :key="item.id"
                 :class="{
-                  'linha-pai text-weight-bold bg-blue-1': item.eh_item_pai,
+                  'linha-pai text-weight-bold bg-blue-1': item.eh_item_pai && !String(item.codigo).includes('.'),
+                  'linha-subpai text-weight-bold bg-blue-grey-1': item.eh_item_pai && String(item.codigo).includes('.'),
                   'linha-alterada': !item.eh_item_pai && isLinhaAlterada(item)
                 }"
               >
-                <td>{{ item.codigo }}</td>
-                <td :style="{ paddingLeft: item.eh_item_pai ? '8px' : '24px' }">
+                <td :style="{ paddingLeft: getPaddingPorNivel(item.codigo) }">{{ item.codigo }}</td>
+                <td :style="{ paddingLeft: getPaddingPorNivel(item.codigo) }">
                   {{ item.descricao }}
                 </td>
                 <td class="text-center">{{ item.eh_item_pai ? '' : item.unidade }}</td>
@@ -138,7 +139,7 @@
                   </template>
                 </td>
                 <td class="text-right text-weight-bold">
-                  {{ item.eh_item_pai ? '' : formatMoeda(calcularQtdEPercentual(item).qtd * item.valor_unitario_reajustado) }}
+                  {{ item.eh_item_pai ? formatMoeda(calcularSubtotalPai(item)) : formatMoeda(calcularQtdEPercentual(item).qtd * item.valor_unitario_reajustado) }}
                 </td>
               </tr>
             </tbody>
@@ -277,6 +278,25 @@ function isLinhaAlterada(item) {
   return calcularQtdEPercentual(item).qtd > 0
 }
 
+function getPaddingPorNivel(codigo) {
+  if (!codigo) return '8px'
+  const dots = (String(codigo).match(/\./g) || []).length
+  return `${8 + dots * 10}px`
+}
+
+function calcularSubtotalPai(itemPai) {
+  if (!itemPai || !itemPai.codigo) return 0
+  const prefix = `${itemPai.codigo}.`
+  return itensPlanilha.value.reduce((acc, it) => {
+    if (!it.eh_item_pai && String(it.codigo).startsWith(prefix)) {
+      const qtd = calcularQtdEPercentual(it).qtd
+      const vunit = Number(it.valor_unitario_reajustado) || 0
+      return acc + (qtd * vunit)
+    }
+    return acc
+  }, 0)
+}
+
 const totalMedicaoCalculado = computed(() => {
   return itensPlanilha.value.reduce((acc, item) => {
     if (item.eh_item_pai) return acc
@@ -299,7 +319,7 @@ async function carregarObra() {
 async function carregarOrcamentoResumo() {
   loadingOrcamento.value = true
   try {
-    const resResumo = await apiService.getOrcamentoResumo(obraId.value)
+    const resResumo = await apiService.getOrcamentoResumo(obraId.value, { incluir_pais: true })
     const itens = Array.isArray(resResumo.data) ? resResumo.data : (resResumo.data?.itens || [])
 
     let itensMedicaoMap = {}

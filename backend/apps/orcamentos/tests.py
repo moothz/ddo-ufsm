@@ -269,3 +269,172 @@ class OrcamentoAPITests(APITestCase):
         self.assertEqual(res_del.status_code, status.HTTP_204_NO_CONTENT)
         self.assertFalse(Orcamento.objects.filter(obra=self.obra).exists())
 
+    def test_importar_orcamento_multinivel_subtitulos_12col_e_rodape_bdi(self):
+        """
+        Testa planilha no layout de 12 colunas (sem 'Valor Unit' sem BDI separado),
+        com subtítulos de 2º nível (15.1 PINTURA INTERNA, 15.2 PINTURA EXTERNA),
+        células multilinhas ('4161\\n(16.8%)'), BDI numérico 0.2236 ao lado de Encargos 112,88%,
+        e quadro de Composição de BDI no rodapé que NÃO deve ser importado.
+        """
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = "ORÇAMENTO SINTÉTICO"
+
+        # Metadados com Encargos Sociais antes do BDI
+        ws.cell(row=1, column=1, value="Obra")
+        ws.cell(row=1, column=5, value="B.D.I.")
+        ws.cell(row=1, column=9, value="Encargos Sociais")
+        ws.cell(row=2, column=1, value="PAVILHÃO 62")
+        ws.cell(row=2, column=5, value=0.2236)
+        ws.cell(row=2, column=9, value="Não Desonerado: Horista: 112,88%\nMensalista: 70,24%")
+
+        # Cabeçalho de 12 colunas (igual debug_orc_Orçamento sintético e bdi discriminado.xlsx)
+        ws.cell(row=4, column=1, value="Item")
+        ws.cell(row=4, column=2, value="Código")
+        ws.cell(row=4, column=3, value="Banco")
+        ws.cell(row=4, column=4, value="Descrição")
+        ws.cell(row=4, column=5, value="Und")
+        ws.cell(row=4, column=6, value="Quant.")
+        ws.cell(row=4, column=7, value="Valor Unit com BDI")
+        ws.cell(row=4, column=10, value="Total")
+
+        ws.cell(row=5, column=7, value="M. O.")
+        ws.cell(row=5, column=8, value="MAT.")
+        ws.cell(row=5, column=9, value="Total")
+        ws.cell(row=5, column=10, value="M. O.")
+        ws.cell(row=5, column=11, value="MAT.")
+        ws.cell(row=5, column=12, value="Total")
+
+        # Item 2 com subitem 2.6 contendo string multilinha
+        ws.cell(row=6, column=1, value="2")
+        ws.cell(row=6, column=4, value="SERVIÇOS INICIAIS")
+        ws.cell(row=6, column=12, value=4161.00)
+
+        ws.cell(row=7, column=1, value="2.6")
+        ws.cell(row=7, column=2, value="103689")
+        ws.cell(row=7, column=3, value="SINAPI")
+        ws.cell(row=7, column=4, value="FORNECIMENTO E INSTALAÇÃO DE PLACA DE OBRA")
+        ws.cell(row=7, column=5, value="m²")
+        ws.cell(row=7, column=6, value=1)
+        ws.cell(row=7, column=7, value=161.00)
+        ws.cell(row=7, column=8, value=4000.00)
+        ws.cell(row=7, column=9, value="4161\n(16.8%)")
+        ws.cell(row=7, column=12, value=4161.00)
+
+        # Item 15 (Pai nível 1)
+        ws.cell(row=8, column=1, value="15")
+        ws.cell(row=8, column=4, value="PINTURA")
+        ws.cell(row=8, column=12, value=4854.40)
+
+        # Subtítulo 15.1 (Pai nível 2 - subtítulo sem valores unitários)
+        ws.cell(row=9, column=1, value="15.1")
+        ws.cell(row=9, column=4, value="PINTURA INTERNA")
+        ws.cell(row=9, column=12, value=3854.40)
+
+        # Sub-subitem 15.1.1 (Folha nível 3)
+        ws.cell(row=10, column=1, value="15.1.1")
+        ws.cell(row=10, column=2, value="88485")
+        ws.cell(row=10, column=3, value="SINAPI")
+        ws.cell(row=10, column=4, value="FUNDO SELADOR ACRÍLICO AMBIENTES INTERNOS")
+        ws.cell(row=10, column=5, value="m²")
+        ws.cell(row=10, column=6, value=214.28)
+        ws.cell(row=10, column=7, value=2.00)
+        ws.cell(row=10, column=8, value=2.00)
+        ws.cell(row=10, column=9, value=4.00)
+        ws.cell(row=10, column=12, value=857.12)
+
+        # Sub-subitem 15.1.2 (Folha nível 3)
+        ws.cell(row=11, column=1, value="15.1.2")
+        ws.cell(row=11, column=2, value="104641")
+        ws.cell(row=11, column=3, value="SINAPI")
+        ws.cell(row=11, column=4, value="PINTURA LÁTEX ACRÍLICA PREMIUM AMBIENTES INTERNOS")
+        ws.cell(row=11, column=5, value="m²")
+        ws.cell(row=11, column=6, value=149.864)
+        ws.cell(row=11, column=7, value=10.00)
+        ws.cell(row=11, column=8, value=10.00)
+        ws.cell(row=11, column=9, value=20.00)
+        ws.cell(row=11, column=12, value=2997.28)
+
+        # Subtítulo 15.2 (Pai nível 2)
+        ws.cell(row=12, column=1, value="15.2")
+        ws.cell(row=12, column=4, value="PINTURA EXTERNA")
+        ws.cell(row=12, column=12, value=1000.00)
+
+        # Sub-subitem 15.2.1 (Folha nível 3)
+        ws.cell(row=13, column=1, value="15.2.1")
+        ws.cell(row=13, column=2, value="88484")
+        ws.cell(row=13, column=3, value="SINAPI")
+        ws.cell(row=13, column=4, value="PINTURA EXTERNA ACRÍLICA")
+        ws.cell(row=13, column=5, value="m²")
+        ws.cell(row=13, column=6, value=50.0)
+        ws.cell(row=13, column=7, value=10.00)
+        ws.cell(row=13, column=8, value=10.00)
+        ws.cell(row=13, column=9, value=20.00)
+        ws.cell(row=13, column=12, value=1000.00)
+
+        # Rodapé de Totais e Quadro de Composição de BDI (NÃO deve ser importado como itens 1..3)
+        ws.cell(row=14, column=9, value="Totais ->")
+        ws.cell(row=14, column=12, value=9015.40)
+        ws.cell(row=16, column=1, value="COMPOSIÇÃO DA TAXA DE BENEFÍCIOS E DESPESAS INDIRETAS - BDI")
+        ws.cell(row=17, column=1, value="1")
+        ws.cell(row=17, column=4, value="Administração Central")
+        ws.cell(row=18, column=1, value="2")
+        ws.cell(row=18, column=4, value="Seguro e Garantia")
+
+        stream = io.BytesIO()
+        wb.save(stream)
+        stream.seek(0)
+
+        self.client.force_authenticate(user=self.eng_user)
+        file = SimpleUploadedFile(
+            "orcamento_multinivel.xlsx",
+            stream.getvalue(),
+            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        )
+        res = self.client.post(f'/api/v1/obras/{self.obra.id}/orcamento/importar/', {'arquivo': file}, format='multipart')
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        self.assertAlmostEqual(res.data['relatorio']['bdi'], 0.2236, places=4)
+        # Apenas 8 linhas do orçamento real (2, 2.6, 15, 15.1, 15.1.1, 15.1.2, 15.2, 15.2.1)
+        self.assertEqual(res.data['relatorio']['itens_importados'], 8)
+
+        orcamento = self.obra.orcamento
+        item_26 = orcamento.itens.get(codigo='2.6')
+        self.assertFalse(item_26.eh_item_pai)
+        self.assertEqual(item_26.valor_unitario, Decimal('4161.0000'))
+        self.assertEqual(item_26.valor_unitario_mo, Decimal('161.0000'))
+        self.assertEqual(item_26.valor_unitario_mat, Decimal('4000.0000'))
+
+        item_15 = orcamento.itens.get(codigo='15')
+        item_15_1 = orcamento.itens.get(codigo='15.1')
+        item_15_1_1 = orcamento.itens.get(codigo='15.1.1')
+        item_15_1_2 = orcamento.itens.get(codigo='15.1.2')
+        item_15_2 = orcamento.itens.get(codigo='15.2')
+
+        # 15, 15.1 e 15.2 devem ser itens pai (título e subtítulos)
+        self.assertTrue(item_15.eh_item_pai)
+        self.assertTrue(item_15_1.eh_item_pai)
+        self.assertTrue(item_15_2.eh_item_pai)
+        self.assertFalse(item_15_1_1.eh_item_pai)
+        self.assertFalse(item_15_1_2.eh_item_pai)
+
+        # Hierarquia de FKs
+        self.assertEqual(item_15_1.item_pai, item_15)
+        self.assertEqual(item_15_1_1.item_pai, item_15_1)
+        self.assertEqual(item_15_1_2.item_pai, item_15_1)
+
+        # Somatórios exatos recursivos em qualquer nível
+        self.assertEqual(item_15_1.valor_total_base, Decimal('3854.4000'))
+        self.assertEqual(item_15_2.valor_total_base, Decimal('1000.0000'))
+        self.assertEqual(item_15.valor_total_base, Decimal('4854.4000'))
+
+        # Total geral do orçamento (sem duplicar pais e subtítulos): 4161 + 4854.40 = 9015.40
+        res_orc = self.client.get(f'/api/v1/obras/{self.obra.id}/orcamento/')
+        self.assertEqual(Decimal(str(res_orc.data['valor_total_base'])), Decimal('9015.4000'))
+
+        # Resumo com incluir_pais=true deve retornar todos os 8 itens na ordem correta
+        res_resumo_all = self.client.get(f'/api/v1/obras/{self.obra.id}/orcamento/resumo/?incluir_pais=true')
+        self.assertEqual(len(res_resumo_all.data), 8)
+        item_15_1_resumo = next(i for i in res_resumo_all.data if i['codigo'] == '15.1')
+        self.assertTrue(item_15_1_resumo['eh_item_pai'])
+        self.assertEqual(Decimal(str(item_15_1_resumo['valor_total_reajustado'])), Decimal('3854.4000'))
+

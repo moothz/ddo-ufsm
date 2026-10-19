@@ -168,7 +168,8 @@
               v-for="item in itensFiltrados"
               :key="item.id"
               :class="{
-                'linha-pai bg-blue-1 text-weight-bold': item.eh_item_pai,
+                'linha-pai bg-blue-1 text-weight-bold': item.eh_item_pai && !String(item.codigo).includes('.'),
+                'linha-subpai bg-blue-grey-1 text-weight-bold': item.eh_item_pai && String(item.codigo).includes('.'),
                 'linha-filho': !item.eh_item_pai
               }"
             >
@@ -209,7 +210,7 @@
               </td>
 
               <!-- Unidade -->
-              <td class="text-center text-caption col-und">{{ item.unidade || '-' }}</td>
+              <td class="text-center text-caption col-und">{{ item.eh_item_pai ? '' : (item.unidade || '-') }}</td>
 
               <!-- Quantidade Contratada -->
               <td class="text-right col-qtd">
@@ -863,5 +864,10 @@ onMounted(async () => {
 .linha-pai {
   border-top: 2px solid #21376b;
   border-bottom: 2px solid #21376b;
+}
+
+.linha-subpai {
+  border-top: 1px solid #607d8b;
+  border-bottom: 1px solid #607d8b;
 }
 </style>

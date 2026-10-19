@@ -70,6 +70,14 @@ class ItemMedicaoInputSerializer(serializers.Serializer):
     item_orcamento = serializers.PrimaryKeyRelatedField(queryset=ItemOrcamento.objects.all())
     quantidade = serializers.DecimalField(max_digits=15, decimal_places=4, min_value=Decimal('0.0000'))
 
+    def validate_item_orcamento(self, value):
+        if value.eh_item_pai:
+            raise serializers.ValidationError(
+                f"O item '{value.codigo} - {value.descricao}' é um título/subtítulo e não pode receber medição direta."
+            )
+        return value
+
+
 
 class MedicaoSerializer(serializers.ModelSerializer):
     obra_id_formatado = serializers.CharField(source='obra.id_obra', read_only=True)

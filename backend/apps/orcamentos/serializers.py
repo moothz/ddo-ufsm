@@ -107,19 +107,19 @@ class OrcamentoSerializer(serializers.ModelSerializer):
         return obj.itens.count()
 
     def get_valor_total_base(self, obj):
-        # Soma os itens pai (ou todos os itens folha se não houver itens pai)
-        itens_pais = obj.itens.filter(eh_item_pai=True)
-        if itens_pais.exists():
-            return float(sum((p.valor_total_base for p in itens_pais), Decimal('0.0000')))
+        # Soma exclusivamente os itens folha para evitar dupla contagem em hierarquias multinível (ex: 12 e 12.1)
         itens_folha = obj.itens.filter(eh_item_pai=False)
-        return float(sum((f.valor_total_base for f in itens_folha), Decimal('0.0000')))
+        if itens_folha.exists():
+            return float(sum((f.valor_total_base for f in itens_folha), Decimal('0.0000')))
+        itens_raiz = obj.itens.filter(item_pai__isnull=True)
+        return float(sum((p.valor_total_base for p in itens_raiz), Decimal('0.0000')))
 
     def get_valor_total_reajustado(self, obj):
-        itens_pais = obj.itens.filter(eh_item_pai=True)
-        if itens_pais.exists():
-            return float(sum((p.valor_total_reajustado for p in itens_pais), Decimal('0.0000')))
         itens_folha = obj.itens.filter(eh_item_pai=False)
-        return float(sum((f.valor_total_reajustado for f in itens_folha), Decimal('0.0000')))
+        if itens_folha.exists():
+            return float(sum((f.valor_total_reajustado for f in itens_folha), Decimal('0.0000')))
+        itens_raiz = obj.itens.filter(item_pai__isnull=True)
+        return float(sum((p.valor_total_reajustado for p in itens_raiz), Decimal('0.0000')))
 
 
 class OrcamentoReajusteSerializer(serializers.Serializer):

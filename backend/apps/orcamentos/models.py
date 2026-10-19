@@ -162,16 +162,30 @@ class ItemOrcamento(models.Model):
     @property
     def valor_total_base(self):
         if self.eh_item_pai:
-            # Soma dos filhos se existirem
+            folhas_descendentes = self.orcamento.itens.filter(
+                eh_item_pai=False,
+                codigo__startswith=f"{self.codigo}."
+            )
+            if folhas_descendentes.exists():
+                return sum((f.valor_total_base for f in folhas_descendentes), Decimal('0.0000'))
             filhos = self.filhos.all()
             if filhos.exists():
                 return sum((f.valor_total_base for f in filhos), Decimal('0.0000'))
+            return Decimal('0.0000')
         return round(self.quantidade_contratada * self.valor_unitario, 4)
 
     @property
     def valor_total_reajustado(self):
         if self.eh_item_pai:
+            folhas_descendentes = self.orcamento.itens.filter(
+                eh_item_pai=False,
+                codigo__startswith=f"{self.codigo}."
+            )
+            if folhas_descendentes.exists():
+                return sum((f.valor_total_reajustado for f in folhas_descendentes), Decimal('0.0000'))
             filhos = self.filhos.all()
             if filhos.exists():
                 return sum((f.valor_total_reajustado for f in filhos), Decimal('0.0000'))
+            return Decimal('0.0000')
         return round(self.quantidade_contratada * self.valor_unitario_reajustado, 4)
+

@@ -143,11 +143,33 @@ class ObraOrcamentoResumoView(APIView):
         if not orcamento:
             return Response({'detail': 'Nenhum orçamento cadastrado.'}, status=status.HTTP_404_NOT_FOUND)
 
-        # Itens folha (não pai)
-        itens = orcamento.itens.filter(eh_item_pai=False).order_by('ordem', 'id')
+        incluir_pais = str(request.query_params.get('incluir_pais', 'false')).lower() in ['true', '1', 't', 'yes']
+        if incluir_pais:
+            itens = orcamento.itens.all().order_by('ordem', 'id')
+        else:
+            itens = orcamento.itens.filter(eh_item_pai=False).order_by('ordem', 'id')
         resumo_data = []
 
         for item in itens:
+            if item.eh_item_pai:
+                valor_total_pai = item.valor_total_reajustado
+                resumo_data.append({
+                    'id': item.id,
+                    'codigo': item.codigo,
+                    'descricao': item.descricao,
+                    'unidade': item.unidade,
+                    'eh_item_pai': True,
+                    'quantidade_contratada': 0.0,
+                    'valor_unitario_base': 0.0,
+                    'valor_unitario_reajustado': 0.0,
+                    'valor_total_contratado': float(valor_total_pai),
+                    'valor_total_reajustado': float(valor_total_pai),
+                    'quantidade_acumulada_medicoes': 0.0,
+                    'saldo_quantidade': 0.0,
+                    'saldo_valor': 0.0,
+                })
+                continue
+
             qtd_acumulada = Decimal('0.0000')
             # Acumula quantidades apenas de medições APROVADAS
             if hasattr(item, 'itens_medicao'):
@@ -164,10 +186,12 @@ class ObraOrcamentoResumoView(APIView):
                 'codigo': item.codigo,
                 'descricao': item.descricao,
                 'unidade': item.unidade,
+                'eh_item_pai': False,
                 'quantidade_contratada': float(item.quantidade_contratada),
                 'valor_unitario_base': float(item.valor_unitario),
                 'valor_unitario_reajustado': float(valor_unit_reaj),
                 'valor_total_contratado': float(valor_total_contratado),
+                'valor_total_reajustado': float(valor_total_contratado),
                 'quantidade_acumulada_medicoes': float(qtd_acumulada),
                 'saldo_quantidade': float(saldo_qtd),
                 'saldo_valor': float(saldo_valor),

@@ -195,15 +195,16 @@
                 v-for="item in todasLinhasPlanilha"
                 :key="item.id"
                 :class="{
-                  'linha-pai text-weight-bold bg-blue-1': item.eh_item_pai,
+                  'linha-pai text-weight-bold bg-blue-1': item.eh_item_pai && !String(item.codigo).includes('.'),
+                  'linha-subpai text-weight-bold bg-blue-grey-1': item.eh_item_pai && String(item.codigo).includes('.'),
                   'linha-alterada': !item.eh_item_pai && item.foi_medido
                 }"
               >
-                <td class="text-weight-bold">
+                <td class="text-weight-bold" :style="{ paddingLeft: getPaddingPorNivel(item.codigo) }">
                   {{ item.codigo }}
-                  <q-badge v-if="item.foi_medido" color="positive" dense class="q-ml-xs">Medido</q-badge>
+                  <q-badge v-if="!item.eh_item_pai && item.foi_medido" color="positive" dense class="q-ml-xs">Medido</q-badge>
                 </td>
-                <td :style="{ paddingLeft: item.eh_item_pai ? '8px' : '24px' }">
+                <td :style="{ paddingLeft: getPaddingPorNivel(item.codigo) }">
                   {{ item.descricao }}
                 </td>
                 <td class="text-center">{{ item.eh_item_pai ? '' : item.unidade }}</td>
@@ -216,7 +217,7 @@
                   {{ item.eh_item_pai ? '-' : (item.foi_medido ? item.qtd_medida_nesta : '0,0000') }}
                 </td>
                 <td class="text-right text-weight-bold" :class="item.foi_medido ? 'text-positive' : 'text-grey-6'">
-                  {{ item.eh_item_pai ? '-' : formatMoeda(item.total_medido_nesta) }}
+                  {{ formatMoeda(item.total_medido_nesta) }}
                 </td>
               </tr>
             </tbody>
@@ -370,11 +371,17 @@ async function carregarMedicao() {
   }
 }
 
+function getPaddingPorNivel(codigo) {
+  if (!codigo) return '8px'
+  const dots = (String(codigo).match(/\./g) || []).length
+  return `${8 + dots * 10}px`
+}
+
 async function carregarPlanilhaCompleta(medicaoData) {
   loadingOrcamento.value = true
   try {
     const targetObraId = medicaoData.obra || obraId.value
-    const res = await apiService.getOrcamentoResumo(targetObraId)
+    const res = await apiService.getOrcamentoResumo(targetObraId, { incluir_pais: true })
     const itensOrc = Array.isArray(res.data) ? res.data : (res.data?.itens || [])
 
     const itensMedicaoMap = {}
@@ -387,7 +394,7 @@ async function carregarPlanilhaCompleta(medicaoData) {
       })
     }
 
-    todasLinhasPlanilha.value = itensOrc.map(it => {
+    const mapped = itensOrc.map(it => {
       const medidoInfo = itensMedicaoMap[it.id]
       const qtdMedida = medidoInfo ? medidoInfo.quantidade : 0
       const totalMedido = medidoInfo ? medidoInfo.valor_total : 0
@@ -399,9 +406,24 @@ async function carregarPlanilhaCompleta(medicaoData) {
         qtd_medida_nesta: qtdMedida.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 }),
         total_medido_nesta: totalMedido,
         valor_unitario_reajustado: Number(it.valor_unitario_reajustado) || Number(it.valor_unitario) || 0,
-        valor_total_reajustado: Number(it.valor_total_reajustado) || (Number(it.quantidade_contratada) * Number(it.valor_unitario)) || 0,
+        valor_total_reajustado: Number(it.valor_total_reajustado) !== undefined
+          ? Number(it.valor_total_reajustado)
+          : (Number(it.quantidade_contratada) * Number(it.valor_unitario)) || 0,
       }
     })
+
+    // Calcula total_medido_nesta para itens pai e subtítulos somando suas folhas descendentes
+    mapped.forEach(it => {
+      if (it.eh_item_pai) {
+        const prefix = `${it.codigo}.`
+        const descLeaves = mapped.filter(f => !f.eh_item_pai && String(f.codigo).startsWith(prefix))
+        const sumMedido = descLeaves.reduce((acc, f) => acc + (Number(f.total_medido_nesta) || 0), 0)
+        it.total_medido_nesta = sumMedido
+        it.foi_medido = sumMedido > 0
+      }
+    })
+
+    todasLinhasPlanilha.value = mapped
   } catch (e) {
     console.error(e)
   } finally {
