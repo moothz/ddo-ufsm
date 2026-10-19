@@ -89,6 +89,9 @@ export default {
   getOrcamento(obraId) {
     return api.get(`/api/v1/obras/${obraId}/orcamento/`)
   },
+  deleteOrcamento(obraId) {
+    return api.delete(`/api/v1/obras/${obraId}/orcamento/`)
+  },
   importarOrcamento(obraId, formData, params) {
     return api.post(`/api/v1/obras/${obraId}/orcamento/importar/`, formData, {
       params,
@@ -111,6 +114,11 @@ export default {
   // Cronogramas
   getCronograma(obraId) {
     return api.get(`/api/v1/obras/${obraId}/cronograma/`)
+  },
+  downloadCronograma(obraId) {
+    return api.get(`/api/v1/obras/${obraId}/cronograma/download/`, {
+      responseType: 'blob',
+    })
   },
   importarCronograma(obraId, formData) {
     return api.post(`/api/v1/obras/${obraId}/cronograma/importar/`, formData, {

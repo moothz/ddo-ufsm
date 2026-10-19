@@ -244,3 +244,28 @@ class OrcamentoAPITests(APITestCase):
         # Resumo deve conter apenas itens folha (1.1, 1.2, 2.1)
         codigos = [it['codigo'] for it in res_resumo.data]
         self.assertEqual(codigos, ['1.1', '1.2', '2.1'])
+
+    def test_excluir_orcamento_e_protecao_medicao_aprovada(self):
+        from apps.medicoes.models import Medicao, ItemMedicao
+        self.client.force_authenticate(user=self.eng_user)
+        excel_content = _create_sample_excel_bytes()
+        file = SimpleUploadedFile("orcamento.xlsx", excel_content, content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        self.client.post(f'/api/v1/obras/{self.obra.id}/orcamento/importar/', {'arquivo': file}, format='multipart')
+
+        # Com medição aprovada, deve bloquear a exclusão
+        orcamento = self.obra.orcamento
+        item_folha = orcamento.itens.filter(eh_item_pai=False).first()
+        medicao = Medicao.objects.create(obra=self.obra, empresa=self.empresa, numero=1, status='aprovada')
+        ItemMedicao.objects.create(medicao=medicao, item_orcamento=item_folha, quantidade=Decimal('1.0000'))
+
+        res_block = self.client.delete(f'/api/v1/obras/{self.obra.id}/orcamento/')
+        self.assertEqual(res_block.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertTrue(Orcamento.objects.filter(obra=self.obra).exists())
+
+        # Mudando medição para rascunho, engenheiro vinculado deve conseguir excluir o orçamento
+        medicao.status = 'rascunho'
+        medicao.save()
+        res_del = self.client.delete(f'/api/v1/obras/{self.obra.id}/orcamento/')
+        self.assertEqual(res_del.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(Orcamento.objects.filter(obra=self.obra).exists())
+

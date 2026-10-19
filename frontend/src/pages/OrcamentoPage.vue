@@ -34,6 +34,19 @@
 
         <template v-if="podeEditar">
           <q-btn
+            v-if="orcamento"
+            color="negative"
+            icon="delete_forever"
+            label="Excluir Planilha"
+            outline
+            no-caps
+            :loading="excluindoOrcamento"
+            @click="confirmarExclusaoOrcamento"
+          >
+            <q-tooltip>Excluir toda a planilha orçamentária desta obra</q-tooltip>
+          </q-btn>
+
+          <q-btn
             color="primary"
             icon="tune"
             label="Reajuste"
@@ -502,7 +515,13 @@ async function exportarPdf() {
 
 const podeEditar = computed(() => {
   if (authStore.isProinfra) return true
-  if (authStore.isEngenheiro && obra.value?.is_vinculado) return true
+  if (authStore.isEngenheiro) {
+    if (obra.value?.is_vinculado) return true
+    const siape = authStore.user?.siape
+    if (siape && Array.isArray(obra.value?.engenheiros_detalhes)) {
+      return obra.value.engenheiros_detalhes.some(e => String(e.siape) === String(siape))
+    }
+  }
   return false
 })
 
@@ -526,6 +545,7 @@ const itensFiltrados = computed(() => {
 const modalImportarAberto = ref(false)
 const arquivoExcel = ref(null)
 const importando = ref(false)
+const excluindoOrcamento = ref(false)
 
 const modalReajusteAberto = ref(false)
 const formReajuste = reactive({
@@ -574,13 +594,38 @@ function abrirModalImportar() {
   modalImportarAberto.value = true
 }
 
-async function executarImportacao() {
-  if (!arquivoExcel.value) return
+function confirmarExclusaoOrcamento() {
+  if (!orcamento.value) return
+  $q.dialog({
+    title: 'Excluir Planilha Orçamentária',
+    message: 'Tem certeza que deseja excluir toda a planilha orçamentária desta obra? Todos os itens cadastrados serão removidos permanentemente.',
+    cancel: { label: 'Cancelar', flat: true },
+    ok: { label: 'Sim, Excluir Planilha', color: 'negative' },
+    persistent: true,
+  }).onOk(async () => {
+    excluindoOrcamento.value = true
+    try {
+      await apiService.deleteOrcamento(obraId.value)
+      orcamento.value = null
+      $q.notify({ type: 'positive', message: 'Planilha orçamentária excluída com sucesso.' })
+    } catch (e) {
+      const msg = e.response?.data?.detail || 'Erro ao excluir planilha orçamentária.'
+      $q.notify({ type: 'negative', message: msg })
+    } finally {
+      excluindoOrcamento.value = false
+    }
+  })
+}
+
+async function processarEnvioImportacao(substituir = false) {
   importando.value = true
   try {
     const formData = new FormData()
     formData.append('arquivo', arquivoExcel.value)
-    await apiService.importarOrcamento(obraId.value, formData)
+    if (substituir) {
+      formData.append('substituir', 'true')
+    }
+    await apiService.importarOrcamento(obraId.value, formData, substituir ? { substituir: 'true' } : undefined)
     $q.notify({ type: 'positive', message: 'Orçamento importado com sucesso!' })
     modalImportarAberto.value = false
     await carregarOrcamento()
@@ -589,6 +634,23 @@ async function executarImportacao() {
     $q.notify({ type: 'negative', message: msg })
   } finally {
     importando.value = false
+  }
+}
+
+function executarImportacao() {
+  if (!arquivoExcel.value) return
+  if (orcamento.value) {
+    $q.dialog({
+      title: 'Confirmar Substituição de Orçamento',
+      message: 'A reimportação irá substituir integralmente todos os dados e itens do orçamento existente para esta obra. Deseja prosseguir?',
+      cancel: { label: 'Cancelar', flat: true },
+      ok: { label: 'Substituir Dados Existentes', color: 'warning', textColor: 'dark' },
+      persistent: true,
+    }).onOk(() => {
+      processarEnvioImportacao(true)
+    })
+  } else {
+    processarEnvioImportacao(false)
   }
 }
 

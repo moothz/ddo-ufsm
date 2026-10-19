@@ -152,6 +152,10 @@ class OrcamentoImporter:
         if orcamento_existente:
             if not substituir:
                 raise ValueError("Esta obra já possui um orçamento cadastrado. Confirme a substituição.")
+            if obra.medicoes.filter(status='aprovada').exists():
+                raise ValueError("Não é possível substituir a planilha orçamentária pois existem medições aprovadas vinculadas a esta obra.")
+            from apps.medicoes.models import ItemMedicao
+            ItemMedicao.objects.filter(item_orcamento__orcamento=orcamento_existente).delete()
             # Exclui itens antigos
             orcamento_existente.itens.all().delete()
             orcamento = orcamento_existente

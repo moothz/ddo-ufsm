@@ -1,4 +1,5 @@
 from decimal import Decimal
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import status, viewsets, permissions
 from rest_framework.views import APIView
@@ -19,7 +20,7 @@ from .importers import OrcamentoImporter
 
 
 def _can_edit_orcamento(user, obra):
-    if user.tipo == 'proinfra':
+    if user.tipo == 'proinfra' or user.is_superuser:
         return True
     if user.tipo == 'engenheiro' and hasattr(user, 'engenheiro'):
         return obra.engenheiros.filter(id=user.engenheiro.id).exists()
@@ -27,7 +28,7 @@ def _can_edit_orcamento(user, obra):
 
 
 def _can_view_orcamento(user, obra):
-    if user.tipo == 'proinfra':
+    if user.tipo == 'proinfra' or user.is_superuser:
         return True
     if user.tipo == 'engenheiro':
         return True
@@ -51,6 +52,31 @@ class ObraOrcamentoView(APIView):
 
         serializer = OrcamentoSerializer(orcamento, context={'request': request})
         return Response(serializer.data)
+
+    def delete(self, request, obra_id):
+        obra = get_object_or_404(Obra, pk=obra_id)
+        if not _can_edit_orcamento(request.user, obra):
+            return Response(
+                {'detail': 'Apenas administradores PROINFRA ou engenheiros fiscais vinculados podem excluir o orçamento.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        orcamento = getattr(obra, 'orcamento', None)
+        if not orcamento:
+            return Response({'detail': 'Nenhum orçamento cadastrado para esta obra.'}, status=status.HTTP_404_NOT_FOUND)
+
+        if obra.medicoes.filter(status='aprovada').exists():
+            return Response(
+                {'detail': 'Não é possível excluir a planilha orçamentária pois existem medições aprovadas vinculadas a esta obra.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        with transaction.atomic():
+            from apps.medicoes.models import ItemMedicao
+            ItemMedicao.objects.filter(item_orcamento__orcamento=orcamento).delete()
+            orcamento.delete()
+
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class ObraOrcamentoImportarView(APIView):

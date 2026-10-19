@@ -1,4 +1,7 @@
+import io
 from decimal import Decimal
+import openpyxl
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import viewsets, permissions, status
 from rest_framework.views import APIView
@@ -76,6 +79,89 @@ class CronogramaObraView(APIView):
             )
 
 
+class DownloadCronogramaView(APIView):
+    """
+    Faz o download seguro da planilha do cronograma (arquivo original no MinIO ou geração XLSX via openpyxl).
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, id):
+        obra = get_object_or_404(Obra, pk=id)
+        verificar_acesso_obra(request.user, obra)
+
+        try:
+            cronograma = obra.cronograma
+        except Cronograma.DoesNotExist:
+            return Response({'erro': 'Nenhum cronograma cadastrado para esta obra.'}, status=status.HTTP_404_NOT_FOUND)
+
+        safe_id_obra = (obra.id_obra or str(obra.id)).replace('/', '_')
+        filename = f"cronograma_{safe_id_obra}.xlsx"
+
+        # 1. Tenta ler o arquivo original diretamente do storage (MinIO/local)
+        if cronograma.arquivo_original and cronograma.arquivo_original.name:
+            try:
+                with cronograma.arquivo_original.open('rb') as f:
+                    file_bytes = f.read()
+                if file_bytes:
+                    response = HttpResponse(
+                        file_bytes,
+                        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+                    )
+                    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+                    return response
+            except Exception:
+                pass
+
+        # 2. Fallback: gera a planilha .xlsx a partir dos itens e etapas cadastrados no banco
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = 'Cronograma Físico-Financeiro'
+
+        etapas = (cronograma.totais_etapas or {}).get('etapas', [])
+        ws.append([f"Obra: [{obra.id_obra}] {obra.nome or obra.objeto_contratado}"])
+        ws.append([f"Contrato: {obra.numero_contrato} | Processo: {obra.numero_processo}"])
+        ws.append([])
+
+        headers = ['Item', 'Descrição dos Serviços', 'Total (R$)', 'Total (%)'] + list(etapas)
+        ws.append(headers)
+
+        for item in cronograma.itens.all().order_by('ordem', 'id'):
+            row = [
+                item.codigo,
+                item.descricao,
+                float(item.valor_total),
+                f"{item.percentual}%",
+            ]
+            dados_mensais = item.dados_mensais or {}
+            for etapa in etapas:
+                cel = dados_mensais.get(etapa)
+                if cel:
+                    perc = cel.get('percentual', 0)
+                    val = cel.get('valor', 0)
+                    row.append(f"{perc}%\n{val:.2f}")
+                else:
+                    row.append('')
+            ws.append(row)
+
+        totais = cronograma.totais_etapas or {}
+        if etapas:
+            ws.append(['Porcentagem', ''] + ['', ''] + [totais.get('porcentagem', {}).get(e, 0) for e in etapas])
+            ws.append(['Custo', ''] + ['', ''] + [totais.get('custo', {}).get(e, 0) for e in etapas])
+            ws.append(['Porcentagem Acumulada', ''] + ['', ''] + [totais.get('porcentagem_acumulada', {}).get(e, 0) for e in etapas])
+            ws.append(['Custo Acumulado', ''] + ['', ''] + [totais.get('custo_acumulado', {}).get(e, 0) for e in etapas])
+
+        buffer = io.BytesIO()
+        wb.save(buffer)
+        buffer.seek(0)
+
+        response = HttpResponse(
+            buffer.getvalue(),
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        )
+        response['Content-Disposition'] = f'attachment; filename="{filename}"'
+        return response
+
+
 class ImportarCronogramaView(APIView):
     """
     Importa um arquivo Excel (.xlsx) contendo o cronograma físico-financeiro exportado do OrcaFascio.
@@ -134,3 +220,4 @@ class ItemCronogramaViewSet(viewsets.ModelViewSet):
             verificar_acesso_obra(request.user, obj.cronograma.obra)
         else:
             verificar_permissao_edicao_obra(request.user, obj.cronograma.obra)
+

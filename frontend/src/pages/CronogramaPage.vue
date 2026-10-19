@@ -22,15 +22,14 @@
       <!-- Botões de Ação -->
       <div class="row items-center q-gutter-sm">
         <q-btn
-          v-if="cronograma?.arquivo_original_url"
+          v-if="cronograma?.itens?.length"
           color="secondary"
           icon="download"
-          label="Planilha Original"
+          label="Baixar Planilha (.xlsx)"
           outline
           no-caps
-          type="a"
-          :href="cronograma.arquivo_original_url"
-          target="_blank"
+          :loading="baixandoPlanilha"
+          @click="baixarPlanilhaCronograma"
         />
 
         <q-btn
@@ -367,10 +366,17 @@ const modoExibicao = ref('ambos')
 const modalImportarAberto = ref(false)
 const arquivoExcel = ref(null)
 const importando = ref(false)
+const baixandoPlanilha = ref(false)
 
 const podeEditar = computed(() => {
   if (authStore.isProinfra) return true
-  if (authStore.isEngenheiro && obra.value?.is_vinculado) return true
+  if (authStore.isEngenheiro) {
+    if (obra.value?.is_vinculado) return true
+    const siape = authStore.user?.siape
+    if (siape && Array.isArray(obra.value?.engenheiros_detalhes)) {
+      return obra.value.engenheiros_detalhes.some(e => String(e.siape) === String(siape))
+    }
+  }
   return false
 })
 
@@ -471,8 +477,32 @@ async function carregarCronograma() {
   }
 }
 
-async function executarImportacao() {
-  if (!arquivoExcel.value) return
+async function baixarPlanilhaCronograma() {
+  if (!obraId.value) return
+  baixandoPlanilha.value = true
+  try {
+    const res = await apiService.downloadCronograma(obraId.value)
+    const blob = new Blob([res.data], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    })
+    const url = window.URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    const safeId = obra.value?.id_obra?.replace('/', '_') || obraId.value
+    link.setAttribute('download', `cronograma_${safeId}.xlsx`)
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.URL.revokeObjectURL(url)
+    $q.notify({ type: 'positive', message: 'Planilha do cronograma baixada com sucesso!' })
+  } catch (err) {
+    $q.notify({ type: 'negative', message: 'Erro ao baixar a planilha do cronograma.' })
+  } finally {
+    baixandoPlanilha.value = false
+  }
+}
+
+async function processarEnvioCronograma() {
   importando.value = true
   try {
     const formData = new FormData()
@@ -493,6 +523,23 @@ async function executarImportacao() {
     $q.notify({ type: 'negative', message: erroMsg })
   } finally {
     importando.value = false
+  }
+}
+
+function executarImportacao() {
+  if (!arquivoExcel.value) return
+  if (cronograma.value?.itens?.length) {
+    $q.dialog({
+      title: 'Confirmar Substituição de Cronograma',
+      message: 'A reimportação irá substituir integralmente todos os dados do cronograma físico-financeiro existente desta obra. Deseja prosseguir?',
+      cancel: { label: 'Cancelar', flat: true },
+      ok: { label: 'Substituir Cronograma', color: 'warning', textColor: 'dark' },
+      persistent: true,
+    }).onOk(() => {
+      processarEnvioCronograma()
+    })
+  } else {
+    processarEnvioCronograma()
   }
 }
 
