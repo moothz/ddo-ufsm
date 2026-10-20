@@ -38,8 +38,8 @@
                 <div class="text-weight-bold text-dark">{{ obra.endereco || '-' }}</div>
               </div>
               <div class="col-6 col-sm-3">
-                <div class="text-grey-7">Área Total:</div>
-                <div class="text-weight-bold text-dark">{{ obra.area_total }} m²</div>
+                <div class="text-grey-7">Quantidade:</div>
+                <div class="text-weight-bold text-dark">{{ obra.quantidade ?? obra.area_total }} {{ obra.unidade || 'm²' }}</div>
               </div>
               <div class="col-6 col-sm-3">
                 <div class="text-grey-7">Status Atual:</div>

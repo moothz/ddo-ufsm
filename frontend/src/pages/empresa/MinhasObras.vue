@@ -38,7 +38,7 @@
 
             <div class="row q-col-gutter-sm text-caption text-grey-8 bg-grey-1 q-pa-sm rounded-borders q-mb-sm">
               <div class="col-12 col-sm-6">
-                <strong>Área Total: </strong>{{ obra.area_total }} m²
+                <strong>Quantidade: </strong>{{ obra.quantidade ?? obra.area_total }} {{ obra.unidade || 'm²' }}
               </div>
               <div class="col-12 col-sm-6 text-sm-right">
                 <strong>Valor: </strong><span class="text-weight-bold text-primary">{{ formatMoeda(obra.valor_contrato) }}</span>

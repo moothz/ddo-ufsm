@@ -159,7 +159,8 @@ class ObraAPITests(APITestCase):
             'numero_processo': '23081.03/2026',
             'objeto_contratado': 'Construção Gama',
             'endereco': 'Centro, Santa Maria',
-            'area_total': '850.50',
+            'quantidade': '850.50',
+            'unidade': 'hrs',
             'valor_contrato': '750000.00',
             'data_inicio': '2026-03-01',
             'previsao_termino': '2026-09-01',
@@ -168,6 +169,8 @@ class ObraAPITests(APITestCase):
         })
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(response.data['nome'], 'Nova Obra Gama')
+        self.assertEqual(response.data['quantidade'], '850.50')
+        self.assertEqual(response.data['unidade'], 'hrs')
         self.assertTrue(Obra.objects.filter(nome='Nova Obra Gama').exists())
 
     def test_non_proinfra_cannot_create_obra(self):

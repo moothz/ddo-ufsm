@@ -10,6 +10,8 @@ class ObraAdmin(admin.ModelAdmin):
         'numero_contrato',
         'get_empresa',
         'status',
+        'quantidade',
+        'unidade',
         'valor_contrato',
         'data_inicio',
         'previsao_termino',

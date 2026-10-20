@@ -99,8 +99,8 @@
       <div class="col-12 col-sm-6 col-md-3">
         <q-card class="card-rounded shadow-1 bg-secondary text-white">
           <q-card-section>
-            <div class="text-caption text-blue-1">Área Total</div>
-            <div class="text-h6 text-weight-bold">{{ obra.area_total }} m²</div>
+            <div class="text-caption text-blue-1">Quantidade</div>
+            <div class="text-h6 text-weight-bold">{{ obra.quantidade ?? obra.area_total }} {{ obra.unidade || 'm²' }}</div>
           </q-card-section>
         </q-card>
       </div>

@@ -108,13 +108,13 @@
             <q-card-section>
               <div class="text-subtitle1 text-weight-bold text-primary row items-center q-gutter-sm">
                 <q-icon name="payments" size="22px" />
-                <span>Valores, Área e Prazos</span>
+                <span>Valores, Quantidade e Prazos</span>
               </div>
             </q-card-section>
             <q-separator />
             <q-card-section>
               <div class="row q-col-gutter-md">
-                <div class="col-12 col-sm-6">
+                <div class="col-12 col-sm-4">
                   <q-input
                     v-model="form.valor_contrato"
                     type="number"
@@ -128,19 +128,30 @@
                     <template v-slot:prepend><span class="text-caption text-grey-7">R$</span></template>
                   </q-input>
                 </div>
-                <div class="col-12 col-sm-6">
+                <div class="col-12 col-sm-4">
                   <q-input
-                    v-model="form.area_total"
+                    v-model="form.quantidade"
                     type="number"
                     step="0.01"
-                    label="Área Total (m²) *"
+                    label="Quantidade *"
                     outlined
                     dense
                     lazy-rules
-                    :rules="[val => val !== '' && val !== null && Number(val) >= 0 || 'Informe a área em m²']"
-                  >
-                    <template v-slot:append><span class="text-caption text-grey-7">m²</span></template>
-                  </q-input>
+                    :rules="[val => val !== '' && val !== null && Number(val) >= 0 || 'Informe a quantidade']"
+                  />
+                </div>
+                <div class="col-12 col-sm-4">
+                  <q-select
+                    v-model="form.unidade"
+                    :options="unidadeOptions"
+                    label="Unidade *"
+                    outlined
+                    dense
+                    emit-value
+                    map-options
+                    lazy-rules
+                    :rules="[val => !!val || 'Selecione a unidade']"
+                  />
                 </div>
 
                 <div class="col-12 col-sm-6">
@@ -319,6 +330,12 @@ const statusOptions = [
   { label: 'Cancelada', value: 'cancelada' },
 ]
 
+const unidadeOptions = [
+  { label: 'un', value: 'un' },
+  { label: 'm²', value: 'm²' },
+  { label: 'hrs', value: 'hrs' },
+]
+
 const form = reactive({
   nome: '',
   id_obra: '',
@@ -326,7 +343,8 @@ const form = reactive({
   numero_processo: '',
   objeto_contratado: '',
   endereco: '',
-  area_total: '',
+  quantidade: '',
+  unidade: 'm²',
   valor_contrato: '',
   data_inicio: '',
   previsao_termino: '',
@@ -380,7 +398,8 @@ async function carregarDadosObra() {
     form.numero_processo = obra.numero_processo || ''
     form.objeto_contratado = obra.objeto_contratado || ''
     form.endereco = obra.endereco || ''
-    form.area_total = obra.area_total || ''
+    form.quantidade = obra.quantidade ?? obra.area_total ?? ''
+    form.unidade = obra.unidade || 'm²'
     form.valor_contrato = obra.valor_contrato || ''
     form.data_inicio = obra.data_inicio || ''
     form.previsao_termino = obra.previsao_termino || ''
@@ -408,7 +427,8 @@ async function salvarObra() {
       numero_processo: form.numero_processo,
       objeto_contratado: form.objeto_contratado,
       endereco: form.endereco,
-      area_total: form.area_total,
+      quantidade: form.quantidade,
+      unidade: form.unidade,
       valor_contrato: form.valor_contrato,
       data_inicio: form.data_inicio || null,
       previsao_termino: form.previsao_termino || null,

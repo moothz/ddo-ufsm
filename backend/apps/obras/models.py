@@ -15,6 +15,16 @@ class Obra(models.Model):
         (STATUS_CANCELADA, 'Cancelada'),
     ]
 
+    UNIDADE_UN = 'un'
+    UNIDADE_M2 = 'm²'
+    UNIDADE_HRS = 'hrs'
+
+    UNIDADE_CHOICES = [
+        (UNIDADE_UN, 'un'),
+        (UNIDADE_M2, 'm²'),
+        (UNIDADE_HRS, 'hrs'),
+    ]
+
     id_obra = models.CharField(
         max_length=20,
         unique=True,
@@ -47,10 +57,16 @@ class Obra(models.Model):
     endereco = models.TextField(
         verbose_name='Endereço da Obra'
     )
-    area_total = models.DecimalField(
+    quantidade = models.DecimalField(
         max_digits=12,
         decimal_places=2,
-        verbose_name='Área Total (m²)'
+        verbose_name='Quantidade'
+    )
+    unidade = models.CharField(
+        max_length=10,
+        choices=UNIDADE_CHOICES,
+        default=UNIDADE_M2,
+        verbose_name='Unidade'
     )
     valor_contrato = models.DecimalField(
         max_digits=15,
@@ -122,6 +138,14 @@ class Obra(models.Model):
 
     def __str__(self):
         return f"[{self.id_obra}] {self.nome or self.objeto_contratado[:60]}"
+
+    @property
+    def area_total(self):
+        return self.quantidade
+
+    @area_total.setter
+    def area_total(self, value):
+        self.quantidade = value
 
     def get_visibilidade_tabs(self):
         merged = dict(self.DEFAULT_VISIBILIDADE_TABS)

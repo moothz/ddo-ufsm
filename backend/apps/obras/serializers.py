@@ -47,6 +47,7 @@ class ObraListSerializer(serializers.ModelSerializer):
     total_vistorias = serializers.SerializerMethodField()
     total_fotos = serializers.SerializerMethodField()
     total_documentos = serializers.SerializerMethodField()
+    area_total = serializers.DecimalField(source='quantidade', max_digits=12, decimal_places=2, read_only=True)
 
     class Meta:
         model = Obra
@@ -59,6 +60,8 @@ class ObraListSerializer(serializers.ModelSerializer):
             'objeto_contratado',
             'status',
             'valor_contrato',
+            'quantidade',
+            'unidade',
             'area_total',
             'data_inicio',
             'previsao_termino',
@@ -218,6 +221,7 @@ class ObraSerializer(serializers.ModelSerializer):
     total_vistorias = serializers.SerializerMethodField()
     total_fotos = serializers.SerializerMethodField()
     total_documentos = serializers.SerializerMethodField()
+    area_total = serializers.DecimalField(source='quantidade', max_digits=12, decimal_places=2, read_only=True)
 
     class Meta:
         model = Obra
@@ -230,6 +234,8 @@ class ObraSerializer(serializers.ModelSerializer):
             'objeto_contratado',
             'cnpj_empresa',
             'endereco',
+            'quantidade',
+            'unidade',
             'area_total',
             'valor_contrato',
             'data_inicio',
@@ -391,7 +397,8 @@ class ObraCreateUpdateSerializer(serializers.ModelSerializer):
             'numero_processo',
             'objeto_contratado',
             'endereco',
-            'area_total',
+            'quantidade',
+            'unidade',
             'valor_contrato',
             'data_inicio',
             'previsao_termino',
@@ -402,6 +409,15 @@ class ObraCreateUpdateSerializer(serializers.ModelSerializer):
             'limiar_alerta_dias',
         ]
         read_only_fields = ['id']
+
+    def to_internal_value(self, data):
+        if hasattr(data, 'copy'):
+            data = data.copy()
+        elif isinstance(data, dict):
+            data = dict(data)
+        if isinstance(data, dict) and 'quantidade' not in data and 'area_total' in data:
+            data['quantidade'] = data['area_total']
+        return super().to_internal_value(data)
 
     def validate_id_obra(self, value):
         if value:
