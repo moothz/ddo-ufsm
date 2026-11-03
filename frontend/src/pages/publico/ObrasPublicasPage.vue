@@ -1,5 +1,5 @@
 <template>
-  <q-page class="q-pa-md q-pa-md-lg">
+  <q-page class="q-pa-md q-pa-lg" style="max-width: 1440px; margin: 0 auto;">
     <!-- Banner de Apresentação -->
     <div class="q-mb-lg">
       <div class="row items-center justify-between">
@@ -75,70 +75,108 @@
       >
         <q-card
           class="shadow-1 card-rounded cursor-pointer full-height column justify-between hover-card bg-white"
+          style="overflow: hidden; width: 100%;"
           @click="$router.push(`/obras/${obra.id}`)"
         >
-          <!-- Imagem Destaque ou Banner Padrão -->
+          <!-- Imagem Destaque ou Placeholder com Proporção Idêntica (16:9) -->
           <q-img
             v-if="obra.foto_destaque"
             :src="obra.foto_destaque"
             :ratio="16/9"
-            class="rounded-top-borders"
+            class="card-media"
           >
-            <div class="absolute-top-left text-caption q-pa-xs">
-              <q-chip :color="getStatusColor(obra.status)" text-color="white" dense size="sm" class="text-weight-bold">
+            <div class="absolute-top-left text-caption q-pa-xs" style="background: transparent;">
+              <q-chip :color="getStatusColor(obra.status)" text-color="white" dense size="sm" class="text-weight-bold shadow-1">
                 {{ obra.status_display || obra.status }}
               </q-chip>
             </div>
             <div class="absolute-bottom text-caption q-pa-xs text-center text-weight-bold bg-dark-semi">
               Contrato: {{ obra.numero_contrato || obra.id_obra }}
             </div>
+            <template v-slot:error>
+              <div class="card-media-placeholder full-width full-height column justify-between q-pa-md bg-primary text-white">
+                <div class="row justify-between items-center full-width">
+                  <span class="text-caption text-weight-bold text-blue-2">DDO UFSM</span>
+                  <q-chip :color="getStatusColor(obra.status)" text-color="white" dense size="sm" class="text-weight-bold">
+                    {{ obra.status_display || obra.status }}
+                  </q-chip>
+                </div>
+                <div class="column items-center justify-center q-my-auto">
+                  <q-icon name="apartment" size="36px" color="blue-2" class="opacity-70 q-mb-xs" />
+                  <div class="text-subtitle1 text-weight-bold text-center ellipsis full-width">
+                    {{ obra.numero_contrato || obra.id_obra }}
+                  </div>
+                  <div v-if="obra.numero_contrato && obra.id_obra" class="text-caption text-blue-2 text-center">
+                    Ref: {{ obra.id_obra }}
+                  </div>
+                </div>
+                <div class="text-caption text-blue-3 text-center text-weight-medium" style="font-size: 10px;">
+                  UFSM · PROINFRA
+                </div>
+              </div>
+            </template>
           </q-img>
-          <div v-else class="bg-primary text-white text-center q-pa-md rounded-top-borders">
-            <div class="row justify-between items-center q-mb-xs">
+
+          <!-- Placeholder Uniforme quando Não Há Imagem (16:9) -->
+          <div
+            v-else
+            class="card-media-placeholder column justify-between q-pa-md text-white"
+          >
+            <div class="row justify-between items-center full-width">
               <span class="text-caption text-weight-bold text-blue-2">DDO UFSM</span>
               <q-chip :color="getStatusColor(obra.status)" text-color="white" dense size="sm" class="text-weight-bold">
                 {{ obra.status_display || obra.status }}
               </q-chip>
             </div>
-            <div class="text-h6 text-weight-bold" style="word-break: break-word;">
-              {{ obra.numero_contrato || obra.id_obra }}
+            <div class="column items-center justify-center q-my-auto">
+              <q-icon name="apartment" size="36px" color="blue-2" class="opacity-70 q-mb-xs" />
+              <div class="text-subtitle1 text-weight-bold text-center ellipsis full-width">
+                {{ obra.numero_contrato || obra.id_obra }}
+              </div>
+              <div v-if="obra.numero_contrato && obra.id_obra" class="text-caption text-blue-2 text-center">
+                Ref: {{ obra.id_obra }}
+              </div>
             </div>
-            <div v-if="obra.numero_contrato && obra.id_obra" class="text-caption text-blue-2">
-              Ref: {{ obra.id_obra }}
+            <div class="text-caption text-blue-3 text-center text-weight-medium" style="font-size: 10px;">
+              UFSM · PROINFRA
             </div>
           </div>
 
           <!-- Corpo do Card -->
-          <q-card-section class="q-pb-xs">
-            <div
-              class="text-subtitle2 text-weight-bold text-dark"
-              style="min-height: 40px; max-height: 44px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; line-height: 1.25;"
-            >
-              {{ obra.nome || obra.objeto_contratado }}
-              <q-tooltip v-if="(obra.nome || obra.objeto_contratado)?.length > 50">
+          <q-card-section class="q-pa-md q-pb-xs col-grow column justify-between" style="min-width: 0; width: 100%; overflow: hidden;">
+            <div>
+              <div
+                class="text-subtitle2 text-weight-bold text-dark q-mb-xs"
+                style="min-height: 2.6em; max-height: 2.8em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; overflow-wrap: anywhere; line-height: 1.3;"
+              >
                 {{ obra.nome || obra.objeto_contratado }}
-              </q-tooltip>
+                <q-tooltip v-if="(obra.nome || obra.objeto_contratado)?.length > 40">
+                  {{ obra.nome || obra.objeto_contratado }}
+                </q-tooltip>
+              </div>
+              <div
+                class="text-caption text-grey-7 q-mb-sm"
+                style="min-height: 2.7em; max-height: 2.9em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; overflow-wrap: anywhere; line-height: 1.35;"
+              >
+                {{ (obra.nome && obra.nome !== obra.objeto_contratado) ? obra.objeto_contratado : (obra.descricao || obra.objeto_contratado) }}
+                <q-tooltip v-if="obra.objeto_contratado?.length > 60">
+                  {{ obra.objeto_contratado }}
+                </q-tooltip>
+              </div>
             </div>
-            <div
-              class="text-caption text-grey-7 q-mt-xs"
-              style="min-height: 36px; max-height: 52px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; line-height: 1.3;"
-            >
-              {{ obra.objeto_contratado }}
-              <q-tooltip v-if="obra.objeto_contratado?.length > 70">
-                {{ obra.objeto_contratado }}
-              </q-tooltip>
-            </div>
-            <div class="text-caption text-grey-6 q-mt-sm row items-center no-wrap">
-              <q-icon name="place" size="14px" color="primary" class="q-mr-xs shrink-0" />
-              <span class="ellipsis col" style="word-break: break-word;">{{ obra.endereco || 'Campus UFSM' }}</span>
+
+            <!-- Endereço com Truncate Seguro e Sem Estouro -->
+            <div class="text-caption text-grey-6 row items-center no-wrap q-mt-auto" style="width: 100%; min-width: 0;">
+              <q-icon name="place" size="14px" color="primary" class="q-mr-xs flex-shrink-0" />
+              <span class="ellipsis col" style="min-width: 0;">{{ obra.endereco || 'Campus UFSM' }}</span>
               <q-tooltip v-if="obra.endereco">{{ obra.endereco }}</q-tooltip>
             </div>
           </q-card-section>
 
           <!-- Barra de Progresso Físico-Financeiro -->
-          <q-card-section class="q-pt-none">
+          <q-card-section class="q-pt-none" style="width: 100%; min-width: 0;">
             <q-separator class="q-my-sm" />
-            <div class="row justify-between text-caption q-mb-xs">
+            <div class="row justify-between items-center text-caption q-mb-xs" style="width: 100%; min-width: 0;">
               <span class="text-grey-7">Progresso Executado:</span>
               <span class="text-weight-bold text-primary">{{ obra.percentual_executado }}%</span>
             </div>
@@ -208,15 +246,35 @@ onMounted(() => {
 
 <style scoped>
 .card-rounded {
-  border-radius: 6px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  overflow: hidden;
 }
-.rounded-top-borders {
-  border-top-left-radius: 6px;
-  border-top-right-radius: 6px;
+.card-media {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+}
+.card-media-placeholder {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: linear-gradient(145deg, #1d315f 0%, #21376b 60%, #16254a 100%);
+  position: relative;
+  overflow: hidden;
+}
+.bg-dark-semi {
+  background: rgba(0, 0, 0, 0.65);
+}
+.opacity-70 {
+  opacity: 0.75;
+}
+.hover-card {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 .hover-card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12) !important;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  transform: translateY(-4px);
+  box-shadow: 0 8px 24px rgba(33, 55, 107, 0.15) !important;
+}
+.flex-shrink-0 {
+  flex-shrink: 0;
 }
 </style>
