@@ -218,13 +218,13 @@ MINIO_ACCESS_KEY=minioadmin
 MINIO_SECRET_KEY=minioadmin
 MINIO_BUCKET=ddo-ufsm
 
-# ── E-mail ───────────────────────────────────────────────────────────────
-EMAIL_HOST=smtp.ufsm.br
+# ── E-mail (Google Workspace / Gmail @ufsm.br) ───────────────────────────
+EMAIL_HOST=smtp.gmail.com
 EMAIL_PORT=587
 EMAIL_USE_TLS=True
-EMAIL_HOST_USER=ddo@ufsm.br
-EMAIL_HOST_PASSWORD=senha_email
-DEFAULT_FROM_EMAIL=Diário de Obras PROINFRA <ddo@ufsm.br>
+EMAIL_HOST_USER=copaproinfra@ufsm.br
+EMAIL_HOST_PASSWORD=sua_senha_de_app_16_digitos
+DEFAULT_FROM_EMAIL=Diário de Obras PROINFRA <copaproinfra@ufsm.br>
 
 # ── Celery ───────────────────────────────────────────────────────────────
 CELERY_BROKER_URL=redis://redis:6379/0
@@ -239,6 +239,41 @@ MAX_UPLOAD_SIZE_MB=50
 ```
 
 ---
+
+### 📧 Configuração de E-mail Institucional (Google Workspace / Gmail UFSM)
+
+Os endereços de e-mail institucionais `@ufsm.br` (como `copaproinfra@ufsm.br`) são hospedados na plataforma **Google Workspace**. Por segurança, o Google exige autenticação via **Senha de App** para envio de e-mails automatizados via protocolo SMTP.
+
+#### Passo a Passo para Gerar a Senha de App:
+
+1. **Acesse a Conta Google do E-mail Institucional:**
+   - Faça login com a conta remetente (ex: `copaproinfra@ufsm.br`) em [https://myaccount.google.com/](https://myaccount.google.com/).
+2. **Ative a Verificação em Duas Etapas (2FA):**
+   - Acesse **Segurança** no menu lateral.
+   - Certifique-se de que a **Verificação em duas etapas** está **Ativada**. (O Google só permite gerar senhas de app com 2FA ativo).
+3. **Crie a Senha de App:**
+   - Acesse diretamente: [https://myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords)
+   - No campo **Nome do app**, digite: `DDO PROINFRA UFSM` (ou nome de sua preferência).
+   - Clique em **Criar**.
+   - O Google gerará uma senha de 16 caracteres (ex: `abcd efgh ijkl mnop`).
+4. **Preencha o `.env` do Servidor:**
+   - No arquivo `.env` na raiz do projeto:
+     ```dotenv
+     EMAIL_HOST=smtp.gmail.com
+     EMAIL_PORT=587
+     EMAIL_USE_TLS=True
+     EMAIL_HOST_USER=copaproinfra@ufsm.br
+     EMAIL_HOST_PASSWORD=abcdefghijklmnop
+     DEFAULT_FROM_EMAIL=Diário de Obras PROINFRA <copaproinfra@ufsm.br>
+     ```
+     *(Dica: remova os espaços da senha gerada).*
+5. **Reinicie os Serviços de E-mail:**
+   ```bash
+   make restart-be
+   # ou: docker compose restart backend celery celery-beat
+   ```
+6. **Gerenciamento Global no Painel:**
+   - Superadministradores PROINFRA podem ativar/desativar notificações por e-mail e ajustar os prazos de alerta em tempo real através do menu **Configurações** (`http://localhost:6005/admin/configuracoes`).
 
 ---
 

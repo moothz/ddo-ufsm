@@ -70,6 +70,28 @@ class Usuario(AbstractBaseUser, PermissionsMixin):
     notif_nova_medicao = models.BooleanField(default=True)
     notif_novo_diario = models.BooleanField(default=True)
 
+    cpf = models.CharField(
+        max_length=11,
+        unique=True,
+        null=True,
+        blank=True,
+        verbose_name='CPF',
+        help_text='11 dígitos numéricos do CPF do usuário'
+    )
+    empresa_vinculada = models.ForeignKey(
+        'Empresa',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='membros',
+        verbose_name='Empresa Vinculada'
+    )
+    cargo = models.CharField(
+        max_length=100,
+        blank=True,
+        verbose_name='Cargo/Função'
+    )
+
     criado_em = models.DateTimeField(auto_now_add=True)
     atualizado_em = models.DateTimeField(auto_now=True)
 
@@ -94,6 +116,16 @@ class Usuario(AbstractBaseUser, PermissionsMixin):
     def is_active(self, value):
         self.ativo = bool(value)
 
+    @property
+    def empresa(self):
+        try:
+            return self.empresa_perfil
+        except Exception:
+            pass
+        if self.empresa_vinculada_id:
+            return self.empresa_vinculada
+        raise AttributeError(f"Usuário {self.nome} não possui empresa associada.")
+
 
 class Engenheiro(models.Model):
     usuario = models.OneToOneField(
@@ -107,6 +139,12 @@ class Engenheiro(models.Model):
         unique=True,
         verbose_name='SIAPE',
         help_text='Matrícula SIAPE do Engenheiro (utilizado para login)'
+    )
+    cargo = models.CharField(
+        max_length=100,
+        blank=True,
+        verbose_name='Cargo/Função',
+        help_text='Ex: Engenheiro Civil, Arquiteto, Técnico em Edificações'
     )
     criado_em = models.DateTimeField(auto_now_add=True)
     atualizado_em = models.DateTimeField(auto_now=True)
@@ -124,7 +162,7 @@ class Empresa(models.Model):
     usuario = models.OneToOneField(
         Usuario,
         on_delete=models.CASCADE,
-        related_name='empresa',
+        related_name='empresa_perfil',
         verbose_name='Usuário'
     )
     cnpj = models.CharField(

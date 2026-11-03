@@ -5,10 +5,10 @@
         <q-btn flat round icon="arrow_back" color="primary" to="/admin/engenheiros" />
         <div>
           <h1 class="text-h5 text-weight-bold text-primary q-ma-none">
-            {{ isEdit ? 'Editar Engenheiro' : 'Cadastrar Novo Engenheiro' }}
+            {{ isEdit ? 'Editar Profissional Fiscal' : 'Cadastrar Novo Profissional' }}
           </h1>
           <div class="text-caption text-grey-7">
-            {{ isEdit ? `Atualização dos dados do fiscal ${form.nome}` : 'Informe os dados do engenheiro para acesso ao sistema' }}
+            {{ isEdit ? `Atualização dos dados do fiscal ${form.nome}` : 'Informe os dados do profissional para acesso ao sistema' }}
           </div>
         </div>
       </div>
@@ -20,7 +20,7 @@
           <q-card-section>
             <div class="text-subtitle1 text-weight-bold text-primary row items-center q-gutter-sm">
               <q-icon name="engineering" size="22px" />
-              <span>Dados do Engenheiro</span>
+              <span>Dados do Profissional</span>
             </div>
           </q-card-section>
 
@@ -34,9 +34,19 @@
                 outlined
                 dense
                 lazy-rules
-                :rules="[val => !!val || 'Informe o nome do engenheiro']"
+                :rules="[val => !!val || 'Informe o nome do profissional']"
               >
                 <template v-slot:prepend><q-icon name="person" /></template>
+              </q-input>
+
+              <q-input
+                v-model="form.cargo"
+                label="Cargo / Função"
+                outlined
+                dense
+                placeholder="Ex: Engenheiro Civil, Arquiteto, Técnico em Edificações"
+              >
+                <template v-slot:prepend><q-icon name="work" /></template>
               </q-input>
 
               <q-input
@@ -78,7 +88,7 @@
 
               <q-toggle
                 v-model="form.ativo"
-                label="Engenheiro Ativo no Sistema"
+                label="Profissional Ativo no Sistema"
                 color="positive"
               />
 
@@ -88,7 +98,7 @@
                   type="submit"
                   color="primary"
                   icon="save"
-                  :label="isEdit ? 'Salvar Alterações' : 'Cadastrar Engenheiro'"
+                  :label="isEdit ? 'Salvar Alterações' : 'Cadastrar Profissional'"
                   unelevated
                   no-caps
                   :loading="saving"
@@ -117,6 +127,7 @@ const saving = ref(false)
 
 const form = reactive({
   nome: '',
+  cargo: '',
   siape: '',
   email: '',
   senha: '',
@@ -129,12 +140,13 @@ async function carregarEngenheiro() {
     const res = await apiService.getEngenheiro(route.params.id)
     const eng = res.data
     form.nome = eng.nome || ''
+    form.cargo = eng.cargo || ''
     form.siape = eng.siape || ''
     form.email = eng.email || ''
     form.senha = ''
     form.ativo = eng.ativo ?? true
   } catch (e) {
-    $q.notify({ type: 'negative', message: 'Erro ao carregar dados do engenheiro.' })
+    $q.notify({ type: 'negative', message: 'Erro ao carregar dados do fiscal.' })
   }
 }
 
@@ -143,6 +155,7 @@ async function salvarEngenheiro() {
   try {
     const payload = {
       nome: form.nome,
+      cargo: form.cargo || '',
       siape: form.siape,
       email: form.email || null,
       ativo: form.ativo,
@@ -154,10 +167,10 @@ async function salvarEngenheiro() {
 
     if (isEdit.value) {
       await apiService.updateEngenheiro(route.params.id, payload)
-      $q.notify({ type: 'positive', message: 'Engenheiro atualizado com sucesso!' })
+      $q.notify({ type: 'positive', message: 'Dados do fiscal atualizados com sucesso!' })
     } else {
       await apiService.createEngenheiro(payload)
-      $q.notify({ type: 'positive', message: 'Engenheiro cadastrado com sucesso!' })
+      $q.notify({ type: 'positive', message: 'Profissional cadastrado com sucesso!' })
     }
 
     router.push('/admin/engenheiros')

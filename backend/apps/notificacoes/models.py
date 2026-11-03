@@ -69,3 +69,42 @@ class Notificacao(models.Model):
 
     def __str__(self):
         return f"[{'Lida' if self.lida else 'Não Lida'}] {self.titulo} para {self.destinatario.nome}"
+
+
+class ConfiguracaoSistema(models.Model):
+    email_notificacoes_ativas = models.BooleanField(
+        default=True,
+        verbose_name='Envio de E-mails Ativo',
+        help_text='Ativa ou pausa todos os disparos de e-mail do sistema'
+    )
+    email_cadastro_empresa_ativo = models.BooleanField(
+        default=True,
+        verbose_name='E-mail de Boas-vindas da Empresa',
+        help_text='Envia e-mail informando credenciais (CNPJ e senha) ao cadastrar empresa'
+    )
+    email_alerta_diarios_ativo = models.BooleanField(
+        default=True,
+        verbose_name='Alerta Periódico de Diários Atrasados',
+        help_text='Envia e-mails semanais e por limiar para empresas e fiscais'
+    )
+    limiar_alerta_padrao_dias = models.IntegerField(
+        default=5,
+        verbose_name='Limiar Padrão sem Diário (dias)'
+    )
+    copa_email_remetente = models.EmailField(
+        default='copaproinfra@ufsm.br',
+        verbose_name='E-mail Remetente COPA'
+    )
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Configuração do Sistema'
+        verbose_name_plural = 'Configurações do Sistema'
+
+    @classmethod
+    def get_solo(cls):
+        obj, _ = cls.objects.get_or_create(id=1)
+        return obj
+
+    def __str__(self):
+        return f"Configurações Gerais (E-mails: {'Ativos' if self.email_notificacoes_ativas else 'Inativos'})"

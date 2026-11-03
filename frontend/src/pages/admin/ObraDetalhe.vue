@@ -182,13 +182,39 @@
         </q-card>
       </div>
 
-      <!-- Coluna Direita: Engenheiros Fiscais Vinculados -->
+      <!-- Coluna Direita: Gestor do Contrato e Fiscais Vinculados -->
       <div class="col-12 col-md-6">
+        <!-- Card Gestor do Contrato -->
+        <q-card class="card-rounded shadow-1 q-mb-md">
+          <q-card-section>
+            <div class="text-subtitle1 text-weight-bold text-primary row items-center q-gutter-sm">
+              <q-icon name="manage_accounts" size="22px" />
+              <span>Gestor do Contrato</span>
+            </div>
+          </q-card-section>
+          <q-separator />
+          <q-card-section class="q-py-sm">
+            <div v-if="obra.gestor_contrato_detalhes" class="row items-center q-gutter-md">
+              <q-avatar color="blue-1" text-color="primary" icon="person" />
+              <div>
+                <div class="text-weight-bold text-dark">{{ obra.gestor_contrato_detalhes.nome }}</div>
+                <div class="text-caption text-grey-7">
+                  {{ obra.gestor_contrato_detalhes.cargo ? `${obra.gestor_contrato_detalhes.cargo} • ` : '' }}SIAPE: {{ obra.gestor_contrato_detalhes.siape }} • {{ obra.gestor_contrato_detalhes.email || 'Sem e-mail' }}
+                </div>
+              </div>
+            </div>
+            <div v-else class="text-caption text-grey-6 text-italic">
+              Nenhum gestor de contrato designado.
+            </div>
+          </q-card-section>
+        </q-card>
+
+        <!-- Card Fiscais Vinculados -->
         <q-card class="card-rounded shadow-1">
           <q-card-section class="row justify-between items-center">
             <div class="text-subtitle1 text-weight-bold text-primary row items-center q-gutter-sm">
               <q-icon name="engineering" size="22px" />
-              <span>Engenheiros Fiscais Vinculados</span>
+              <span>Fiscais Vinculados</span>
             </div>
             <q-btn
               color="primary"
@@ -210,7 +236,9 @@
                 </q-item-section>
                 <q-item-section>
                   <q-item-label class="text-weight-bold">{{ eng.nome }}</q-item-label>
-                  <q-item-label caption>SIAPE: {{ eng.siape }} | {{ eng.email || 'Sem e-mail' }}</q-item-label>
+                  <q-item-label caption>
+                    {{ eng.cargo ? `${eng.cargo} • ` : '' }}SIAPE: {{ eng.siape }} | {{ eng.email || 'Sem e-mail' }}
+                  </q-item-label>
                 </q-item-section>
                 <q-item-section side>
                   <q-btn
@@ -221,7 +249,7 @@
                     icon="person_remove"
                     @click="desvincularEngenheiro(eng)"
                   >
-                    <q-tooltip>Desvincular Engenheiro</q-tooltip>
+                    <q-tooltip>Desvincular Fiscal</q-tooltip>
                   </q-btn>
                 </q-item-section>
               </q-item>
@@ -229,7 +257,7 @@
 
             <div v-else class="text-center text-grey-7 q-pa-lg">
               <q-icon name="group_off" size="48px" color="grey-5" class="q-mb-sm" />
-              <div>Nenhum engenheiro fiscal vinculado a esta obra no momento.</div>
+              <div>Nenhum fiscal vinculado a esta obra no momento.</div>
             </div>
           </q-card-section>
         </q-card>

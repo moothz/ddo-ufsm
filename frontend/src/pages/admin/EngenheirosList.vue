@@ -2,13 +2,13 @@
   <q-page class="q-pa-md q-pa-md-lg">
     <div class="row justify-between items-center q-mb-lg">
       <div>
-        <h1 class="text-h5 text-weight-bold text-primary q-ma-none">Engenheiros Fiscais</h1>
-        <div class="text-caption text-grey-7">Gestão de engenheiros e fiscais da PROINFRA</div>
+        <h1 class="text-h5 text-weight-bold text-primary q-ma-none">Fiscais</h1>
+        <div class="text-caption text-grey-7">Gestão de profissionais fiscais da PROINFRA</div>
       </div>
       <q-btn
         color="primary"
         icon="add"
-        label="Novo Engenheiro"
+        label="+ Novo profissional"
         unelevated
         no-caps
         to="/admin/engenheiros/novo"
@@ -24,7 +24,7 @@
               v-model="filtroTexto"
               dense
               outlined
-              placeholder="Buscar por nome, SIAPE ou e-mail..."
+              placeholder="Buscar por nome, cargo, SIAPE ou e-mail..."
               clearable
             >
               <template v-slot:prepend><q-icon name="search" /></template>
@@ -44,8 +44,9 @@
         :columns="columns"
         row-key="id"
         :loading="loading"
-        no-data-label="Nenhum engenheiro encontrado."
-        :pagination="{ rowsPerPage: 15 }"
+        no-data-label="Nenhum fiscal encontrado."
+        :pagination="pagination"
+        :rows-per-page-options="[20, 50, 100, 0]"
         class="no-shadow"
       >
         <!-- Status Ativo -->
@@ -104,9 +105,11 @@ const $q = useQuasar()
 const loading = ref(false)
 const engenheiros = ref([])
 const filtroTexto = ref('')
+const pagination = ref({ rowsPerPage: 20 })
 
 const columns = [
   { name: 'nome', label: 'Nome Completo', field: 'nome', align: 'left', sortable: true },
+  { name: 'cargo', label: 'Cargo / Função', field: row => row.cargo || '-', align: 'left', sortable: true },
   { name: 'siape', label: 'Matrícula SIAPE', field: 'siape', align: 'left', sortable: true },
   { name: 'email', label: 'E-mail', field: 'email', align: 'left', sortable: true },
   { name: 'ativo', label: 'Status', field: 'ativo', align: 'center', sortable: true },
@@ -118,6 +121,7 @@ const engenheirosFiltrados = computed(() => {
   const q = filtroTexto.value.toLowerCase()
   return engenheiros.value.filter(e =>
     (e.nome && e.nome.toLowerCase().includes(q)) ||
+    (e.cargo && e.cargo.toLowerCase().includes(q)) ||
     (e.siape && e.siape.toLowerCase().includes(q)) ||
     (e.email && e.email.toLowerCase().includes(q))
   )
@@ -126,10 +130,10 @@ const engenheirosFiltrados = computed(() => {
 async function carregarEngenheiros() {
   loading.value = true
   try {
-    const res = await apiService.getEngenheiros()
+    const res = await apiService.getEngenheiros({ page_size: 200 })
     engenheiros.value = res.data.results || res.data
   } catch (e) {
-    $q.notify({ type: 'negative', message: 'Erro ao carregar lista de engenheiros.' })
+    $q.notify({ type: 'negative', message: 'Erro ao carregar lista de fiscais.' })
   } finally {
     loading.value = false
   }
@@ -141,29 +145,29 @@ async function toggleAtivo(eng) {
     eng.ativo = res.data.ativo
     $q.notify({
       type: 'positive',
-      message: res.data.mensagem || `Engenheiro ${eng.ativo ? 'ativado' : 'desativado'} com sucesso.`,
+      message: res.data.mensagem || `Fiscal ${eng.ativo ? 'ativado' : 'desativado'} com sucesso.`,
     })
   } catch (e) {
-    $q.notify({ type: 'negative', message: 'Erro ao alterar status do engenheiro.' })
+    $q.notify({ type: 'negative', message: 'Erro ao alterar status do fiscal.' })
   }
 }
 
 function confirmarExclusao(eng) {
   $q.dialog({
-    title: 'Excluir Engenheiro',
-    message: `Tem certeza que deseja excluir o cadastro do engenheiro ${eng.nome} (SIAPE: ${eng.siape})?`,
+    title: 'Excluir Fiscal',
+    message: `Tem certeza que deseja excluir o cadastro do profissional ${eng.nome} (SIAPE: ${eng.siape})?`,
     cancel: { label: 'Cancelar', flat: true },
     ok: { label: 'Excluir', color: 'negative' },
     persistent: true,
   }).onOk(async () => {
     try {
       await apiService.deleteEngenheiro(eng.id)
-      $q.notify({ type: 'positive', message: 'Engenheiro excluído com sucesso.' })
+      $q.notify({ type: 'positive', message: 'Fiscal excluído com sucesso.' })
       carregarEngenheiros()
     } catch (e) {
       $q.notify({
         type: 'negative',
-        message: e.response?.data?.detail || 'Erro ao excluir engenheiro.',
+        message: e.response?.data?.detail || 'Erro ao excluir fiscal.',
       })
     }
   })

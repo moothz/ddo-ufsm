@@ -19,7 +19,10 @@
           <q-card-section>
             <div class="row justify-between items-center q-mb-sm">
               <div class="row items-center q-gutter-sm">
-                <span class="text-h6 text-weight-bold text-primary">[{{ obra.id_obra }}] {{ obra.nome || 'Obra UFSM' }}</span>
+                <q-badge color="primary" class="text-subtitle2 q-px-sm q-py-xs">
+                  {{ obra.numero_contrato ? `Contrato nº ${obra.numero_contrato}` : `Obra ${obra.id_obra}` }}
+                </q-badge>
+                <span class="text-h6 text-weight-bold text-primary">{{ obra.nome || 'Obra UFSM' }}</span>
               </div>
               <q-chip :color="getStatusColor(obra.status)" text-color="white" dense class="text-weight-bold">
                 {{ obra.status_display || obra.status }}
@@ -134,11 +137,28 @@
           </q-card-section>
         </q-card>
 
-        <!-- Card de Engenheiros Fiscais Vinculados -->
+        <!-- Card do Gestor do Contrato -->
+        <q-card v-if="obra.gestor_contrato_detalhes" class="shadow-1 card-rounded q-mb-md bg-white">
+          <q-card-section>
+            <div class="row items-center q-gutter-sm q-mb-sm">
+              <q-icon name="supervisor_account" size="22px" color="primary" />
+              <div class="text-subtitle2 text-weight-bold text-primary">Gestor do Contrato</div>
+            </div>
+            <div class="q-pl-xs">
+              <div class="text-weight-bold text-dark">{{ obra.gestor_contrato_detalhes.nome }}</div>
+              <div class="text-caption text-grey-7">
+                <span v-if="obra.gestor_contrato_detalhes.cargo" class="text-primary text-weight-medium">{{ obra.gestor_contrato_detalhes.cargo }} • </span>
+                SIAPE: {{ obra.gestor_contrato_detalhes.siape }}
+              </div>
+            </div>
+          </q-card-section>
+        </q-card>
+
+        <!-- Card de Fiscais Vinculados -->
         <q-card class="shadow-1 card-rounded q-mb-md bg-white">
           <q-card-section>
             <div class="row items-center justify-between q-mb-sm">
-              <div class="text-subtitle2 text-weight-bold text-primary">Engenheiros Fiscais Vinculados</div>
+              <div class="text-subtitle2 text-weight-bold text-primary">Fiscais Vinculados</div>
               <q-badge color="primary" outline>{{ (obra.engenheiros_vinculados || []).length }}</q-badge>
             </div>
 
@@ -146,7 +166,7 @@
               v-if="!obra.engenheiros_vinculados || obra.engenheiros_vinculados.length === 0"
               class="text-caption text-grey-6 q-py-sm"
             >
-              Nenhum engenheiro fiscal vinculado informado.
+              Nenhum fiscal vinculado informado.
             </div>
             <q-list v-else dense separator>
               <q-item
@@ -159,7 +179,10 @@
                 </q-item-section>
                 <q-item-section>
                   <q-item-label class="text-weight-bold text-dark">{{ eng.nome }}</q-item-label>
-                  <q-item-label caption>SIAPE: {{ eng.siape }}</q-item-label>
+                  <q-item-label caption>
+                    <span v-if="eng.cargo" class="text-primary text-weight-medium">{{ eng.cargo }} • </span>
+                    SIAPE: {{ eng.siape }}
+                  </q-item-label>
                 </q-item-section>
               </q-item>
             </q-list>

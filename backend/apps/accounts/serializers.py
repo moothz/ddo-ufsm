@@ -158,6 +158,7 @@ class EngenheiroSerializer(serializers.ModelSerializer):
             'id',
             'usuario_id',
             'siape',
+            'cargo',
             'nome',
             'email',
             'ativo',
@@ -218,6 +219,8 @@ class EngenheiroSerializer(serializers.ModelSerializer):
             usuario.save()
 
             instance.siape = siape
+            if 'cargo' in validated_data:
+                instance.cargo = validated_data['cargo']
             instance.save()
             return instance
 
@@ -271,14 +274,78 @@ class EmpresaSerializer(serializers.ModelSerializer):
                 tipo='empresa',
                 ativo=usuario_data.get('ativo', True)
             )
-            if senha:
-                usuario.set_password(senha)
-            else:
-                usuario.set_unusable_password()
+            senha_usada = senha or '123456'
+            usuario.set_password(senha_usada)
             usuario.save()
 
             empresa = Empresa.objects.create(usuario=usuario, **validated_data)
+
+            # Disparar e-mail de boas-vindas se houver e-mail cadastrado
+            if usuario.email:
+                try:
+                    from apps.notificacoes.tasks import enviar_email_boas_vindas_empresa
+                    enviar_email_boas_vindas_empresa.delay(empresa.id, senha_usada)
+                except Exception:
+                    pass
+
             return empresa
+
+
+class EmpresaMembroSerializer(serializers.ModelSerializer):
+    senha = serializers.CharField(write_only=True, required=False, allow_blank=True, min_length=6)
+    cpf = serializers.CharField(max_length=20)
+
+    class Meta:
+        model = Usuario
+        fields = [
+            'id',
+            'nome',
+            'cpf',
+            'email',
+            'cargo',
+            'ativo',
+            'senha',
+            'criado_em',
+        ]
+        read_only_fields = ['id', 'criado_em']
+
+    def validate_cpf(self, value):
+        if not value:
+            raise serializers.ValidationError('O CPF é obrigatório.')
+        cpf_clean = re.sub(r'\D', '', str(value))
+        if len(cpf_clean) != 11:
+            raise serializers.ValidationError('O CPF deve conter exatamente 11 dígitos.')
+        qs = Usuario.objects.filter(cpf=cpf_clean)
+        if self.instance:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise serializers.ValidationError('Já existe um usuário cadastrado com este CPF.')
+        return cpf_clean
+
+    def create(self, validated_data):
+        senha = validated_data.pop('senha', None) or '123456'
+        empresa = self.context.get('empresa')
+        cpf = validated_data['cpf']
+        email = validated_data.get('email') or None
+
+        usuario = Usuario(
+            username=f"cpf_{cpf}",
+            tipo='empresa',
+            empresa_vinculada=empresa,
+            **validated_data
+        )
+        usuario.set_password(senha)
+        usuario.save()
+        return usuario
+
+    def update(self, instance, validated_data):
+        senha = validated_data.pop('senha', None)
+        if senha:
+            instance.set_password(senha)
+        for attr, val in validated_data.items():
+            setattr(instance, attr, val)
+        instance.save()
+        return instance
 
     def update(self, instance, validated_data):
         usuario_data = validated_data.pop('usuario', {})

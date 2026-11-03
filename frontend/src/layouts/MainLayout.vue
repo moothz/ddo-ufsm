@@ -134,12 +134,17 @@
 
           <q-item clickable v-ripple to="/admin/engenheiros" active-class="text-primary bg-blue-1">
             <q-item-section avatar><q-icon name="engineering" /></q-item-section>
-            <q-item-section>Engenheiros</q-item-section>
+            <q-item-section>Fiscais</q-item-section>
           </q-item>
 
           <q-item clickable v-ripple to="/admin/empresas" active-class="text-primary bg-blue-1">
             <q-item-section avatar><q-icon name="business" /></q-item-section>
             <q-item-section>Empresas</q-item-section>
+          </q-item>
+
+          <q-item clickable v-ripple to="/admin/configuracoes" active-class="text-primary bg-blue-1">
+            <q-item-section avatar><q-icon name="settings" /></q-item-section>
+            <q-item-section>Configurações</q-item-section>
           </q-item>
 
           <q-item clickable v-ripple to="/admin/auditoria" active-class="text-primary bg-blue-1">
@@ -176,6 +181,11 @@
           <q-item clickable v-ripple to="/empresa/colaboradores" active-class="text-primary bg-blue-1">
             <q-item-section avatar><q-icon name="people" /></q-item-section>
             <q-item-section>Funcionários</q-item-section>
+          </q-item>
+
+          <q-item clickable v-ripple to="/empresa/equipe" active-class="text-primary bg-blue-1">
+            <q-item-section avatar><q-icon name="badge" /></q-item-section>
+            <q-item-section>Equipe / Acessos</q-item-section>
           </q-item>
         </template>
 

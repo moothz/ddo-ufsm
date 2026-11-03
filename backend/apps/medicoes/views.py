@@ -1,6 +1,6 @@
 from django.conf import settings
 from django.utils import timezone
-from rest_framework import viewsets, permissions, status
+from rest_framework import viewsets, permissions, status, serializers
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -69,6 +69,48 @@ class MedicaoViewSet(viewsets.ModelViewSet):
             empresa = obra.empresa
         else:
             raise PermissionDenied('Apenas a empresa contratada ou o PROINFRA podem criar medições.')
+
+        data_inicio = serializer.validated_data.get('data_inicio')
+        data_fim = serializer.validated_data.get('data_fim')
+
+        if not data_inicio or not data_fim:
+            raise serializers.ValidationError({
+                'erro': 'Informe as datas de início e fim do período para cadastrar a medição.'
+            })
+
+        if data_inicio > data_fim:
+            raise serializers.ValidationError({
+                'erro': 'A data de início do período não pode ser posterior à data de término.'
+            })
+
+        from apps.diarios.models import Diario
+        from apps.vistorias.models import Vistoria
+
+        tem_diario = Diario.objects.filter(
+            obra=obra,
+            data_publicacao__date__gte=data_inicio,
+            data_publicacao__date__lte=data_fim
+        ).exists()
+
+        if not tem_diario:
+            dt_ini = data_inicio.strftime('%d/%m/%Y')
+            dt_fim = data_fim.strftime('%d/%m/%Y')
+            raise serializers.ValidationError({
+                'erro': f'Não é possível iniciar a medição: nenhum diário de obra foi localizado no período de {dt_ini} a {dt_fim}. Cadastre os diários de obra antes de lançar a medição.'
+            })
+
+        tem_vistoria = Vistoria.objects.filter(
+            obra=obra,
+            data_vistoria__date__gte=data_inicio,
+            data_vistoria__date__lte=data_fim
+        ).exists()
+
+        if not tem_vistoria:
+            dt_ini = data_inicio.strftime('%d/%m/%Y')
+            dt_fim = data_fim.strftime('%d/%m/%Y')
+            raise serializers.ValidationError({
+                'erro': f'Não é possível iniciar a medição: nenhuma vistoria fiscal foi localizada no período de {dt_ini} a {dt_fim}. Os fiscais precisam cadastrar ao menos uma vistoria no período.'
+            })
 
         serializer.save(empresa=empresa, status=Medicao.STATUS_RASCUNHO)
 

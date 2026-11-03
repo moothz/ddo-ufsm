@@ -10,6 +10,9 @@ from apps.obras.models import Obra
 from apps.orcamentos.models import Orcamento, ItemOrcamento
 from apps.medicoes.models import Medicao, ItemMedicao
 
+from apps.diarios.models import Diario
+from apps.vistorias.models import Vistoria
+
 User = get_user_model()
 
 
@@ -46,7 +49,7 @@ class MedicaoPeriodoETestesRelatorio(TestCase):
             nome='Obra Teste Medição',
             empresa=self.empresa,
             valor_contrato=Decimal('100000.00'),
-            area_total=Decimal('500.00')
+            quantidade=Decimal('500.00')
         )
         self.obra.engenheiros.add(self.engenheiro)
 
@@ -65,6 +68,42 @@ class MedicaoPeriodoETestesRelatorio(TestCase):
             eh_item_pai=False,
             ordem=1
         )
+
+        # Diário e Vistoria no período
+        from django.utils import timezone
+        d1 = Diario.objects.create(
+            obra=self.obra,
+            empresa=self.empresa,
+            descricao='Execução de serviços no período'
+        )
+        d1.data_publicacao = timezone.make_aware(datetime.datetime(2026, 5, 10, 10, 0))
+        d1.save(update_fields=['data_publicacao'])
+
+        v1 = Vistoria.objects.create(
+            obra=self.obra,
+            engenheiro=self.engenheiro,
+            descricao='Vistoria no período'
+        )
+        v1.data_vistoria = timezone.make_aware(datetime.datetime(2026, 5, 15, 14, 0))
+        v1.save(update_fields=['data_vistoria'])
+
+    def test_bloqueio_medicao_sem_diario_ou_vistoria(self):
+        self.client.force_authenticate(user=self.user_empresa)
+        # Período sem diário nem vistoria (junho/2026)
+        payload = {
+            'obra': self.obra.id,
+            'data_inicio': '2026-06-01',
+            'data_fim': '2026-06-30',
+            'itens_dados': [
+                {
+                    'item_orcamento': self.item_orc.id,
+                    'quantidade': '10.0000'
+                }
+            ]
+        }
+        res = self.client.post('/api/v1/medicoes/', payload, format='json')
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('nenhum diário de obra foi localizado', str(res.data))
 
     def test_criar_medicao_com_periodo(self):
         self.client.force_authenticate(user=self.user_empresa)

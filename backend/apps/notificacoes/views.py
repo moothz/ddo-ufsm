@@ -46,3 +46,29 @@ class NotificacaoViewSet(viewsets.ReadOnlyModelViewSet):
         return Response({
             'total_nao_lidas': total
         })
+
+
+from rest_framework.views import APIView
+from apps.accounts.permissions import IsProinfra
+from .models import ConfiguracaoSistema
+from .serializers import ConfiguracaoSistemaSerializer
+
+
+class ConfiguracaoSistemaView(APIView):
+    """
+    Obtém e atualiza as configurações gerais do sistema (disparos de e-mail e limiares).
+    Exclusivo para administradores PROINFRA.
+    """
+    permission_classes = [permissions.IsAuthenticated, IsProinfra]
+
+    def get(self, request):
+        config = ConfiguracaoSistema.get_solo()
+        serializer = ConfiguracaoSistemaSerializer(config)
+        return Response(serializer.data)
+
+    def patch(self, request):
+        config = ConfiguracaoSistema.get_solo()
+        serializer = ConfiguracaoSistemaSerializer(config, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)

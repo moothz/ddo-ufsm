@@ -50,7 +50,7 @@
             <q-icon name="engineering" size="26px" color="primary" />
             <div>
               <div class="text-subtitle1 text-weight-bold text-primary">
-                Engenheiros Fiscais Vinculados à Obra
+                Fiscais Vinculados à Obra
               </div>
               <div class="text-caption text-grey-7">
                 Servidores técnicos da PROINFRA/UFSM responsáveis pelo acompanhamento e fiscalização deste contrato
@@ -351,26 +351,36 @@
       </q-table>
     </q-card>
 
-    <!-- Card Resumo de Engenheiros Fiscais Vinculados -->
+    <!-- Card Resumo de Fiscais Vinculados -->
     <q-card class="card-rounded shadow-1 bg-white q-mb-lg">
       <q-card-section class="row justify-between items-center">
         <div class="row items-center q-gutter-sm">
           <q-icon name="engineering" size="22px" color="primary" />
           <div>
-            <div class="text-subtitle1 text-weight-bold text-primary">Engenheiros Fiscais Vinculados</div>
+            <div class="text-subtitle1 text-weight-bold text-primary">Fiscais Vinculados</div>
             <div class="text-caption text-grey-7">Responsáveis técnicos pela fiscalização da obra</div>
           </div>
         </div>
         <q-btn
           flat
           color="primary"
-          label="Ver Aba de Engenheiros"
+          label="Ver Aba de Fiscais"
           icon-right="open_in_new"
           no-caps
           @click="abaAtiva = 'engenheiros'"
         />
       </q-card-section>
       <q-separator />
+      <q-card-section v-if="dashboard.gestor_contrato_detalhes" class="bg-blue-1 q-py-sm">
+        <div class="row items-center q-gutter-sm">
+          <q-icon name="manage_accounts" color="primary" size="20px" />
+          <span class="text-weight-bold text-primary">Gestor do Contrato:</span>
+          <span>{{ dashboard.gestor_contrato_detalhes.nome }}</span>
+          <span v-if="dashboard.gestor_contrato_detalhes.cargo" class="text-caption text-grey-7">({{ dashboard.gestor_contrato_detalhes.cargo }})</span>
+          <span class="text-caption text-grey-7">• SIAPE: {{ dashboard.gestor_contrato_detalhes.siape }}</span>
+        </div>
+      </q-card-section>
+      <q-separator v-if="dashboard.gestor_contrato_detalhes" />
       <q-card-section v-if="dashboard.engenheiros_detalhes && dashboard.engenheiros_detalhes.length > 0">
         <div class="row q-col-gutter-md">
           <div
@@ -382,7 +392,7 @@
               <q-avatar color="primary" text-color="white" icon="engineering" size="38px" class="q-mr-sm" />
               <div class="ellipsis">
                 <div class="text-weight-bold text-primary ellipsis">{{ eng.nome }}</div>
-                <div class="text-caption text-grey-8">SIAPE: {{ eng.siape }}</div>
+                <div class="text-caption text-grey-8">{{ eng.cargo ? `${eng.cargo} • ` : '' }}SIAPE: {{ eng.siape }}</div>
                 <div v-if="eng.email" class="text-caption text-grey-6 ellipsis">{{ eng.email }}</div>
               </div>
             </div>
@@ -390,7 +400,7 @@
         </div>
       </q-card-section>
       <q-card-section v-else class="text-caption text-grey-6">
-        Nenhum engenheiro fiscal vinculado no momento.
+        Nenhum fiscal vinculado no momento.
       </q-card-section>
     </q-card>
     </div>

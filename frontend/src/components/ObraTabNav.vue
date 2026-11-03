@@ -114,7 +114,7 @@ const visibilidade = ref({
 
 const tabsList = [
   { key: 'dashboard', label: 'Dashboard', icon: 'dashboard', segment: 'dashboard' },
-  { key: 'engenheiros', label: 'Engenheiros', icon: 'engineering', segment: 'dashboard?tab=engenheiros' },
+  { key: 'engenheiros', label: 'Fiscais', icon: 'engineering', segment: 'dashboard?tab=engenheiros' },
   { key: 'diarios', label: 'Diários', icon: 'menu_book', segment: 'diarios' },
   { key: 'medicoes', label: 'Medições', icon: 'straighten', segment: 'medicoes' },
   { key: 'orcamento', label: 'Orçamento', icon: 'request_quote', segment: 'orcamento' },

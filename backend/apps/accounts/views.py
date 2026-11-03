@@ -13,6 +13,7 @@ from .serializers import (
     LogoutSerializer,
     EngenheiroSerializer,
     EmpresaSerializer,
+    EmpresaMembroSerializer,
 )
 from .permissions import IsProinfra
 
@@ -54,13 +55,24 @@ class MeView(APIView):
         return Response(UsuarioSerializer(request.user).data)
 
 
+from rest_framework.pagination import PageNumberPagination
+from rest_framework.exceptions import PermissionDenied
+
+
+class StandardResultsSetPagination(PageNumberPagination):
+    page_size = 20
+    page_size_query_param = 'page_size'
+    max_page_size = 500
+
+
 class EngenheiroViewSet(viewsets.ModelViewSet):
     """
-    CRUD de Engenheiros gerenciado exclusivamente por administradores PROINFRA.
+    CRUD de Fiscais / Engenheiros gerenciado exclusivamente por administradores PROINFRA.
     """
     queryset = Engenheiro.objects.select_related('usuario').all()
     serializer_class = EngenheiroSerializer
     permission_classes = [permissions.IsAuthenticated, IsProinfra]
+    pagination_class = StandardResultsSetPagination
 
     @action(detail=True, methods=['post'], url_path='toggle-ativo')
     def toggle_ativo(self, request, pk=None):
@@ -73,7 +85,7 @@ class EngenheiroViewSet(viewsets.ModelViewSet):
             'siape': engenheiro.siape,
             'nome': usuario.nome,
             'ativo': usuario.ativo,
-            'mensagem': f'Engenheiro {"ativado" if usuario.ativo else "desativado"} com sucesso.'
+            'mensagem': f'Fiscal {"ativado" if usuario.ativo else "desativado"} com sucesso.'
         })
 
 
@@ -84,6 +96,7 @@ class EmpresaViewSet(viewsets.ModelViewSet):
     queryset = Empresa.objects.select_related('usuario').all()
     serializer_class = EmpresaSerializer
     permission_classes = [permissions.IsAuthenticated, IsProinfra]
+    pagination_class = StandardResultsSetPagination
 
     @action(detail=True, methods=['post'], url_path='toggle-ativo')
     def toggle_ativo(self, request, pk=None):
@@ -98,3 +111,43 @@ class EmpresaViewSet(viewsets.ModelViewSet):
             'ativo': usuario.ativo,
             'mensagem': f'Empresa {"ativada" if usuario.ativo else "desativada"} com sucesso.'
         })
+
+
+class EmpresaMembroViewSet(viewsets.ModelViewSet):
+    """
+    Gerenciamento de membros da equipe da Empresa contratada (acesso por CPF).
+    """
+    serializer_class = EmpresaMembroSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    pagination_class = StandardResultsSetPagination
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.tipo == 'proinfra':
+            empresa_id = self.request.query_params.get('empresa_id')
+            if empresa_id:
+                return Usuario.objects.filter(empresa_vinculada_id=empresa_id, tipo='empresa')
+            return Usuario.objects.filter(empresa_vinculada__isnull=False, tipo='empresa')
+        if hasattr(user, 'empresa') and user.empresa:
+            return Usuario.objects.filter(empresa_vinculada=user.empresa, tipo='empresa')
+        return Usuario.objects.none()
+
+    def get_serializer_context(self):
+        ctx = super().get_serializer_context()
+        user = self.request.user
+        if hasattr(user, 'empresa'):
+            ctx['empresa'] = user.empresa
+        return ctx
+
+    def perform_create(self, serializer):
+        user = self.request.user
+        if not hasattr(user, 'empresa') or not user.empresa:
+            raise PermissionDenied('Apenas usuários vinculados a empresas podem cadastrar membros.')
+        serializer.save(empresa_vinculada=user.empresa)
+
+    def perform_destroy(self, instance):
+        user = self.request.user
+        if user.tipo != 'proinfra':
+            if not hasattr(user, 'empresa') or instance.empresa_vinculada_id != user.empresa.id:
+                raise PermissionDenied('Você não tem permissão para excluir este usuário.')
+        instance.delete()

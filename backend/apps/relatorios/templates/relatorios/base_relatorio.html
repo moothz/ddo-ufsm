@@ -1,3 +1,4 @@
+{% load relatorio_tags %}
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -235,7 +236,7 @@
         <td class="label">Empresa Contratada:</td>
         <td class="value">{{ obra.empresa.razao_social|default:obra.empresa.usuario.nome }} (CNPJ: {{ obra.cnpj_empresa }})</td>
         <td class="label">Valor Contratado:</td>
-        <td class="value text-bold">R$ {{ obra.valor_contrato|floatformat:2 }}</td>
+        <td class="value text-bold">R$ {{ obra.valor_contrato|moeda_br }}</td>
       </tr>
       <tr>
         <td class="label">Local / Endereço:</td>

@@ -12,8 +12,14 @@ logger = logging.getLogger(__name__)
 def enviar_email_notificacao(usuario_id, assunto, template_name, contexto):
     """Envia email assíncrono para o usuário com template HTML formatado."""
     from apps.accounts.models import Usuario
+    from apps.notificacoes.models import ConfiguracaoSistema
 
     try:
+        config = ConfiguracaoSistema.get_solo()
+        if not config.email_notificacoes_ativas:
+            logger.info("Envio de e-mails globalmente desativado nas configurações do sistema.")
+            return
+
         usuario = Usuario.objects.get(id=usuario_id)
         if not usuario.email:
             logger.info(f"Usuário {usuario_id} não possui e-mail cadastrado.")
@@ -35,10 +41,12 @@ def enviar_email_notificacao(usuario_id, assunto, template_name, contexto):
             html_message = None
             plain_message = contexto.get('mensagem', assunto)
 
+        remetente = config.copa_email_remetente or getattr(settings, 'DEFAULT_FROM_EMAIL', 'copaproinfra@ufsm.br')
+
         send_mail(
             subject=f"[DDO PROINFRA UFSM] {assunto}",
             message=plain_message,
-            from_email=settings.DEFAULT_FROM_EMAIL,
+            from_email=remetente,
             recipient_list=[usuario.email],
             html_message=html_message,
             fail_silently=False,
@@ -46,6 +54,49 @@ def enviar_email_notificacao(usuario_id, assunto, template_name, contexto):
         logger.info(f"E-mail de notificação enviado para {usuario.email}.")
     except Exception as exc:
         logger.error(f"Falha ao enviar e-mail para usuário {usuario_id}: {exc}")
+
+
+@shared_task
+def enviar_email_boas_vindas_empresa(empresa_id, senha):
+    """Envia e-mail de boas-vindas com credenciais para a empresa cadastrada."""
+    from apps.accounts.models import Empresa
+    from apps.notificacoes.models import ConfiguracaoSistema
+
+    try:
+        config = ConfiguracaoSistema.get_solo()
+        if not config.email_notificacoes_ativas or not config.email_cadastro_empresa_ativo:
+            logger.info("Envio de e-mail de boas-vindas desativado nas configurações do sistema.")
+            return
+
+        empresa = Empresa.objects.select_related('usuario').get(id=empresa_id)
+        usuario = empresa.usuario
+        if not usuario.email:
+            return
+
+        remetente = config.copa_email_remetente or getattr(settings, 'DEFAULT_FROM_EMAIL', 'copaproinfra@ufsm.br')
+        assunto = "Acesso ao Sistema de Diário de Obras (DDO UFSM)"
+        mensagem = (
+            f"Prezada empresa {empresa.razao_social or usuario.nome},\n\n"
+            f"Seu cadastro no Sistema de Diário de Obras da PROINFRA UFSM foi concluído com sucesso.\n\n"
+            f"Dados para acesso:\n"
+            f"• Identificador (CNPJ): {empresa.cnpj}\n"
+            f"• Senha inicial: {senha}\n\n"
+            f"Acesse o sistema pelo link: http://{getattr(settings, 'ALLOWED_HOSTS', ['localhost'])[0]}/login\n\n"
+            f"Atenciosamente,\n"
+            f"Coordenação de Obras e Planejamento Ambiental (COPA/PROINFRA)\n"
+            f"Universidade Federal de Santa Maria"
+        )
+
+        send_mail(
+            subject=f"[DDO PROINFRA UFSM] {assunto}",
+            message=mensagem,
+            from_email=remetente,
+            recipient_list=[usuario.email],
+            fail_silently=False,
+        )
+        logger.info(f"E-mail de boas-vindas enviado para {usuario.email}.")
+    except Exception as exc:
+        logger.error(f"Falha ao enviar e-mail de boas-vindas para empresa {empresa_id}: {exc}")
 
 
 @shared_task

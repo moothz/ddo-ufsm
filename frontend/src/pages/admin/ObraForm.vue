@@ -147,11 +147,20 @@
                     label="Unidade *"
                     outlined
                     dense
+                    use-input
+                    new-value-mode="add-unique"
                     emit-value
                     map-options
                     lazy-rules
-                    :rules="[val => !!val || 'Selecione a unidade']"
-                  />
+                    :rules="[val => !!val || 'Selecione ou informe a unidade']"
+                    hint="Digite para criar nova ou selecione"
+                  >
+                    <template v-slot:append>
+                      <q-btn flat round dense icon="add" size="sm" color="primary" @click.stop="promptNovaUnidade">
+                        <q-tooltip>Adicionar nova unidade</q-tooltip>
+                      </q-btn>
+                    </template>
+                  </q-select>
                 </div>
 
                 <div class="col-12 col-sm-6">
@@ -255,20 +264,52 @@
             </q-card-section>
           </q-card>
 
+          <!-- Card Gestor do Contrato -->
+          <q-card class="card-rounded shadow-1 q-mb-lg">
+            <q-card-section>
+              <div class="text-subtitle1 text-weight-bold text-primary row items-center q-gutter-sm">
+                <q-icon name="manage_accounts" size="22px" />
+                <span>Gestor do Contrato</span>
+              </div>
+              <div class="text-caption text-grey-6">Profissional responsável pela gestão do contrato</div>
+            </q-card-section>
+            <q-separator />
+            <q-card-section>
+              <q-select
+                v-model="form.gestor_contrato"
+                :options="engenheirosOptions"
+                label="Selecione o Gestor do Contrato"
+                outlined
+                dense
+                clearable
+                emit-value
+                map-options
+                :loading="loadingEngenheiros"
+              >
+                <template v-slot:no-option>
+                  <q-item>
+                    <q-item-section class="text-grey">Nenhum profissional cadastrado</q-item-section>
+                  </q-item>
+                </template>
+              </q-select>
+            </q-card-section>
+          </q-card>
+
+          <!-- Card Fiscais Vinculados -->
           <q-card class="card-rounded shadow-1">
             <q-card-section>
               <div class="text-subtitle1 text-weight-bold text-primary row items-center q-gutter-sm">
                 <q-icon name="engineering" size="22px" />
-                <span>Engenheiros Fiscais</span>
+                <span>Fiscais</span>
               </div>
-              <div class="text-caption text-grey-6">Engenheiros da PROINFRA vinculados à fiscalização</div>
+              <div class="text-caption text-grey-6">Profissionais fiscais vinculados à fiscalização</div>
             </q-card-section>
             <q-separator />
             <q-card-section>
               <q-select
                 v-model="form.engenheiros"
                 :options="engenheirosOptions"
-                label="Selecione os Engenheiros"
+                label="Selecione os Fiscais"
                 outlined
                 dense
                 multiple
@@ -279,7 +320,7 @@
               >
                 <template v-slot:no-option>
                   <q-item>
-                    <q-item-section class="text-grey">Nenhum engenheiro cadastrado</q-item-section>
+                    <q-item-section class="text-grey">Nenhum fiscal cadastrado</q-item-section>
                   </q-item>
                 </template>
               </q-select>
@@ -330,11 +371,36 @@ const statusOptions = [
   { label: 'Cancelada', value: 'cancelada' },
 ]
 
-const unidadeOptions = [
-  { label: 'un', value: 'un' },
-  { label: 'm²', value: 'm²' },
-  { label: 'hrs', value: 'hrs' },
-]
+const unidadeOptions = ref([
+  'm²',
+  'un',
+  'hrs',
+  'm³',
+  'km',
+  'vb',
+  'cj',
+  'kg',
+])
+
+function promptNovaUnidade() {
+  $q.dialog({
+    title: 'Nova Unidade de Medida',
+    message: 'Informe a sigla da unidade (ex: sc, ton, mes):',
+    prompt: {
+      model: '',
+      type: 'text',
+      isValid: val => !!val && val.trim().length > 0,
+    },
+    cancel: true,
+    persistent: true,
+  }).onOk(val => {
+    const limpo = val.trim()
+    if (limpo && !unidadeOptions.value.includes(limpo)) {
+      unidadeOptions.value.push(limpo)
+    }
+    form.unidade = limpo
+  })
+}
 
 const form = reactive({
   nome: '',
@@ -352,6 +418,7 @@ const form = reactive({
   limiar_alerta_dias: 5,
   status: 'ativa',
   empresa: null,
+  gestor_contrato: null,
   engenheiros: [],
 })
 
@@ -374,14 +441,14 @@ async function carregarEmpresas() {
 async function carregarEngenheiros() {
   loadingEngenheiros.value = true
   try {
-    const res = await apiService.getEngenheiros()
+    const res = await apiService.getEngenheiros({ page_size: 200 })
     const lista = res.data.results || res.data
     engenheirosOptions.value = lista.map(eng => ({
-      label: `${eng.nome} (SIAPE: ${eng.siape})`,
+      label: `${eng.nome} ${eng.cargo ? `(${eng.cargo})` : ''} - SIAPE: ${eng.siape}`,
       value: eng.id,
     }))
   } catch (e) {
-    $q.notify({ type: 'negative', message: 'Erro ao carregar lista de engenheiros.' })
+    $q.notify({ type: 'negative', message: 'Erro ao carregar lista de fiscais.' })
   } finally {
     loadingEngenheiros.value = false
   }
@@ -400,6 +467,9 @@ async function carregarDadosObra() {
     form.endereco = obra.endereco || ''
     form.quantidade = obra.quantidade ?? obra.area_total ?? ''
     form.unidade = obra.unidade || 'm²'
+    if (form.unidade && !unidadeOptions.value.includes(form.unidade)) {
+      unidadeOptions.value.push(form.unidade)
+    }
     form.valor_contrato = obra.valor_contrato || ''
     form.data_inicio = obra.data_inicio || ''
     form.previsao_termino = obra.previsao_termino || ''
@@ -407,6 +477,7 @@ async function carregarDadosObra() {
     form.limiar_alerta_dias = obra.limiar_alerta_dias || 5
     form.status = obra.status || 'ativa'
     form.empresa = obra.empresa || obra.empresa_detalhes?.id || null
+    form.gestor_contrato = obra.gestor_contrato || obra.gestor_contrato_detalhes?.id || null
     form.engenheiros = (obra.engenheiros || obra.engenheiros_detalhes || []).map(eng => typeof eng === 'object' ? eng.id : eng)
   } catch (e) {
     $q.notify({ type: 'negative', message: 'Erro ao carregar dados da obra para edição.' })
@@ -436,6 +507,7 @@ async function salvarObra() {
       limiar_alerta_dias: form.limiar_alerta_dias,
       status: form.status,
       empresa: form.empresa,
+      gestor_contrato: form.gestor_contrato || null,
       engenheiros: form.engenheiros,
     }
 

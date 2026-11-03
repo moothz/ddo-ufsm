@@ -42,13 +42,18 @@
         <q-input
           v-else-if="tipoUsuario === 'empresa'"
           v-model="loginField"
-          label="CNPJ (apenas números)"
+          label="CNPJ ou CPF (apenas números)"
           outlined
           dense
-          mask="##.###.###/####-##"
-          unmasked-value
           lazy-rules
-          :rules="[val => !!val || 'Informe o CNPJ da empresa']"
+          :rules="[
+            val => !!val || 'Informe o CNPJ ou CPF',
+            val => {
+              const digits = val.replace(/\D/g, '')
+              return digits.length === 11 || digits.length === 14 || 'Deve conter 11 (CPF) ou 14 dígitos (CNPJ)'
+            }
+          ]"
+          hint="Digite 14 dígitos para CNPJ ou 11 dígitos para CPF"
         >
           <template v-slot:prepend><q-icon name="business" /></template>
         </q-input>
@@ -118,8 +123,12 @@ watch(tipoUsuario, () => {
 
 async function onSubmit() {
   try {
+    let cleanLogin = loginField.value.trim()
+    if (tipoUsuario.value === 'empresa') {
+      cleanLogin = cleanLogin.replace(/\D/g, '')
+    }
     const payload = {
-      login: loginField.value,
+      login: cleanLogin,
       senha: senha.value,
       tipo: tipoUsuario.value,
     }

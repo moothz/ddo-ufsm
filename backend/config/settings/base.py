@@ -233,12 +233,12 @@ CELERY_BEAT_SCHEDULE = {
 
 # Email configuration
 EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
-EMAIL_HOST = config('EMAIL_HOST', default='smtp.ufsm.br')
+EMAIL_HOST = config('EMAIL_HOST', default='smtp.gmail.com')
 EMAIL_PORT = config('EMAIL_PORT', default=587, cast=int)
 EMAIL_USE_TLS = config('EMAIL_USE_TLS', default=True, cast=bool)
-EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='ddo@ufsm.br')
+EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='copaproinfra@ufsm.br')
 EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
-DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='Diário de Obras PROINFRA <ddo@ufsm.br>')
+DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='Diário de Obras PROINFRA <copaproinfra@ufsm.br>')
 
 # Upload size limits
 MAX_UPLOAD_SIZE_MB = config('MAX_UPLOAD_SIZE_MB', default=50, cast=int)

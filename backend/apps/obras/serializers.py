@@ -13,7 +13,7 @@ class EngenheiroSimplesSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Engenheiro
-        fields = ['id', 'siape', 'nome', 'email', 'ativo']
+        fields = ['id', 'siape', 'cargo', 'nome', 'email', 'ativo']
 
 
 class EmpresaSimplesSerializer(serializers.ModelSerializer):
@@ -30,6 +30,7 @@ class ObraListSerializer(serializers.ModelSerializer):
     empresa_nome = serializers.SerializerMethodField()
     empresa_cnpj = serializers.CharField(source='cnpj_empresa', read_only=True)
     empresa_detalhes = EmpresaSimplesSerializer(source='empresa', read_only=True)
+    gestor_contrato_detalhes = EngenheiroSimplesSerializer(source='gestor_contrato', read_only=True)
     engenheiros_detalhes = EngenheiroSimplesSerializer(source='engenheiros', many=True, read_only=True)
     qtd_engenheiros = serializers.SerializerMethodField()
     percentual_executado = serializers.SerializerMethodField()
@@ -69,6 +70,8 @@ class ObraListSerializer(serializers.ModelSerializer):
             'empresa_nome',
             'empresa_cnpj',
             'empresa_detalhes',
+            'gestor_contrato',
+            'gestor_contrato_detalhes',
             'engenheiros_detalhes',
             'qtd_engenheiros',
             'percentual_executado',
@@ -205,6 +208,7 @@ class ObraListSerializer(serializers.ModelSerializer):
 
 class ObraSerializer(serializers.ModelSerializer):
     empresa_detalhes = EmpresaSimplesSerializer(source='empresa', read_only=True)
+    gestor_contrato_detalhes = EngenheiroSimplesSerializer(source='gestor_contrato', read_only=True)
     engenheiros_detalhes = EngenheiroSimplesSerializer(source='engenheiros', many=True, read_only=True)
     percentual_executado = serializers.SerializerMethodField()
     valor_executado = serializers.SerializerMethodField()
@@ -244,6 +248,8 @@ class ObraSerializer(serializers.ModelSerializer):
             'status',
             'empresa',
             'empresa_detalhes',
+            'gestor_contrato',
+            'gestor_contrato_detalhes',
             'engenheiros',
             'engenheiros_detalhes',
             'limiar_alerta_dias',

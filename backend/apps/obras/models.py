@@ -63,8 +63,7 @@ class Obra(models.Model):
         verbose_name='Quantidade'
     )
     unidade = models.CharField(
-        max_length=10,
-        choices=UNIDADE_CHOICES,
+        max_length=20,
         default=UNIDADE_M2,
         verbose_name='Unidade'
     )
@@ -99,11 +98,19 @@ class Obra(models.Model):
         related_name='obras',
         verbose_name='Empresa Contratada'
     )
+    gestor_contrato = models.ForeignKey(
+        'accounts.Engenheiro',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='obras_gestor',
+        verbose_name='Gestor do Contrato'
+    )
     engenheiros = models.ManyToManyField(
         'accounts.Engenheiro',
         blank=True,
         related_name='obras',
-        verbose_name='Engenheiros Fiscais'
+        verbose_name='Fiscais'
     )
     limiar_alerta_dias = models.IntegerField(
         default=5,

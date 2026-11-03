@@ -1,4 +1,5 @@
 {% extends "relatorios/base_relatorio.html" %}
+{% load relatorio_tags %}
 
 {% block title %}Resumo de Medições — Obra {{ obra.id_obra }}{% endblock %}
 
@@ -38,19 +39,19 @@
     <table style="width: 100%; font-size: 8.5pt;">
       <tr>
         <td class="label">Valor Total do Contrato:</td>
-        <td class="value text-bold">R$ {{ valor_total_orcamento|floatformat:2 }}</td>
+        <td class="value text-bold">R$ {{ valor_total_orcamento|moeda_br }}</td>
         <td class="label">Total Aprovado Geral:</td>
-        <td class="value text-bold" style="color: #198754;">R$ {{ total_aprovado|floatformat:2 }} ({{ percentual_executado }}%)</td>
+        <td class="value text-bold" style="color: #198754;">R$ {{ total_aprovado|moeda_br }} ({{ percentual_executado }}%)</td>
       </tr>
       <tr>
         <td class="label">Medições Selecionadas:</td>
         <td class="value">{{ medicoes|length }} de {{ todas_medicoes_count }} medição(ões)</td>
         <td class="label">Total Nesta Seleção:</td>
-        <td class="value text-bold" style="color: #21376b;">R$ {{ total_selecionado|floatformat:2 }}</td>
+        <td class="value text-bold" style="color: #21376b;">R$ {{ total_selecionado|moeda_br }}</td>
       </tr>
       <tr>
         <td class="label">Saldo Contratual a Executar:</td>
-        <td class="value text-bold" style="color: #dc3545;">R$ {{ saldo_restante|floatformat:2 }}</td>
+        <td class="value text-bold" style="color: #dc3545;">R$ {{ saldo_restante|moeda_br }}</td>
         <td class="label">Filtro Aplicado:</td>
         <td class="value">{% if filtro_ativo %}Seleção específica de medições{% else %}Todas as medições{% endif %}</td>
       </tr>
@@ -92,8 +93,8 @@
         </td>
         <td>{{ m.data_aprovacao|date:"d/m/Y H:i"|default:"-" }}</td>
         <td>{{ m.aprovada_por.usuario.nome|default:"-" }}</td>
-        <td class="text-right text-bold">R$ {{ m.valor_total|floatformat:2 }}</td>
-        <td class="text-right text-bold" style="color: #21376b;">R$ {{ m.valor_acumulado|floatformat:2 }}</td>
+        <td class="text-right text-bold">R$ {{ m.valor_total|moeda_br }}</td>
+        <td class="text-right text-bold" style="color: #21376b;">R$ {{ m.valor_acumulado|moeda_br }}</td>
       </tr>
       {% endfor %}
     </tbody>
@@ -101,7 +102,7 @@
       <tr style="background-color: #e9ecef; font-weight: bold;">
         <td colspan="6" class="text-right">Total das Medições Selecionadas:</td>
         <td colspan="2" class="text-right" style="color: #198754; font-size: 9.5pt;">
-          R$ {{ total_selecionado|floatformat:2 }}
+          R$ {{ total_selecionado|moeda_br }}
         </td>
       </tr>
     </tfoot>
@@ -148,13 +149,13 @@
         <td>{{ item.descricao }}</td>
         <td class="text-center">{{ item.unidade|default:"-" }}</td>
         <td class="text-right">{% if not item.eh_item_pai %}{{ item.quantidade_contratada|floatformat:2 }}{% else %}-{% endif %}</td>
-        <td class="text-right">{% if not item.eh_item_pai %}R$ {{ item.valor_unitario_reajustado|floatformat:2 }}{% else %}-{% endif %}</td>
-        <td class="text-right text-bold">R$ {{ item.valor_total_reajustado|floatformat:2 }}</td>
+        <td class="text-right">{% if not item.eh_item_pai %}R$ {{ item.valor_unitario_reajustado|moeda_br }}{% else %}-{% endif %}</td>
+        <td class="text-right text-bold">R$ {{ item.valor_total_reajustado|moeda_br }}</td>
         <td class="text-right text-bold" style="{% if item.foi_medido %}color: #198754; font-size: 9pt;{% endif %}">
           {% if not item.eh_item_pai %}{{ item.qtd_nesta_formatada }}{% else %}-{% endif %}
         </td>
         <td class="text-right text-bold" style="{% if item.foi_medido %}color: #198754; font-size: 9pt;{% endif %}">
-          {% if item.foi_medido %}R$ {{ item.valor_nesta|floatformat:2 }}{% else %}R$ 0,00{% endif %}
+          {% if item.foi_medido %}R$ {{ item.valor_nesta|moeda_br }}{% else %}R$ 0,00{% endif %}
         </td>
         <td class="text-right">{% if not item.eh_item_pai %}{{ item.qtd_acumulada|floatformat:2 }}{% else %}-{% endif %}</td>
         <td class="text-right">{% if not item.eh_item_pai %}{{ item.saldo_qtd|floatformat:2 }}{% else %}-{% endif %}</td>
@@ -165,7 +166,7 @@
       <tr style="background-color: #21376b; color: #ffffff; font-weight: bold; font-size: 9pt;">
         <td colspan="6" class="text-right">Total Medido nesta Seleção:</td>
         <td colspan="4" class="text-right" style="color: #fff9c4; font-size: 10pt;">
-          R$ {{ total_selecionado|floatformat:2 }}
+          R$ {{ total_selecionado|moeda_br }}
         </td>
       </tr>
     </tfoot>
@@ -184,7 +185,7 @@
         <td style="width: 10%;"></td>
         <td style="width: 45%;">
           __________________________________________________<br>
-          <strong>Engenheiro Fiscal da UFSM</strong><br>
+          <strong>Fiscal da UFSM</strong><br>
           PROINFRA / UFSM
         </td>
       </tr>

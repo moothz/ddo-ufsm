@@ -366,4 +366,26 @@ export default {
   getAuditoria(params) {
     return api.get('/api/v1/auditoria/', { params })
   },
+
+  // Configurações do Sistema (PROINFRA)
+  getConfiguracoes() {
+    return api.get('/api/v1/configuracoes/')
+  },
+  updateConfiguracoes(data) {
+    return api.patch('/api/v1/configuracoes/', data)
+  },
+
+  // Equipe / Membros da Empresa (CPF)
+  getEmpresaMembros(params) {
+    return api.get('/api/v1/empresa/membros/', { params })
+  },
+  createEmpresaMembro(data) {
+    return api.post('/api/v1/empresa/membros/', data)
+  },
+  updateEmpresaMembro(id, data) {
+    return api.patch(`/api/v1/empresa/membros/${id}/`, data)
+  },
+  deleteEmpresaMembro(id) {
+    return api.delete(`/api/v1/empresa/membros/${id}/`)
+  },
 }

@@ -89,8 +89,8 @@
                 {{ obra.status_display || obra.status }}
               </q-chip>
             </div>
-            <div class="absolute-bottom text-caption q-pa-xs text-center text-weight-bold">
-              {{ obra.id_obra }}
+            <div class="absolute-bottom text-caption q-pa-xs text-center text-weight-bold bg-dark-semi">
+              Contrato: {{ obra.numero_contrato || obra.id_obra }}
             </div>
           </q-img>
           <div v-else class="bg-primary text-white text-center q-pa-md rounded-top-borders">
@@ -100,20 +100,38 @@
                 {{ obra.status_display || obra.status }}
               </q-chip>
             </div>
-            <div class="text-h6 text-weight-bold">{{ obra.id_obra }}</div>
+            <div class="text-h6 text-weight-bold" style="word-break: break-word;">
+              {{ obra.numero_contrato || obra.id_obra }}
+            </div>
+            <div v-if="obra.numero_contrato && obra.id_obra" class="text-caption text-blue-2">
+              Ref: {{ obra.id_obra }}
+            </div>
           </div>
 
           <!-- Corpo do Card -->
           <q-card-section class="q-pb-xs">
-            <div class="text-subtitle2 text-weight-bold text-dark ellipsis-2-lines">
+            <div
+              class="text-subtitle2 text-weight-bold text-dark"
+              style="min-height: 40px; max-height: 44px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; line-height: 1.25;"
+            >
               {{ obra.nome || obra.objeto_contratado }}
+              <q-tooltip v-if="(obra.nome || obra.objeto_contratado)?.length > 50">
+                {{ obra.nome || obra.objeto_contratado }}
+              </q-tooltip>
             </div>
-            <div class="text-caption text-grey-7 q-mt-xs ellipsis-2-lines" style="min-height: 36px;">
+            <div
+              class="text-caption text-grey-7 q-mt-xs"
+              style="min-height: 36px; max-height: 52px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; line-height: 1.3;"
+            >
               {{ obra.objeto_contratado }}
+              <q-tooltip v-if="obra.objeto_contratado?.length > 70">
+                {{ obra.objeto_contratado }}
+              </q-tooltip>
             </div>
-            <div class="text-caption text-grey-6 q-mt-sm row items-center">
-              <q-icon name="place" size="14px" color="primary" class="q-mr-xs" />
-              <span class="ellipsis">{{ obra.endereco || 'Campus UFSM' }}</span>
+            <div class="text-caption text-grey-6 q-mt-sm row items-center no-wrap">
+              <q-icon name="place" size="14px" color="primary" class="q-mr-xs shrink-0" />
+              <span class="ellipsis col" style="word-break: break-word;">{{ obra.endereco || 'Campus UFSM' }}</span>
+              <q-tooltip v-if="obra.endereco">{{ obra.endereco }}</q-tooltip>
             </div>
           </q-card-section>
 

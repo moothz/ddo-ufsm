@@ -27,11 +27,20 @@ class MultiLoginBackend(ModelBackend):
             except Engenheiro.DoesNotExist:
                 return None
         elif tipo == 'empresa':
-            cnpj_clean = re.sub(r'\D', '', user_identifier)
-            try:
-                emp = Empresa.objects.select_related('usuario').get(cnpj=cnpj_clean)
-                user = emp.usuario
-            except Empresa.DoesNotExist:
+            digits_clean = re.sub(r'\D', '', user_identifier)
+            Usuario = get_user_model()
+            if len(digits_clean) == 14:
+                try:
+                    emp = Empresa.objects.select_related('usuario').get(cnpj=digits_clean)
+                    user = emp.usuario
+                except Empresa.DoesNotExist:
+                    return None
+            elif len(digits_clean) == 11:
+                try:
+                    user = Usuario.objects.get(cpf=digits_clean, tipo='empresa')
+                except Usuario.DoesNotExist:
+                    return None
+            else:
                 return None
         elif tipo == 'proinfra':
             Usuario = get_user_model()
@@ -45,14 +54,21 @@ class MultiLoginBackend(ModelBackend):
         else:
             # Inferir tipo de usuário automaticamente
             Usuario = get_user_model()
-            cnpj_clean = re.sub(r'\D', '', user_identifier)
+            digits_clean = re.sub(r'\D', '', user_identifier)
 
-            # 1. Tentar Empresa se for CNPJ (14 dígitos numéricos)
-            if len(cnpj_clean) == 14:
+            # 1. Tentar Empresa se for CNPJ (14 dígitos)
+            if len(digits_clean) == 14:
                 try:
-                    emp = Empresa.objects.select_related('usuario').get(cnpj=cnpj_clean)
+                    emp = Empresa.objects.select_related('usuario').get(cnpj=digits_clean)
                     user = emp.usuario
                 except Empresa.DoesNotExist:
+                    pass
+
+            # 2. Tentar membro da Empresa por CPF (11 dígitos)
+            if not user and len(digits_clean) == 11:
+                try:
+                    user = Usuario.objects.get(cpf=digits_clean, tipo='empresa')
+                except Usuario.DoesNotExist:
                     pass
 
             # 2. Tentar Engenheiro por SIAPE

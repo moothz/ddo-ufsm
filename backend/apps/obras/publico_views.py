@@ -73,6 +73,7 @@ class PublicoObraListView(APIView):
             resultado.append({
                 'id': obra.id,
                 'id_obra': obra.id_obra,
+                'numero_contrato': obra.numero_contrato,
                 'nome': obra.nome or obra.objeto_contratado,
                 'objeto_contratado': obra.objeto_contratado,
                 'endereco': obra.endereco,
@@ -98,7 +99,7 @@ class PublicoObraDetailView(APIView):
 
     def get(self, request, id):
         obra = get_object_or_404(
-            Obra.objects.prefetch_related('medicoes', 'engenheiros__usuario'),
+            Obra.objects.prefetch_related('medicoes', 'engenheiros__usuario').select_related('gestor_contrato__usuario'),
             pk=id
         )
         hoje = datetime.date.today()
@@ -126,10 +127,21 @@ class PublicoObraDetailView(APIView):
                 'siape': eng.siape,
                 'nome': eng.usuario.nome if hasattr(eng, 'usuario') and eng.usuario else '',
                 'email': eng.usuario.email if hasattr(eng, 'usuario') and eng.usuario else '',
+                'cargo': eng.cargo or (eng.usuario.cargo if hasattr(eng, 'usuario') and eng.usuario else ''),
             }
             for eng in obra.engenheiros.all()
             if hasattr(eng, 'usuario') and eng.usuario and eng.usuario.ativo
         ]
+
+        gestor_detalhes = None
+        if obra.gestor_contrato and hasattr(obra.gestor_contrato, 'usuario') and obra.gestor_contrato.usuario:
+            gestor_detalhes = {
+                'id': obra.gestor_contrato.id,
+                'siape': obra.gestor_contrato.siape,
+                'nome': obra.gestor_contrato.usuario.nome,
+                'email': obra.gestor_contrato.usuario.email,
+                'cargo': obra.gestor_contrato.cargo or obra.gestor_contrato.usuario.cargo,
+            }
 
         pastas_qs = PastaDocumento.objects.filter(obra=obra, publico=True).order_by('-eh_drive', 'nome', 'id')
         pastas_publicas_ids = {p.id for p in pastas_qs}
@@ -172,6 +184,7 @@ class PublicoObraDetailView(APIView):
         return Response({
             'id': obra.id,
             'id_obra': obra.id_obra,
+            'numero_contrato': obra.numero_contrato,
             'nome': obra.nome or obra.objeto_contratado,
             'objeto_contratado': obra.objeto_contratado,
             'endereco': obra.endereco,
@@ -187,6 +200,7 @@ class PublicoObraDetailView(APIView):
             'percentual_executado': perc_exec,
             'num_diarios': num_diarios,
             'num_vistorias': num_vistorias,
+            'gestor_contrato_detalhes': gestor_detalhes,
             'engenheiros_vinculados': engenheiros_vinculados,
             'visibilidade_tabs': obra.get_visibilidade_tabs(),
             'pastas_publicas': pastas_publicas,
