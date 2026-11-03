@@ -23,23 +23,33 @@ services:
       timeout: 5s
       retries: 5
 
-  minio:
-    image: minio/minio:latest
+  rustfs:
+    image: rustfs/rustfs:latest
     restart: unless-stopped
-    command: server /data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
-      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-minioadmin}
+      RUSTFS_ACCESS_KEY: ${S3_STORAGE_ACCESS_KEY:-${STORAGE_ACCESS_KEY:-${MINIO_ACCESS_KEY:-s3localadmin}}}
+      RUSTFS_SECRET_KEY: ${S3_STORAGE_SECRET_KEY:-${STORAGE_SECRET_KEY:-${MINIO_SECRET_KEY:-s3localadmin}}}
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_HEALTH_ENDPOINT_ENABLE: "true"
+      RUSTFS_OBS_LOGGER_LEVEL: "info"
     volumes:
-      - minio_data:/data
+      - s3_data:/data
     ports:
-      - "${MINIO_API_PORT:-9002}:9000"
-      - "${MINIO_CONSOLE_PORT:-9091}:9001"
+      - "${S3_STORAGE_API_PORT:-${MINIO_API_PORT:-9100}}:9000"
+      - "${S3_STORAGE_CONSOLE_PORT:-${MINIO_CONSOLE_PORT:-9101}}:9001"
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/health/ready"]
       interval: 10s
       timeout: 5s
       retries: 5
+    networks:
+      default:
+        aliases:
+          - rustfs
+          - minio
+          - s3
 
   backend:
     build:
@@ -57,6 +67,7 @@ services:
     volumes:
       - ./backend:/app
       - static_volume:/app/staticfiles
+      - ./dumps:/app/dumps
 
   celery:
     build:
@@ -68,6 +79,7 @@ services:
       - .env
     volumes:
       - ./backend:/app
+      - ./dumps:/app/dumps
     depends_on:
       db:
         condition: service_healthy
@@ -86,6 +98,7 @@ services:
       - .env
     volumes:
       - ./backend:/app
+      - ./dumps:/app/dumps
     depends_on:
       db:
         condition: service_healthy
@@ -114,6 +127,7 @@ services:
       HOST: ${HOST:-localhost}
       PORT: "80"
     volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf.template:ro
       - frontend_dist:/usr/share/nginx/html:ro
       - static_volume:/app/staticfiles:ro
     depends_on:
@@ -122,6 +136,7 @@ services:
 
 volumes:
   pgdata:
+  s3_data:
   minio_data:
   frontend_dist:
   static_volume:

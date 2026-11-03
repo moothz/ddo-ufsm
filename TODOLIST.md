@@ -10,7 +10,7 @@
 ### 1.1 Repositório e Docker
 
 - [x] Criar repositório Git com estrutura base (`backend/`, `frontend/`, `nginx/`, `.env.example`)
-- [x] Criar `docker-compose.yml` com serviços: `db`, `redis`, `minio`, `backend`, `celery`, `celery-beat`, `nginx`
+- [x] Criar `docker-compose.yml` com serviços: `db`, `redis`, `rustfs`, `backend`, `celery`, `celery-beat`, `nginx`
 - [x] Criar `docker-compose.dev.yml` com volumes de código para hot-reload
 - [x] Criar `backend/Dockerfile` (Python 3.12 slim, instala deps do WeasyPrint: pango, cairo, etc.)
 - [x] Criar `frontend/Dockerfile` (node:20-alpine, build Quasar para `/dist`)
@@ -18,7 +18,7 @@
 - [x] Criar `nginx/nginx.conf` com rotas para `/api/`, `/admin/`, `/static/`, `/` (Vue SPA)
 - [x] Criar `.env.example` com todas as variáveis documentadas
 - [x] Testar `docker compose up` e verificar todos os serviços sobem sem erro
-- [x] Criar script `create_bucket.sh` para inicializar bucket MinIO `ddo-ufsm` no primeiro deploy
+- [x] Criar script `create_bucket.sh` para inicializar bucket S3 `ddo-ufsm` no primeiro deploy
 
 ### 1.2 Projeto Django
 
@@ -26,7 +26,7 @@
 - [x] Configurar `python-decouple` para leitura do `.env`
 - [x] Configurar PostgreSQL via `psycopg2-binary` (settings lendo `DB_*` do `.env`)
 - [x] Configurar Redis como cache (`CACHES`) e broker Celery
-- [x] Configurar MinIO via `django-storages` (`S3Boto3Storage`)
+- [x] Configurar RustFS via `django-storages` (`PublicStorage` / `S3Boto3Storage`)
 - [x] Configurar `django-cors-headers` com `CORS_ALLOWED_ORIGINS` do `.env`
 - [x] Configurar `INSTALLED_APPS` com todas as apps + DRF + simplejwt + auditlog + storages
 - [x] Criar `requirements.txt` com todas as dependências pinadas
@@ -143,7 +143,7 @@
   - [x] Criar/atualizar `ItemOrcamento` com todos os campos (valor, MO, MAT, BDI, unidade, quantidade)
   - [x] Retornar relatório: `{ itens_importados, erros, avisos }`
 - [x] Criar endpoint `POST /api/v1/obras/{id}/orcamento/importar/` com suporte a `?substituir=true`
-- [x] Salvar arquivo Excel original no MinIO em `orcamentos/{obra_id}/`
+- [x] Salvar arquivo Excel original no storage S3 em `orcamentos/{obra_id}/`
 
 ### 4.3 Backend — API de Orçamento
 
@@ -171,7 +171,7 @@
 ### 5.1 Backend — Modelos
 
 - [x] Criar modelo `Diario` (obra, empresa, descrição, visto_por, colaboradores M2M)
-- [x] Criar modelo `AnexoDiario` (diario, arquivo MinIO, tipo, publico, legenda, ordem)
+- [x] Criar modelo `AnexoDiario` (diario, arquivo S3, tipo, publico, legenda, ordem)
 - [x] Criar modelo `ComentarioDiario` (diario, engenheiro, texto)
 - [x] Criar migrations
 
@@ -185,7 +185,7 @@
 - [x] Criar endpoint `POST /api/v1/diarios/{id}/comentar/` (Engenheiro)
   - [x] Cria `ComentarioDiario`; dispara notificação para empresa
 - [x] Criar endpoints de anexos: `GET/POST /api/v1/diarios/{id}/anexos/`, `DELETE /api/v1/diarios/anexos/{id}/`
-  - [x] Upload multipart para MinIO
+  - [x] Upload multipart para S3
   - [x] Validar tipo e tamanho do arquivo
 - [x] Criar endpoint `GET /api/v1/obras/{id}/galeria/` — fotos/vídeos com `publico=True` ordenados por data
 
@@ -266,8 +266,8 @@
 ### 7.1 Backend — Modelos
 
 - [x] Criar modelo `Vistoria` (obra, engenheiro, descrição, clima JSONField, data_vistoria)
-- [x] Criar modelo `FotoVistoria` (vistoria, arquivo MinIO, legenda, publico, ordem)
-- [x] Criar modelo `DocumentoObra` (obra, titulo, arquivo MinIO, tipo, criado_por)
+- [x] Criar modelo `FotoVistoria` (vistoria, arquivo S3, legenda, publico, ordem)
+- [x] Criar modelo `DocumentoObra` (obra, titulo, arquivo S3, tipo, criado_por)
 - [x] Criar migrations
 
 ### 7.2 Backend — API de Vistorias
@@ -277,7 +277,7 @@
   - [x] Engenheiro vinculado: pode criar e editar
   - [x] Empresa vinculada: pode visualizar
 - [x] Criar endpoints de fotos: `GET/POST /api/v1/vistorias/{id}/fotos/`
-- [x] Upload de fotos para MinIO em `vistorias/{obra_id}/{vistoria_id}/`
+- [x] Upload de fotos para S3 em `vistorias/{obra_id}/{vistoria_id}/`
 - [x] Ao criar vistoria: disparar notificação para empresa
 
 ### 7.3 Backend — API de Documentos da Obra
@@ -286,7 +286,7 @@
 - [x] Criar `DocumentoObraViewSet`
   - [x] PROINFRA e Engenheiro vinculado: podem criar e deletar
   - [x] Empresa vinculada: pode visualizar
-- [x] Upload para MinIO em `obras/{obra_id}/documentos/`
+- [x] Upload para S3 em `obras/{obra_id}/documentos/`
 
 ### 7.4 Frontend — Vistorias
 
@@ -465,7 +465,7 @@
   - [x] Criar `ItemCronograma` com `dados_mensais` JSONField
   - [x] Retornar relatório de importação
 - [x] Criar endpoints: `GET /api/v1/obras/{id}/cronograma/`, `POST importar/`, `GET/PATCH/DEL itens/{id}/`
-- [x] Salvar arquivo Excel original no MinIO
+- [x] Salvar arquivo Excel original no storage S3
 
 ### 12.2 Frontend — Visualização de Cronograma
 
@@ -527,7 +527,7 @@
 - [x] Criar `README.md` com: requisitos, como rodar com Docker, primeiros passos, como rodar `check.sh`
 - [x] Documentar o `create_admin` management command
 - [x] Documentar formato esperado dos arquivos Excel do OrcaFascio
-- [x] Documentar processo de backup do PostgreSQL e MinIO
+- [x] Documentar processo de backup do PostgreSQL e RustFS (Local e S3 Remoto)
 
 ### 13.8 Testes de integração manuais
 

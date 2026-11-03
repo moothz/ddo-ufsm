@@ -17,7 +17,7 @@ Sistema web para fiscalização e registro de obras contratadas pela UFSM. Empre
 7. [API REST (DRF)](#7-api-rest-drf)
 8. [Frontend (Vue 3 + Quasar)](#8-frontend-vue-3--quasar)
 9. [Autenticação e Autorização](#9-autenticação-e-autorização)
-10. [Armazenamento de Arquivos (MinIO)](#10-armazenamento-de-arquivos-minio)
+10. [Armazenamento de Arquivos (RustFS / S3)](#10-armazenamento-de-arquivos-rustfs--s3)
 11. [Notificações](#11-notificações)
 12. [Geração de PDFs](#12-geração-de-pdfs)
 13. [Importação de Excel](#13-importação-de-excel)
@@ -119,7 +119,7 @@ brand: {
 | djangorestframework-simplejwt | 5.x | Autenticação JWT                  |
 | django-cors-headers | latest   | CORS para SPA Vue                      |
 | django-auditlog  | latest      | Log de auditoria básica                |
-| django-storages  | latest      | Integração MinIO/S3                    |
+| django-storages  | latest      | Integração S3 (RustFS)                 |
 | openpyxl         | latest      | Leitura de Excel (orçamento/cronograma)|
 | weasyprint       | latest      | Geração de PDFs                        |
 | celery           | 5.x         | Filas assíncronas (e-mails, alertas)   |
@@ -144,7 +144,7 @@ brand: {
 | Componente   | Versão alvo | Função                                    |
 |--------------|-------------|-------------------------------------------|
 | PostgreSQL   | 16+         | Banco de dados principal                  |
-| MinIO        | latest      | Armazenamento de arquivos (S3-compatible) |
+| RustFS       | latest      | Armazenamento de arquivos (S3-compatible) |
 | Redis        | 7+          | Broker Celery + cache                     |
 | Nginx        | 1.25+       | Proxy reverso, serve estáticos do Vue     |
 | Docker       | 24+         | Containerização                           |
@@ -170,7 +170,7 @@ brand: {
    ┌────────┼────────────────────┐
    │        │                    │
 ┌──▼──┐ ┌───▼──┐  ┌─────────┐  ┌▼──────┐
-│ PG  │ │Redis │  │  MinIO  │  │Celery │
+│ PG  │ │Redis │  │ RustFS  │  │Celery │
 │ DB  │ │Cache │  │ Arquivos│  │Worker │
 └─────┘ └──────┘  └─────────┘  └───────┘
 ```
@@ -392,7 +392,7 @@ colaboradores  = ManyToManyField(Colaborador, blank=True)
 #### `AnexoDiario`
 ```python
 diario         = ForeignKey(Diario, on_delete=CASCADE, related_name='anexos')
-arquivo        = FileField(upload_to='diarios/')   # armazenado no MinIO
+arquivo        = FileField(upload_to='diarios/')   # armazenado no RustFS/S3
 tipo           = CharField(choices=['foto','video','audio'])
 publico        = BooleanField(default=True)        # exibir no painel público?
 legenda        = CharField(max_length=255, blank=True)
@@ -759,16 +759,16 @@ class IsEmpresaVinculada(BasePermission):
 
 ---
 
-## 10. Armazenamento de Arquivos (MinIO)
+## 10. Armazenamento de Arquivos (RustFS / S3)
 
 ### 10.1 Configuração
 
 ```python
-DEFAULT_FILE_STORAGE = 'storages.backends.s3boto3.S3Boto3Storage'
-AWS_S3_ENDPOINT_URL = env('MINIO_ENDPOINT')         # ex: http://minio:9000
-AWS_ACCESS_KEY_ID = env('MINIO_ACCESS_KEY')
-AWS_SECRET_ACCESS_KEY = env('MINIO_SECRET_KEY')
-AWS_STORAGE_BUCKET_NAME = env('MINIO_BUCKET', default='ddo-ufsm')
+DEFAULT_FILE_STORAGE = 'config.storage.PublicStorage'
+AWS_S3_ENDPOINT_URL = env('S3_STORAGE_ENDPOINT')         # ex: http://rustfs:9000
+AWS_ACCESS_KEY_ID = env('S3_STORAGE_ACCESS_KEY')
+AWS_SECRET_ACCESS_KEY = env('S3_STORAGE_SECRET_KEY')
+AWS_STORAGE_BUCKET_NAME = env('S3_STORAGE_BUCKET', default='ddo-ufsm')
 AWS_S3_FILE_OVERWRITE = False
 AWS_QUERYSTRING_AUTH = True                         # URLs assinadas com expiração
 AWS_QUERYSTRING_EXPIRE = 3600                       # 1 hora
@@ -943,16 +943,19 @@ services:
   redis:
     image: redis:7-alpine
 
-  minio:
-    image: minio/minio:latest
-    command: server /data --console-address ":9001"
-    volumes: [minio_data:/data]
-    env_file: .env
-    ports: ["9001:9001"]   # Console MinIO (apenas dev ou via VPN)
+  rustfs:
+    image: rustfs/rustfs:latest
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_STORAGE_ACCESS_KEY}
+      RUSTFS_SECRET_KEY: ${S3_STORAGE_SECRET_KEY}
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+    volumes: [s3_data:/data]
+    ports: ["9101:9001"]   # Console RustFS
 
   backend:
     build: ./backend
-    depends_on: [db, redis, minio]
+    depends_on: [db, redis, rustfs]
     env_file: .env
     command: gunicorn config.wsgi:application --bind 0.0.0.0:8000
 
@@ -1048,11 +1051,11 @@ DB_PORT=5432
 # === Redis ===
 REDIS_URL=redis://redis:6379/0
 
-# === MinIO ===
-MINIO_ENDPOINT=http://minio:9000
-MINIO_ACCESS_KEY=minioadmin
-MINIO_SECRET_KEY=minioadmin
-MINIO_BUCKET=ddo-ufsm
+# === S3 Local (RustFS) ===
+S3_STORAGE_ENDPOINT=http://rustfs:9000
+S3_STORAGE_ACCESS_KEY=s3localadmin
+S3_STORAGE_SECRET_KEY=s3localadmin
+S3_STORAGE_BUCKET=ddo-ufsm
 
 # === E-mail ===
 EMAIL_HOST=smtp.ufsm.br
@@ -1115,7 +1118,7 @@ docker compose run --rm backend python manage.py makemigrations --check --dry-ru
 
 # 5. Variáveis obrigatórias
 source .env 2>/dev/null || true
-for var in SECRET_KEY DB_NAME DB_USER DB_PASSWORD MINIO_ENDPOINT MINIO_ACCESS_KEY MINIO_SECRET_KEY; do
+for var in SECRET_KEY DB_NAME DB_USER DB_PASSWORD S3_STORAGE_ENDPOINT S3_STORAGE_ACCESS_KEY S3_STORAGE_SECRET_KEY; do
   [ -n "${!var}" ] && ok "$var definida" || fail "$var ausente no .env"
 done
 
@@ -1204,11 +1207,11 @@ O valor base (`valor_unitario`) **nunca é modificado** no banco — o reajuste 
 
 | Fase | Módulo | Descrição |
 |------|--------|-----------|
-| 1 | Infraestrutura | Docker, Nginx, PostgreSQL, Redis, MinIO |
+| 1 | Infraestrutura | Docker, Nginx, PostgreSQL, Redis, RustFS |
 | 2 | Autenticação | Modelos de usuário, JWT, MultiLoginBackend |
 | 3 | PROINFRA Admin | CRUD Engenheiros, Empresas, Obras |
 | 4 | Orçamento | Importação Excel + visualização hierárquica |
-| 5 | Diários | Publicação, anexos MinIO, marcação pelo engenheiro |
+| 5 | Diários | Publicação, anexos S3, marcação pelo engenheiro |
 | 6 | Medições | Criação, fluxo aprovação/retorno |
 | 7 | Vistorias + Documentos | Upload fotos vistorias, documentos da obra |
 | 8 | Notificações | In-app (polling), e-mail (Celery), alerta diário |

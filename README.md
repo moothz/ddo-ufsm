@@ -60,7 +60,7 @@ O sistema permite que empresas contratadas publiquem diários de obra, mediçõe
 | Celery + Redis | 5.x / 7.x | Tarefas assíncronas e e-mails |
 | WeasyPrint | latest | Geração de PDFs |
 | openpyxl | latest | Importação de Excel |
-| django-storages + MinIO | latest | Armazenamento de arquivos |
+| django-storages + RustFS | latest | Armazenamento de arquivos (S3-compatible) |
 | PostgreSQL | 16+ | Banco de dados |
 
 ### Frontend
@@ -77,7 +77,7 @@ O sistema permite que empresas contratadas publiquem diários de obra, mediçõe
 |-----------|-----|
 | Docker + Docker Compose | Containerização |
 | Nginx | Proxy reverso + servir frontend |
-| MinIO | Armazenamento S3-compatible (self-hosted) |
+| RustFS | Armazenamento S3-compatible (self-hosted) |
 | Redis | Broker Celery + cache |
 
 ---
@@ -100,7 +100,7 @@ O sistema permite que empresas contratadas publiquem diários de obra, mediçõe
       ┌──────────┼──────────────────┐
       │          │                  │
   ┌───▼───┐ ┌────▼────┐  ┌────────▼────────┐
-  │  PG   │ │  Redis  │  │     MinIO        │
+  │  PG   │ │  Redis  │  │     RustFS      │
   │  DB   │ │ +Celery │  │ (fotos, docs,    │
   └───────┘ └─────────┘  │  orçamentos)     │
                           └─────────────────┘
@@ -161,24 +161,23 @@ docker compose exec backend python manage.py collectstatic --noinput
 docker compose exec backend python manage.py create_admin
 ```
 
-### 6. (Opcional) Criar bucket no MinIO
+### 6. (Opcional) Criar bucket no RustFS
 
 ```bash
-# Acessar console MinIO em http://localhost:9001 e criar bucket "ddo-ufsm"
-# Ou via CLI:
-docker compose exec minio mc alias set local http://localhost:9000 $MINIO_ACCESS_KEY $MINIO_SECRET_KEY
-docker compose exec minio mc mb local/ddo-ufsm
+# Executar script automatizado:
+./create_bucket.sh
+# Ou acessar console RustFS em http://localhost:9101
 ```
 
 ### 7. Acesse o sistema
 
 | Serviço | URL padrão |
 |---------|-----------|
-| Frontend (produção) | `http://localhost` ou `http://seu-dominio` |
+| Frontend (produção) | `http://localhost:6005` ou `http://seu-dominio` |
 | Frontend (dev) | `http://localhost:9000` |
-| API Django | `http://localhost/api/v1/` |
-| Django Admin | `http://localhost/admin/` |
-| MinIO Console | `http://localhost:9001` |
+| API Django | `http://localhost:6005/api/v1/` |
+| Django Admin | `http://localhost:6005/admin/` |
+| RustFS Console | `http://localhost:9101` |
 
 ---
 
@@ -212,11 +211,11 @@ DB_PASSWORD=senha_forte
 DB_HOST=db
 DB_PORT=5432
 
-# ── MinIO (armazenamento de arquivos) ────────────────────────────────────
-MINIO_ENDPOINT=http://minio:9000
-MINIO_ACCESS_KEY=minioadmin
-MINIO_SECRET_KEY=minioadmin
-MINIO_BUCKET=ddo-ufsm
+# ── Storage S3 Local (RustFS) ───────────────────────────────────────────
+S3_STORAGE_ENDPOINT=http://rustfs:9000
+S3_STORAGE_ACCESS_KEY=s3localadmin
+S3_STORAGE_SECRET_KEY=s3localadmin
+S3_STORAGE_BUCKET=ddo-ufsm
 
 # ── E-mail (Google Workspace / Gmail @ufsm.br) ───────────────────────────
 EMAIL_HOST=smtp.gmail.com
@@ -296,8 +295,10 @@ O projeto possui um **`Makefile`** completo para gerenciar o ciclo de vida da ap
 | `make migrate` | Aplica migrations pendentes no banco |
 | `make makemigrations` | Cria novas migrations a partir dos models |
 | `make superadmin` | Cria/atualiza o usuário PROINFRA inicial |
-| `make dump` | Exporta banco PostgreSQL e arquivos MinIO para `.tar.gz` |
-| `make import-dump <arquivo>` | Restaura banco PostgreSQL e arquivos MinIO a partir de dump |
+| `make dump` | Exporta banco PostgreSQL e arquivos de storage S3 para `.tar.gz` |
+| `make dump-remote` | Gera dump local e faz upload imediato para S3 remoto (R2/B2) |
+| `make test-s3-remote` | Testa conectividade e permissões no bucket S3 remoto |
+| `make import-dump <arquivo>` | Restaura banco PostgreSQL e arquivos de storage a partir de dump |
 | `make collectstatic` | Coleta arquivos estáticos do Django |
 | `make docs` | Converte todos os arquivos `.md` do projeto em PDFs na pasta `docs/` |
 | `make dev` | Sobe o ambiente de desenvolvimento local (hot-reload) |
@@ -421,16 +422,19 @@ curl -X POST "http://localhost/api/v1/obras/{id}/orcamento/importar/" \
 
 ### Exportação e Restauração Unificada (Recomendado)
 
-O sistema possui suporte a dumps completos contendo o banco de dados PostgreSQL e todos os arquivos armazenados no MinIO (diários, anexos, vistorias, orçamentos, etc.):
+O sistema possui suporte a dumps completos contendo o banco de dados PostgreSQL e todos os arquivos armazenados no storage S3 local (diários, anexos, vistorias, orçamentos, etc.):
 
 ```bash
-# 1. Gerar dump completo (cria pacote em dumps/ddo_dump_YYYYMMDD_HHMMSS.tar.gz)
+# 1. Gerar dump completo local (cria pacote em dumps/ddo_dump_YYYYMMDD_HHMMSS.tar.gz)
 make dump
 
-# 2. Restaurar dump (no ambiente local ou remoto)
-make import-dump ddo_dump_20260821_085635.tar.gz
+# 2. Gerar dump e enviar imediatamente para S3 remoto (Backblaze B2 / Cloudflare R2)
+make dump-remote
+
+# 3. Restaurar dump (no ambiente local ou remoto)
+make import-dump ddo_dump_20261103_161011.tar.gz
 # ou passando o caminho completo:
-make import-dump dumps/ddo_dump_20260821_085635.tar.gz
+make import-dump dumps/ddo_dump_20261103_161011.tar.gz
 ```
 
 ### Backup Manual por Camada
@@ -445,23 +449,39 @@ docker compose exec db pg_dump -U $DB_USER $DB_NAME > backup_$(date +%Y%m%d).sql
 cat backup_YYYYMMDD.sql | docker compose exec -T db psql -U $DB_USER $DB_NAME
 ```
 
-#### MinIO (Arquivos)
+#### Storage S3 Local (RustFS)
 
 ```bash
-# Sincronizar bucket para diretório local
-docker compose exec minio mc mirror local/ddo-ufsm /backup/minio/
+# Exportar dados de volume s3_data
+docker run --rm -v ddo-ufsm_s3_data:/data -v $(pwd)/dumps:/backup alpine tar czf /backup/s3_data_$(date +%Y%m%d).tar.gz -C /data .
+```
 
-# Ou usando mc client local:
-mc mirror minio/ddo-ufsm ./backup/minio/
+### Backup Remoto Off-Site (Cloudflare R2 / Backblaze B2)
+
+O sistema suporta upload automático e retenção de backups diretamente em buckets compatíveis com S3 (Backblaze B2, Cloudflare R2 ou AWS S3).
+
+```bash
+# 1. Testar conectividade com o bucket remoto
+make test-s3-remote
+
+# 2. Gerar dump local e enviar imediatamente para o S3 remoto
+make dump-remote
+
+# 3. Enviar dump específico manualmente
+docker compose exec backend python manage.py backup_to_s3 --file /app/dumps/meu_dump.tar.gz --retention-days 7
 ```
 
 ### Automatizando backups
 
-Configure um cron job no host para executar os backups periodicamente:
+O backup remoto pode ser agendado de duas formas:
 
+1. **Via Celery Beat (Embutido):**  
+   Ao definir `REMOTE_BACKUP_ENABLED=True` no `.env`, o Celery Beat executa automaticamente o envio do backup diariamente às **12:00** e **21:00**, expurgando backups com mais de **7 dias**.
+
+2. **Via Cron no host (Alternativa):**
 ```bash
 # /etc/cron.d/ddo-ufsm-backup
-0 2 * * * root cd /path/to/ddo-ufsm && docker compose exec -T db pg_dump -U ddo_user ddo_ufsm > /backups/db_$(date +\%Y\%m\%d).sql
+0 12,21 * * * root cd /path/to/ddo-ufsm && make dump-remote > /var/log/ddo_backup.log 2>&1
 ```
 
 ---

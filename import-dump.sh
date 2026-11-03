@@ -29,7 +29,7 @@ fi
 
 DB_NAME="${DB_NAME:-ddo_ufsm}"
 DB_USER="${DB_USER:-ddo_user}"
-MINIO_BUCKET="${MINIO_BUCKET:-ddo-ufsm}"
+S3_BUCKET="${S3_STORAGE_BUCKET:-${STORAGE_BUCKET:-${MINIO_BUCKET:-ddo-ufsm}}}"
 
 # 2. Processa argumentos
 INPUT_FILE=""
@@ -91,8 +91,11 @@ if ! docker compose ps db 2>/dev/null | grep -q "running\|Up"; then
   exit 1
 fi
 
-if ! docker compose ps minio 2>/dev/null | grep -q "running\|Up"; then
-  log_error "Container do MinIO (minio) não está em execução."
+STORAGE_SVC="minio"
+if docker compose ps rustfs 2>/dev/null | grep -q "running\|Up"; then
+  STORAGE_SVC="rustfs"
+elif ! docker compose ps minio 2>/dev/null | grep -q "running\|Up"; then
+  log_error "Nenhum container de storage (rustfs ou minio) está em execução."
   echo "Inicie o sistema com: make up"
   exit 1
 fi
@@ -154,37 +157,33 @@ else
   exit 1
 fi
 
-# 8. Restaura arquivos do MinIO
-log_info "Restaurando arquivos no MinIO (bucket: ${MINIO_BUCKET})..."
+# 8. Restaura arquivos no Storage (RustFS)
+log_info "Restaurando arquivos no Storage (${STORAGE_SVC}, bucket: ${S3_BUCKET})..."
 
 # Garante que o bucket exista
 if [ -f "./create_bucket.sh" ]; then
   ./create_bucket.sh >/dev/null 2>&1 || true
 fi
 
-# Localiza diretório de arquivos no dump
-MINIO_SOURCE=""
-if [ -d "$TMP_DIR/minio_data/${MINIO_BUCKET}" ]; then
-  MINIO_SOURCE="$TMP_DIR/minio_data/${MINIO_BUCKET}"
-elif [ -d "$TMP_DIR/minio_data" ] && [ "$(ls -A "$TMP_DIR/minio_data" 2>/dev/null)" ]; then
-  FIRST_SUBDIR=$(find "$TMP_DIR/minio_data" -mindepth 1 -maxdepth 1 -type d | head -n 1)
-  if [ -n "$FIRST_SUBDIR" ]; then
-    MINIO_SOURCE="$FIRST_SUBDIR"
-  else
-    MINIO_SOURCE="$TMP_DIR/minio_data"
+# Localiza diretório de arquivos no dump (suporta novo padrão s3_data ou legado minio_data)
+STORAGE_SOURCE=""
+for cand in "$TMP_DIR/s3_data/${S3_BUCKET}" "$TMP_DIR/minio_data/${S3_BUCKET}" "$TMP_DIR/s3_data" "$TMP_DIR/minio_data"; do
+  if [ -d "$cand" ] && [ "$(ls -A "$cand" 2>/dev/null)" ]; then
+    STORAGE_SOURCE="$cand"
+    break
   fi
-fi
+done
 
-if [ -n "$MINIO_SOURCE" ] && [ -d "$MINIO_SOURCE" ]; then
-  RESTORED_FILES=$(find "$MINIO_SOURCE" -type f | wc -l)
-  # Cria estrutura do bucket no MinIO
-  docker compose exec -T minio sh -c "mkdir -p '/data/${MINIO_BUCKET}'" >/dev/null 2>&1 || true
+if [ -n "$STORAGE_SOURCE" ] && [ -d "$STORAGE_SOURCE" ]; then
+  RESTORED_FILES=$(find "$STORAGE_SOURCE" -type f | wc -l)
+  # Cria estrutura do bucket no storage
+  docker compose exec -T "$STORAGE_SVC" sh -c "mkdir -p '/data/${S3_BUCKET}'" >/dev/null 2>&1 || true
   
-  # Copia arquivos restaurados para o MinIO
-  if docker compose cp "${MINIO_SOURCE}/." "minio:/data/${MINIO_BUCKET}/" >/dev/null 2>&1; then
-    log_ok "Arquivos do MinIO restaurados com sucesso (${RESTORED_FILES} arquivos)."
+  # Copia arquivos restaurados para o storage
+  if docker compose cp "${STORAGE_SOURCE}/." "${STORAGE_SVC}:/data/${S3_BUCKET}/" >/dev/null 2>&1; then
+    log_ok "Arquivos de storage restaurados com sucesso (${RESTORED_FILES} arquivos)."
   else
-    log_warn "Aviso ao copiar arquivos para o MinIO."
+    log_warn "Aviso ao copiar arquivos para o storage."
   fi
 else
   log_warn "Nenhum arquivo de mídia encontrado no dump para restauração."

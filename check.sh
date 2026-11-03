@@ -44,7 +44,11 @@ if [ -f .env ]; then
   source .env 2>/dev/null || true
   set +a
 fi
-VARS_OBRIGATORIAS=(SECRET_KEY DB_NAME DB_USER DB_PASSWORD MINIO_ENDPOINT MINIO_ACCESS_KEY MINIO_SECRET_KEY)
+S3_EP="${S3_STORAGE_ENDPOINT:-${STORAGE_ENDPOINT:-$MINIO_ENDPOINT}}"
+S3_AK="${S3_STORAGE_ACCESS_KEY:-${STORAGE_ACCESS_KEY:-$MINIO_ACCESS_KEY}}"
+S3_SK="${S3_STORAGE_SECRET_KEY:-${STORAGE_SECRET_KEY:-$MINIO_SECRET_KEY}}"
+
+VARS_OBRIGATORIAS=(SECRET_KEY DB_NAME DB_USER DB_PASSWORD)
 for var in "${VARS_OBRIGATORIAS[@]}"; do
   if [ -n "${!var}" ]; then
     ok "$var definida"
@@ -52,6 +56,10 @@ for var in "${VARS_OBRIGATORIAS[@]}"; do
     fail "$var ausente ou vazia no .env"
   fi
 done
+
+[ -n "$S3_EP" ] && ok "S3_STORAGE_ENDPOINT definida" || fail "S3_STORAGE_ENDPOINT ausente no .env"
+[ -n "$S3_AK" ] && ok "S3_STORAGE_ACCESS_KEY definida" || fail "S3_STORAGE_ACCESS_KEY ausente no .env"
+[ -n "$S3_SK" ] && ok "S3_STORAGE_SECRET_KEY definida" || fail "S3_STORAGE_SECRET_KEY ausente no .env"
 
 # 5. SECRET_KEY segura?
 if [ -n "$SECRET_KEY" ] && echo "$SECRET_KEY" | grep -q "insecure"; then

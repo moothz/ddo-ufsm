@@ -28,7 +28,28 @@ fi
 
 DB_NAME="${DB_NAME:-ddo_ufsm}"
 DB_USER="${DB_USER:-ddo_user}"
-MINIO_BUCKET="${MINIO_BUCKET:-ddo-ufsm}"
+S3_BUCKET="${S3_STORAGE_BUCKET:-${STORAGE_BUCKET:-${MINIO_BUCKET:-ddo-ufsm}}}"
+
+# Suporte à flag --remote
+UPLOAD_REMOTE=0
+OUTPUT_FILE=""
+
+for arg in "$@"; do
+  case "$arg" in
+    --remote|-r)
+      UPLOAD_REMOTE=1
+      ;;
+    *)
+      if [ -z "$OUTPUT_FILE" ]; then
+        OUTPUT_FILE="$arg"
+      fi
+      ;;
+  esac
+done
+
+if [ "${REMOTE_BACKUP_ENABLED,,}" = "true" ] || [ "${REMOTE_BACKUP_ENABLED}" = "1" ]; then
+  UPLOAD_REMOTE=1
+fi
 
 # 2. Verifica se containers necessários estão rodando
 if ! docker compose ps db 2>/dev/null | grep -q "running\|Up"; then
@@ -37,14 +58,16 @@ if ! docker compose ps db 2>/dev/null | grep -q "running\|Up"; then
   exit 1
 fi
 
-if ! docker compose ps minio 2>/dev/null | grep -q "running\|Up"; then
-  log_error "Container do MinIO (minio) não está em execução."
+STORAGE_SVC="minio"
+if docker compose ps rustfs 2>/dev/null | grep -q "running\|Up"; then
+  STORAGE_SVC="rustfs"
+elif ! docker compose ps minio 2>/dev/null | grep -q "running\|Up"; then
+  log_error "Nenhum container de storage (rustfs ou minio) está em execução."
   echo "Inicie o sistema com: make up"
   exit 1
 fi
 
 # 3. Define diretório e nome do arquivo de saída
-OUTPUT_FILE="$1"
 if [ -z "$OUTPUT_FILE" ]; then
   mkdir -p dumps
   TIMESTAMP=$(date +%Y%m%d_%H%M%S)
@@ -79,22 +102,22 @@ else
   exit 1
 fi
 
-# 6. Exporta arquivos do MinIO
-log_info "Exportando arquivos do MinIO (bucket: ${MINIO_BUCKET})..."
-mkdir -p "$TMP_DIR/minio_data"
+# 6. Exporta arquivos do Storage (RustFS)
+log_info "Exportando arquivos do Storage (${STORAGE_SVC}, bucket: ${S3_BUCKET})..."
+mkdir -p "$TMP_DIR/s3_data"
 
-# Verifica se o diretório do bucket existe no container MinIO
-if docker compose exec -T minio sh -c "[ -d '/data/${MINIO_BUCKET}' ]" 2>/dev/null; then
+# Verifica se o diretório do bucket existe no container
+if docker compose exec -T "$STORAGE_SVC" sh -c "[ -d '/data/${S3_BUCKET}' ]" 2>/dev/null; then
   # Copia arquivos do bucket para o diretório temporário
-  if docker compose cp "minio:/data/${MINIO_BUCKET}" "$TMP_DIR/minio_data/" >/dev/null 2>&1; then
-    MINIO_COUNT=$(find "$TMP_DIR/minio_data" -type f | wc -l)
-    MINIO_SIZE=$(du -sh "$TMP_DIR/minio_data" | cut -f1)
-    log_ok "Arquivos do MinIO exportados com sucesso (${MINIO_COUNT} arquivos, ${MINIO_SIZE})."
+  if docker compose cp "${STORAGE_SVC}:/data/${S3_BUCKET}" "$TMP_DIR/s3_data/" >/dev/null 2>&1; then
+    STORAGE_COUNT=$(find "$TMP_DIR/s3_data" -type f | wc -l)
+    STORAGE_SIZE=$(du -sh "$TMP_DIR/s3_data" | cut -f1)
+    log_ok "Arquivos de storage exportados com sucesso (${STORAGE_COUNT} arquivos, ${STORAGE_SIZE})."
   else
     log_warn "Não foi possível copiar os arquivos do bucket via docker cp. Prosseguindo apenas com dados disponíveis."
   fi
 else
-  log_warn "Diretório do bucket /data/${MINIO_BUCKET} não encontrado no MinIO. Criando backup sem arquivos de mídia."
+  log_warn "Diretório do bucket /data/${S3_BUCKET} não encontrado no ${STORAGE_SVC}. Criando backup sem arquivos de mídia."
 fi
 
 # 7. Gera manifesto com metadados
@@ -103,26 +126,46 @@ cat <<EOF > "$TMP_DIR/manifest.json"
   "app": "ddo-ufsm",
   "version": "1.0",
   "created_at": "$(date -u +"%Y-%m-%dT%H:%M:%SZ")",
+  "storage_service": "$STORAGE_SVC",
   "database": {
     "name": "$DB_NAME",
     "user": "$DB_USER"
   },
-  "minio": {
-    "bucket": "$MINIO_BUCKET"
+  "storage": {
+    "bucket": "$S3_BUCKET"
   }
 }
 EOF
 
 # 8. Compacta tudo em um único arquivo .tar.gz
 log_info "Compactando pacote final em ${OUTPUT_FILE}..."
-tar -czf "$OUTPUT_FILE_ABS" -C "$TMP_DIR" database.sql minio_data manifest.json
+tar -czf "$OUTPUT_FILE_ABS" -C "$TMP_DIR" database.sql s3_data manifest.json
 
 FINAL_SIZE=$(du -h "$OUTPUT_FILE_ABS" | cut -f1)
 
 echo ""
-echo -e "${GREEN}${BOLD}✓ Dump gerado com sucesso!${RESET}"
+echo -e "${GREEN}${BOLD}✓ Dump local gerado com sucesso!${RESET}"
 echo -e "  Arquivo: ${CYAN}${OUTPUT_FILE}${RESET}"
 echo -e "  Tamanho: ${BOLD}${FINAL_SIZE}${RESET}\n"
+
+# 9. Retenção local de backups (7 dias padrão)
+LOCAL_RETENTION="${LOCAL_BACKUP_RETENTION_DAYS:-7}"
+if [ "$LOCAL_RETENTION" -gt 0 ] && [ -d "dumps" ]; then
+  log_info "Aplicando política de retenção local (${LOCAL_RETENTION} dias)..."
+  find dumps/ -name "ddo_dump_*.tar.gz" -type f -mtime "+${LOCAL_RETENTION}" -delete 2>/dev/null || true
+fi
+
+# 10. Envio para S3 remoto (Backblaze B2 / Cloudflare R2), se habilitado ou requisitado via flag
+if [ "$UPLOAD_REMOTE" -eq 1 ]; then
+  log_info "Iniciando upload para o bucket S3 remoto configurado no .env..."
+  DUMP_BASENAME=$(basename "$OUTPUT_FILE")
+  if docker compose exec -T backend python manage.py backup_to_s3 --file "/app/dumps/${DUMP_BASENAME}" --retention-days 7; then
+    log_ok "Backup remoto finalizado com sucesso no S3!"
+  else
+    log_error "Falha no envio do backup para o S3 remoto."
+    exit 1
+  fi
+fi
 
 echo -e "${BOLD}Como transferir e restaurar no servidor remoto:${RESET}"
 echo -e "  1. Copie o arquivo para o servidor remoto:"

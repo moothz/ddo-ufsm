@@ -11,7 +11,7 @@ endif
 
 .PHONY: help up down restart build rebuild update-git frontend backend nginx restart-be restart-fe \
         migrate makemigrations collectstatic superadmin check check-fe check-be dev dev-down clean \
-        dump import-dump docs docs-pdf \
+        dump dump-remote import-dump test-s3-remote docs docs-pdf \
         logs logs-backend logs-frontend logs-nginx logs-celery shell-backend test
 
 # Cores para o help
@@ -63,7 +63,7 @@ update-git: ## Puxa atualizações do GitHub, verifica conflitos, roda testes e 
 		exit 1; \
 	fi
 	@echo "=== [2/4] Garantindo containers base ativos e executando testes automatizados ==="
-	docker compose up -d db redis minio backend
+	docker compose up -d db redis rustfs backend
 	docker compose exec -T backend python manage.py migrate --noinput
 	docker compose exec -T backend python manage.py test
 	./check.sh
@@ -108,11 +108,17 @@ collectstatic: ## Coleta arquivos estáticos do Django
 superadmin: ## Cria ou atualiza o usuário superadmin inicial (create_admin)
 	docker compose exec backend python manage.py create_admin
 
-dump: ## Exporta banco de dados (PostgreSQL) e arquivos (MinIO) para arquivo .tar.gz (Uso: make dump [FILE=arquivo.tar.gz])
+dump: ## Exporta banco de dados (PostgreSQL) e arquivos (S3) para arquivo .tar.gz (Uso: make dump [FILE=arquivo.tar.gz])
 	@./dump.sh $(FILE)
+
+dump-remote: ## Gera dump completo e faz upload para bucket S3 remoto (Cloudflare R2 / Backblaze B2)
+	@./dump.sh --remote
 
 import-dump: ## Importa dump completo (Uso: make import-dump <arquivo.tar.gz> ou make import-dump FILE=<arquivo.tar.gz>)
 	@./import-dump.sh $(or $(FILE),$(IMPORT_ARGS))
+
+test-s3-remote: ## Testa conexão e permissões com o bucket S3 remoto configurado no .env
+	@docker compose exec backend python manage.py backup_to_s3 --test
 
 test: ## Executa os testes automatizados do Django
 	docker compose exec backend python manage.py test

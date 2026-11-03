@@ -36,7 +36,7 @@
 | Backend | Python + Django | 3.12 / 5.x |
 | API | Django REST Framework | 3.15+ |
 | Auth | djangorestframework-simplejwt | 5.x |
-| Armazenamento | MinIO (S3-compatible) via django-storages | latest |
+| Armazenamento | RustFS (S3-compatible) via django-storages | latest |
 | Tarefas async | Celery + Redis | 5.x / 7.x |
 | PDF | WeasyPrint | latest |
 | Excel | openpyxl | latest |
@@ -125,9 +125,9 @@ ddo-ufsm/
 - O cron de alerta de diário roda diariamente às 08h via `CELERY_BEAT_SCHEDULE`.
 
 ### Upload de Arquivos
-- **Tudo** vai para o MinIO via `django-storages` S3Boto3Storage. Nunca usar `MEDIA_ROOT` local em produção.
+- **Tudo** vai para o RustFS via `django-storages` S3Boto3Storage. Nunca usar `MEDIA_ROOT` local em produção.
 - Validar tipo MIME e tamanho máximo (`MAX_UPLOAD_SIZE_MB` do `.env`) no serializer/view antes de salvar.
-- Prefixos MinIO por tipo: `diarios/{obra_id}/{diario_id}/`, `vistorias/{obra_id}/`, `medicoes/{obra_id}/`, `obras/{obra_id}/documentos/`.
+- Prefixos S3 por tipo: `diarios/{obra_id}/{diario_id}/`, `vistorias/{obra_id}/`, `medicoes/{obra_id}/`, `obras/{obra_id}/documentos/`.
 
 ---
 
@@ -192,7 +192,7 @@ light:     #f8f9fa  ← Fundo
 
 ### Fotos e privacidade
 - Fotos/vídeos com `publico=False` **nunca** aparecem no painel público.
-- URLs de arquivos MinIO são **assinadas** com expiração de 1 hora (`AWS_QUERYSTRING_AUTH=True`). Nunca expor URLs permanentes.
+- URLs de arquivos S3 são **assinadas** com expiração de 1 hora (`AWS_QUERYSTRING_AUTH=True`). Nunca expor URLs permanentes.
 
 ---
 
@@ -262,15 +262,15 @@ O sistema é executado via **Docker Compose** integrado com proxy reverso Nginx.
 | **API REST** (Django REST Framework) | [http://localhost:6005/api/v1/](http://localhost:6005/api/v1/) | Endpoints da API |
 | **Autenticação JWT** | [http://localhost:6005/api/auth/login/](http://localhost:6005/api/auth/login/) | Login unificado (PROINFRA, SIAPE, CNPJ) |
 | **Django Admin** | [http://localhost:6005/admin/](http://localhost:6005/admin/) | Painel administrativo do Django |
-| **MinIO Console** (S3 Storage) | [http://localhost:9101/](http://localhost:9101/) | Painel de controle dos buckets S3 |
-| **MinIO API S3** | [http://localhost:9100/](http://localhost:9100/) | Endpoint S3 para uploads e downloads |
+| **RustFS Console** (S3 Storage) | [http://localhost:9101/](http://localhost:9101/) | Painel de controle do storage S3 |
+| **RustFS API S3** | [http://localhost:9100/](http://localhost:9100/) | Endpoint S3 para uploads e downloads |
 
 ### 🐳 Serviços Docker (`docker-compose.yml`)
-- `nginx`: Porta `6005:80` (host:container) — serve o build do frontend SPA e faz proxy reverso de `/api/`, `/admin/`, `/static/`, `/media/` e `/s3/` (MinIO) para os respectivos serviços.
+- `nginx`: Porta `6005:80` (host:container) — serve o build do frontend SPA e faz proxy reverso de `/api/`, `/admin/`, `/static/`, `/media/` e `/s3/` (RustFS) para os respectivos serviços.
 - `backend`: Gunicorn rodando Django na porta interna `8000`.
 - `db`: PostgreSQL 16 na porta interna `5432` (banco: `ddo_ufsm`).
 - `redis`: Redis 7 na porta interna `6379`.
-- `minio`: Storage S3 (API `9100`, Console `9101`, rota pública `/s3/` via Nginx, bucket: `ddo-ufsm`).
+- `rustfs`: Storage S3 (API `9100`, Console `9101`, rota pública `/s3/` via Nginx, bucket: `ddo-ufsm`).
 - `celery`: Worker para tarefas em segundo plano (e-mails, processamento).
 - `celery-beat`: Scheduler para verificação periódica de diários atrasados.
 
@@ -325,7 +325,7 @@ make migrate
 make superadmin
 make collectstatic
 
-# 4. Criar bucket MinIO inicial (se necessário)
+# 4. Criar bucket S3 inicial (se necessário)
 ./create_bucket.sh
 
 # 5. Executar script de verificação
@@ -355,8 +355,10 @@ O projeto possui um **`Makefile`** completo e um script **`check.sh`** com argum
 | `make migrate` | Executa `python manage.py migrate` no backend | Aplicar novas tabelas/campos |
 | `make makemigrations` | Executa `python manage.py makemigrations` no backend | Criar migrations após alterar `models.py` |
 | `make superadmin` | Executa `python manage.py create_admin` | Criar/atualizar admin inicial |
-| `make dump` | Exporta banco PostgreSQL e arquivos MinIO para `.tar.gz` | Backup e migração para ambiente remoto |
-| `make import-dump <arquivo>` | Restaura banco PostgreSQL e arquivos MinIO a partir de dump | Importar dados em ambiente local ou remoto |
+| `make dump` | Exporta banco PostgreSQL e arquivos de storage para `.tar.gz` | Backup e migração para ambiente remoto |
+| `make dump-remote` | Gera dump local e faz upload imediato para S3 remoto (R2/B2) | Backup off-site automatizado |
+| `make test-s3-remote` | Testa conectividade e permissões no bucket S3 remoto | Validação de credenciais de backup |
+| `make import-dump <arquivo>` | Restaura banco PostgreSQL e arquivos de storage a partir de dump | Importar dados em ambiente local ou remoto |
 | `make docs` | Converte arquivos `.md` do projeto em PDFs na pasta `docs/` | Atualização da documentação em PDF |
 | `make dev` | Sobe ambiente de desenvolvimento com hot-reload | Desenvolvimento local dinâmico |
 | `make dev-down` | Para ambiente de desenvolvimento local | Finalizar dev |
@@ -422,11 +424,11 @@ O script `check.sh` realiza validações pré-deploy (sintaxe Python, `.env`, Do
 | `FloatField` para valores monetários | `DecimalField(max_digits=15, decimal_places=4)` |
 | Modificar `valor_unitario` para aplicar reajuste | Calcular dinamicamente no `SerializerMethodField` |
 | Usar `IsAuthenticated` genérico em views com dados sensíveis | Usar `IsEmpresaVinculada` / `IsEngenheiroVinculado` |
-| Armazenar arquivos em `MEDIA_ROOT` local | Usar MinIO via `django-storages` |
+| Armazenar arquivos em `MEDIA_ROOT` local | Usar RustFS via `django-storages` |
 | Fazer chamadas API diretamente em componentes Vue | Usar `src/services/<recurso>.js` |
 | Hardcodar cores no CSS/template Vue | Usar variáveis do Quasar (`$primary`, etc.) |
 | Permitir edição de medição aprovada | Retornar 403 imediatamente |
-| Expor URLs permanentes de arquivos MinIO | URLs assinadas com `AWS_QUERYSTRING_AUTH=True` |
+| Expor URLs permanentes de arquivos S3 | URLs assinadas com `AWS_QUERYSTRING_AUTH=True` |
 | Criar migration sem verificar com `--dry-run` | Sempre `makemigrations --dry-run` antes |
 | Referenciar `item pai` em `ItemMedicao` | Apenas itens folha (sem filhos) recebem quantidade |
 | Deletar fisicamente usuários/obras | Usar `ativo=False` (soft delete) |
@@ -441,7 +443,7 @@ O script `check.sh` realiza validações pré-deploy (sintaxe Python, `.env`, Do
 - **Views/ViewSets:** `PascalCase` + sufixo — `OrcamentoViewSet`, `MedicaoRetornarView`
 - **URLs:** `kebab-case` — `/api/v1/obras/{id}/marcar-visto/`
 - **Arquivos:** `snake_case.py` — `importers.py`, `tasks.py`, `permissions.py`
-- **Variáveis de ambiente:** `UPPER_SNAKE_CASE` — `MINIO_ENDPOINT`, `EMAIL_HOST`
+- **Variáveis de ambiente:** `UPPER_SNAKE_CASE` — `S3_STORAGE_ENDPOINT`, `EMAIL_HOST`
 
 ### Vue/JavaScript
 - **Componentes:** `PascalCase` — `ObraDetalhe.vue`, `MedicaoForm.vue`
@@ -464,11 +466,11 @@ HOST                # Domínio para o Nginx
 # Banco
 DB_NAME / DB_USER / DB_PASSWORD / DB_HOST / DB_PORT
 
-# MinIO (S3)
-MINIO_ENDPOINT      # Ex: http://minio:9000
-MINIO_ACCESS_KEY
-MINIO_SECRET_KEY
-MINIO_BUCKET        # Padrão: ddo-ufsm
+# Storage S3 Local (RustFS)
+S3_STORAGE_ENDPOINT # Ex: http://rustfs:9000
+S3_STORAGE_ACCESS_KEY
+S3_STORAGE_SECRET_KEY
+S3_STORAGE_BUCKET   # Padrão: ddo-ufsm
 
 # E-mail
 EMAIL_HOST / EMAIL_PORT / EMAIL_HOST_USER / EMAIL_HOST_PASSWORD
@@ -506,7 +508,7 @@ MAX_UPLOAD_SIZE_MB  # Padrão: 50
 
 ### `relatorios` — PDF com WeasyPrint
 - WeasyPrint precisa das libs `pango`, `cairo`, `gdk-pixbuf` no container. Verifique o `Dockerfile` do backend.
-- Imagens nos PDFs: usar base64 inline ou URLs absolutas que o container consiga acessar (MinIO interno).
+- Imagens nos PDFs: usar base64 inline ou URLs absolutas que o container consiga acessar (RustFS/S3 interno).
 - Testar geração de PDF com dados reais antes de considerar pronto.
 
 ---

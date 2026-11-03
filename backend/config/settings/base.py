@@ -157,27 +157,57 @@ MEDIA_ROOT = BASE_DIR / 'media'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-# MinIO / S3 Storage configuration
-MINIO_ENDPOINT = config('MINIO_ENDPOINT', default='http://minio:9000')
-MINIO_ACCESS_KEY = config('MINIO_ACCESS_KEY', default='minioadmin')
-MINIO_SECRET_KEY = config('MINIO_SECRET_KEY', default='minioadmin')
-MINIO_BUCKET = config('MINIO_BUCKET', default='ddo-ufsm')
+# Storage S3 Local (RustFS)
+S3_STORAGE_ENDPOINT = config(
+    'S3_STORAGE_ENDPOINT',
+    default=config('STORAGE_ENDPOINT', default=config('MINIO_ENDPOINT', default='http://rustfs:9000'))
+)
+S3_STORAGE_ACCESS_KEY = config(
+    'S3_STORAGE_ACCESS_KEY',
+    default=config('STORAGE_ACCESS_KEY', default=config('MINIO_ACCESS_KEY', default='s3localadmin'))
+)
+S3_STORAGE_SECRET_KEY = config(
+    'S3_STORAGE_SECRET_KEY',
+    default=config('STORAGE_SECRET_KEY', default=config('MINIO_SECRET_KEY', default='s3localadmin'))
+)
+S3_STORAGE_BUCKET = config(
+    'S3_STORAGE_BUCKET',
+    default=config('STORAGE_BUCKET', default=config('MINIO_BUCKET', default='ddo-ufsm'))
+)
+S3_STORAGE_PUBLIC_URL = config(
+    'S3_STORAGE_PUBLIC_URL',
+    default=config('STORAGE_PUBLIC_URL', default=config('MINIO_PUBLIC_URL', default='/s3/'))
+)
 
-AWS_S3_ENDPOINT_URL = MINIO_ENDPOINT
-AWS_ACCESS_KEY_ID = MINIO_ACCESS_KEY
-AWS_SECRET_ACCESS_KEY = MINIO_SECRET_KEY
-AWS_STORAGE_BUCKET_NAME = MINIO_BUCKET
+# Aliases de compatibilidade
+STORAGE_ENDPOINT = S3_STORAGE_ENDPOINT
+STORAGE_ACCESS_KEY = S3_STORAGE_ACCESS_KEY
+STORAGE_SECRET_KEY = S3_STORAGE_SECRET_KEY
+STORAGE_BUCKET = S3_STORAGE_BUCKET
+STORAGE_PUBLIC_URL = S3_STORAGE_PUBLIC_URL
+
+AWS_S3_ENDPOINT_URL = S3_STORAGE_ENDPOINT
+AWS_ACCESS_KEY_ID = S3_STORAGE_ACCESS_KEY
+AWS_SECRET_ACCESS_KEY = S3_STORAGE_SECRET_KEY
+AWS_STORAGE_BUCKET_NAME = S3_STORAGE_BUCKET
 AWS_S3_FILE_OVERWRITE = False
 AWS_QUERYSTRING_AUTH = True
 AWS_QUERYSTRING_EXPIRE = 3600
 AWS_DEFAULT_ACL = None
 AWS_S3_SIGNATURE_VERSION = 's3v4'
 
-MINIO_PUBLIC_URL = config('MINIO_PUBLIC_URL', default='/s3/')
+# Configurações de Backup Remoto Off-Site (Cloudflare R2 / Backblaze B2)
+REMOTE_BACKUP_ENABLED = config('REMOTE_BACKUP_ENABLED', default=False, cast=bool)
+REMOTE_BACKUP_S3_ENDPOINT = config('REMOTE_BACKUP_S3_ENDPOINT', default='')
+REMOTE_BACKUP_S3_ACCESS_KEY = config('REMOTE_BACKUP_S3_ACCESS_KEY', default='')
+REMOTE_BACKUP_S3_SECRET_KEY = config('REMOTE_BACKUP_S3_SECRET_KEY', default='')
+REMOTE_BACKUP_S3_BUCKET = config('REMOTE_BACKUP_S3_BUCKET', default='ddo-ufsm-backups')
+REMOTE_BACKUP_S3_REGION = config('REMOTE_BACKUP_S3_REGION', default='auto')
+REMOTE_BACKUP_RETENTION_DAYS = config('REMOTE_BACKUP_RETENTION_DAYS', default=7, cast=int)
 
 STORAGES = {
     'default': {
-        'BACKEND': 'config.storage.PublicMinIOStorage',
+        'BACKEND': 'config.storage.PublicStorage',
     },
     'staticfiles': {
         'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage',
@@ -230,6 +260,13 @@ CELERY_BEAT_SCHEDULE = {
         'schedule': crontab(hour=8, minute=0),  # Diariamente às 08:00
     },
 }
+
+if REMOTE_BACKUP_ENABLED:
+    CELERY_BEAT_SCHEDULE['backup-s3-remoto-agendado'] = {
+        'task': 'apps.auditoria.tasks.executar_backup_remoto_agendado',
+        'schedule': crontab(hour='12,21', minute=0),  # Diariamente às 12:00 e 21:00
+    }
+
 
 # Email configuration
 EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'

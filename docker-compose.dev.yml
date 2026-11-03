@@ -17,18 +17,27 @@ services:
     ports:
       - "6379:6379"
 
-  minio:
-    image: minio/minio:latest
+  rustfs:
+    image: rustfs/rustfs:latest
     restart: unless-stopped
-    command: server /data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
-      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-minioadmin}
+      RUSTFS_ACCESS_KEY: ${S3_STORAGE_ACCESS_KEY:-${STORAGE_ACCESS_KEY:-${MINIO_ACCESS_KEY:-s3localadmin}}}
+      RUSTFS_SECRET_KEY: ${S3_STORAGE_SECRET_KEY:-${STORAGE_SECRET_KEY:-${MINIO_SECRET_KEY:-s3localadmin}}}
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_HEALTH_ENDPOINT_ENABLE: "true"
     volumes:
-      - minio_data_dev:/data
+      - s3_data_dev:/data
     ports:
-      - "${MINIO_API_PORT:-9002}:9000"
-      - "${MINIO_CONSOLE_PORT:-9091}:9001"
+      - "${S3_STORAGE_API_PORT:-${MINIO_API_PORT:-9100}}:9000"
+      - "${S3_STORAGE_CONSOLE_PORT:-${MINIO_CONSOLE_PORT:-9101}}:9001"
+    networks:
+      default:
+        aliases:
+          - rustfs
+          - minio
+          - s3
 
   backend:
     build:
@@ -46,7 +55,7 @@ services:
     depends_on:
       - db
       - redis
-      - minio
+      - rustfs
 
   celery:
     build:
@@ -91,4 +100,5 @@ services:
 
 volumes:
   pgdata_dev:
+  s3_data_dev:
   minio_data_dev:

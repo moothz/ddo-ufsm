@@ -81,7 +81,7 @@ class CronogramaObraView(APIView):
 
 class DownloadCronogramaView(APIView):
     """
-    Faz o download seguro da planilha do cronograma (arquivo original no MinIO ou geração XLSX via openpyxl).
+    Faz o download seguro da planilha do cronograma (arquivo original no storage S3 ou geração XLSX via openpyxl).
     """
     permission_classes = [permissions.IsAuthenticated]
 
@@ -97,7 +97,7 @@ class DownloadCronogramaView(APIView):
         safe_id_obra = (obra.id_obra or str(obra.id)).replace('/', '_')
         filename = f"cronograma_{safe_id_obra}.xlsx"
 
-        # 1. Tenta ler o arquivo original diretamente do storage (MinIO/local)
+        # 1. Tenta ler o arquivo original diretamente do storage (S3/local)
         if cronograma.arquivo_original and cronograma.arquivo_original.name:
             try:
                 with cronograma.arquivo_original.open('rb') as f:
