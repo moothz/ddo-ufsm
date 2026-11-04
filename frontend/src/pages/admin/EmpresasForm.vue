@@ -183,10 +183,21 @@ async function salvarEmpresa() {
     const errData = error.response?.data
     let msg = 'Erro ao salvar empresa.'
     if (errData) {
-      if (typeof errData === 'string') msg = errData
-      else if (errData.detail) msg = errData.detail
-      else if (errData.cnpj) msg = `CNPJ: ${errData.cnpj[0]}`
-      else if (errData.email) msg = `E-mail: ${errData.email[0]}`
+      if (typeof errData === 'string') {
+        msg = errData.includes('<html') ? 'Erro no servidor ao salvar empresa.' : errData
+      } else if (errData.detail) {
+        msg = errData.detail
+      } else if (errData.cnpj) {
+        msg = `CNPJ: ${Array.isArray(errData.cnpj) ? errData.cnpj[0] : errData.cnpj}`
+      } else if (errData.email) {
+        msg = `E-mail: ${Array.isArray(errData.email) ? errData.email[0] : errData.email}`
+      } else {
+        const firstKey = Object.keys(errData)[0]
+        if (firstKey) {
+          const val = errData[firstKey]
+          msg = `${firstKey}: ${Array.isArray(val) ? val[0] : val}`
+        }
+      }
     }
     $q.notify({ type: 'negative', message: msg })
   } finally {

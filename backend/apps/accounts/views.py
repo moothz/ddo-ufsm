@@ -1,4 +1,5 @@
-from rest_framework import viewsets, permissions, status
+from django.db import transaction
+from rest_framework import viewsets, permissions, status, filters
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.decorators import action
@@ -73,6 +74,9 @@ class EngenheiroViewSet(viewsets.ModelViewSet):
     serializer_class = EngenheiroSerializer
     permission_classes = [permissions.IsAuthenticated, IsProinfra]
     pagination_class = StandardResultsSetPagination
+    filter_backends = [filters.SearchFilter, filters.OrderingFilter]
+    search_fields = ['siape', 'usuario__nome', 'usuario__email', 'cargo']
+    ordering_fields = ['siape', 'usuario__nome', 'criado_em']
 
     @action(detail=True, methods=['post'], url_path='toggle-ativo')
     def toggle_ativo(self, request, pk=None):
@@ -88,6 +92,13 @@ class EngenheiroViewSet(viewsets.ModelViewSet):
             'mensagem': f'Fiscal {"ativado" if usuario.ativo else "desativado"} com sucesso.'
         })
 
+    @transaction.atomic
+    def perform_destroy(self, instance):
+        usuario = instance.usuario
+        instance.delete()
+        if usuario:
+            usuario.delete()
+
 
 class EmpresaViewSet(viewsets.ModelViewSet):
     """
@@ -97,6 +108,9 @@ class EmpresaViewSet(viewsets.ModelViewSet):
     serializer_class = EmpresaSerializer
     permission_classes = [permissions.IsAuthenticated, IsProinfra]
     pagination_class = StandardResultsSetPagination
+    filter_backends = [filters.SearchFilter, filters.OrderingFilter]
+    search_fields = ['cnpj', 'razao_social', 'usuario__nome', 'usuario__email']
+    ordering_fields = ['cnpj', 'razao_social', 'usuario__nome', 'criado_em']
 
     @action(detail=True, methods=['post'], url_path='toggle-ativo')
     def toggle_ativo(self, request, pk=None):
@@ -111,6 +125,13 @@ class EmpresaViewSet(viewsets.ModelViewSet):
             'ativo': usuario.ativo,
             'mensagem': f'Empresa {"ativada" if usuario.ativo else "desativada"} com sucesso.'
         })
+
+    @transaction.atomic
+    def perform_destroy(self, instance):
+        usuario = instance.usuario
+        instance.delete()
+        if usuario:
+            usuario.delete()
 
 
 class EmpresaMembroViewSet(viewsets.ModelViewSet):

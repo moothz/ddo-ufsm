@@ -1,6 +1,5 @@
 from .base import *
-
-DEBUG = True
+DEBUG = config('DEBUG', default=True, cast=bool)
 
 # Em desenvolvimento, permite hosts locais e de containers
 ALLOWED_HOSTS = config(

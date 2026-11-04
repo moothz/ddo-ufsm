@@ -357,3 +357,108 @@ class PermissionsClassTests(TestCase):
         req_emp2 = MagicMock(user=self.emp_user2)
         self.assertFalse(IsEmpresaVinculada().has_object_permission(req_emp2, None, mock_obra))
 
+
+class AccountsOrphanAndCascadeTests(APITestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.admin = Usuario.objects.create_superuser(
+            username='admin_cascade',
+            password='AdminPassword123!',
+            email='admin_cascade@ufsm.br',
+            nome='Admin Cascade'
+        )
+        self.client.force_authenticate(user=self.admin)
+
+    def test_delete_empresa_cascades_usuario(self):
+        emp_user = Usuario.objects.create_user(
+            username='35132037000199',
+            password='Password123!',
+            email='teste@empresa.com',
+            nome='Empresa Teste',
+            tipo='empresa'
+        )
+        empresa = Empresa.objects.create(
+            usuario=emp_user,
+            cnpj='35132037000199',
+            razao_social='Empresa Teste LTDA'
+        )
+        user_id = emp_user.id
+        empresa_id = empresa.id
+
+        # Excluir via endpoint DRF
+        response = self.client.delete(f'/api/v1/empresas/{empresa_id}/')
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+
+        self.assertFalse(Empresa.objects.filter(id=empresa_id).exists())
+        self.assertFalse(Usuario.objects.filter(id=user_id).exists())
+
+    def test_delete_engenheiro_cascades_usuario(self):
+        eng_user = Usuario.objects.create_user(
+            username='7778889',
+            password='Password123!',
+            email='eng777@ufsm.br',
+            nome='Engenheiro 777',
+            tipo='engenheiro'
+        )
+        engenheiro = Engenheiro.objects.create(
+            usuario=eng_user,
+            siape='7778889'
+        )
+        user_id = eng_user.id
+        eng_id = engenheiro.id
+
+        response = self.client.delete(f'/api/v1/engenheiros/{eng_id}/')
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+
+        self.assertFalse(Engenheiro.objects.filter(id=eng_id).exists())
+        self.assertFalse(Usuario.objects.filter(id=user_id).exists())
+
+    def test_create_empresa_with_existing_orphan_user(self):
+        # Simula usuário órfão pré-existente
+        Usuario.objects.create_user(
+            username='35132037000158',
+            nome='Nome Antigo',
+            tipo='empresa'
+        )
+
+        payload = {
+            'cnpj': '35132037000158',
+            'nome': 'SL ENGENHARIA',
+            'razao_social': 'L-SOUZA LEÕES ENGENHARIA LTDA',
+            'email': 'novo@empresa.com',
+            'senha': 'novasenha123',
+            'ativo': True
+        }
+
+        response = self.client.post('/api/v1/empresas/', payload, format='json')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data['cnpj'], '35132037000158')
+        self.assertEqual(response.data['nome'], 'SL ENGENHARIA')
+
+        # Usuário deve ter sido atualizado e associado à nova empresa
+        usuario = Usuario.objects.get(username='35132037000158')
+        self.assertEqual(usuario.nome, 'SL ENGENHARIA')
+        self.assertEqual(usuario.email, 'novo@empresa.com')
+        self.assertTrue(hasattr(usuario, 'empresa_perfil'))
+
+    def test_create_empresa_duplicate_email(self):
+        Usuario.objects.create_user(
+            username='outro_user',
+            email='usuario@exemplo.com',
+            nome='Outro',
+            tipo='proinfra'
+        )
+
+        payload = {
+            'cnpj': '99888777000111',
+            'nome': 'Empresa Nova',
+            'razao_social': 'Empresa Nova LTDA',
+            'email': 'usuario@exemplo.com',
+            'ativo': True
+        }
+
+        response = self.client.post('/api/v1/empresas/', payload, format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('email', response.data)
+
+

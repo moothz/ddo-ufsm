@@ -175,7 +175,30 @@ class EngenheiroSerializer(serializers.ModelSerializer):
             qs = qs.exclude(pk=self.instance.pk)
         if qs.exists():
             raise serializers.ValidationError('Já existe um engenheiro cadastrado com este SIAPE.')
+
+        user_qs = Usuario.objects.filter(username=value)
+        if self.instance and self.instance.usuario:
+            user_qs = user_qs.exclude(pk=self.instance.usuario.pk)
+        for u in user_qs:
+            if hasattr(u, 'engenheiro') or u.tipo != 'engenheiro':
+                raise serializers.ValidationError('Já existe um usuário cadastrado com este SIAPE.')
+
         return value
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        usuario_data = attrs.get('usuario', {})
+        email = usuario_data.get('email')
+        if email:
+            qs = Usuario.objects.filter(email__iexact=email)
+            if self.instance and self.instance.usuario:
+                qs = qs.exclude(pk=self.instance.usuario.pk)
+            siape = attrs.get('siape')
+            if siape:
+                qs = qs.exclude(username=str(siape).strip(), engenheiro__isnull=True)
+            if qs.exists():
+                raise serializers.ValidationError({'email': 'Este e-mail já está sendo utilizado por outro usuário.'})
+        return attrs
 
     def create(self, validated_data):
         usuario_data = validated_data.pop('usuario', {})
@@ -183,13 +206,22 @@ class EngenheiroSerializer(serializers.ModelSerializer):
         siape = validated_data['siape']
 
         with transaction.atomic():
-            usuario = Usuario.objects.create(
-                username=siape,
-                nome=usuario_data.get('nome', ''),
-                email=usuario_data.get('email') or None,
-                tipo='engenheiro',
-                ativo=usuario_data.get('ativo', True)
-            )
+            usuario = Usuario.objects.filter(username=siape).first()
+            if usuario:
+                if hasattr(usuario, 'engenheiro'):
+                    raise serializers.ValidationError({'siape': 'Já existe um fiscal/engenheiro associado a este SIAPE.'})
+                usuario.nome = usuario_data.get('nome', '')
+                usuario.email = usuario_data.get('email') or None
+                usuario.tipo = 'engenheiro'
+                usuario.ativo = usuario_data.get('ativo', True)
+            else:
+                usuario = Usuario.objects.create(
+                    username=siape,
+                    nome=usuario_data.get('nome', ''),
+                    email=usuario_data.get('email') or None,
+                    tipo='engenheiro',
+                    ativo=usuario_data.get('ativo', True)
+                )
             if senha:
                 usuario.set_password(senha)
             else:
@@ -258,7 +290,31 @@ class EmpresaSerializer(serializers.ModelSerializer):
             qs = qs.exclude(pk=self.instance.pk)
         if qs.exists():
             raise serializers.ValidationError('Já existe uma empresa cadastrada com este CNPJ.')
+
+        user_qs = Usuario.objects.filter(username=cnpj_clean)
+        if self.instance and self.instance.usuario:
+            user_qs = user_qs.exclude(pk=self.instance.usuario.pk)
+        for u in user_qs:
+            if hasattr(u, 'empresa_perfil') or u.tipo != 'empresa':
+                raise serializers.ValidationError('Já existe um usuário cadastrado com este identificador (CNPJ).')
+
         return cnpj_clean
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        usuario_data = attrs.get('usuario', {})
+        email = usuario_data.get('email')
+        if email:
+            qs = Usuario.objects.filter(email__iexact=email)
+            if self.instance and self.instance.usuario:
+                qs = qs.exclude(pk=self.instance.usuario.pk)
+            cnpj = attrs.get('cnpj')
+            if cnpj:
+                cnpj_clean = re.sub(r'\D', '', str(cnpj))
+                qs = qs.exclude(username=cnpj_clean, empresa_perfil__isnull=True)
+            if qs.exists():
+                raise serializers.ValidationError({'email': 'Este e-mail já está sendo utilizado por outro usuário.'})
+        return attrs
 
     def create(self, validated_data):
         usuario_data = validated_data.pop('usuario', {})
@@ -267,13 +323,22 @@ class EmpresaSerializer(serializers.ModelSerializer):
         razao_social = validated_data.get('razao_social', '')
 
         with transaction.atomic():
-            usuario = Usuario.objects.create(
-                username=cnpj,
-                nome=usuario_data.get('nome') or razao_social or f"Empresa {cnpj}",
-                email=usuario_data.get('email') or None,
-                tipo='empresa',
-                ativo=usuario_data.get('ativo', True)
-            )
+            usuario = Usuario.objects.filter(username=cnpj).first()
+            if usuario:
+                if hasattr(usuario, 'empresa_perfil'):
+                    raise serializers.ValidationError({'cnpj': 'Já existe uma empresa cadastrada com este CNPJ.'})
+                usuario.nome = usuario_data.get('nome') or razao_social or f"Empresa {cnpj}"
+                usuario.email = usuario_data.get('email') or None
+                usuario.tipo = 'empresa'
+                usuario.ativo = usuario_data.get('ativo', True)
+            else:
+                usuario = Usuario.objects.create(
+                    username=cnpj,
+                    nome=usuario_data.get('nome') or razao_social or f"Empresa {cnpj}",
+                    email=usuario_data.get('email') or None,
+                    tipo='empresa',
+                    ativo=usuario_data.get('ativo', True)
+                )
             senha_usada = senha or '123456'
             usuario.set_password(senha_usada)
             usuario.save()
@@ -289,6 +354,31 @@ class EmpresaSerializer(serializers.ModelSerializer):
                     pass
 
             return empresa
+
+    def update(self, instance, validated_data):
+        usuario_data = validated_data.pop('usuario', {})
+        senha = validated_data.pop('senha', None)
+        cnpj = validated_data.get('cnpj', instance.cnpj)
+
+        with transaction.atomic():
+            usuario = instance.usuario
+            if 'nome' in usuario_data:
+                usuario.nome = usuario_data['nome']
+            if 'email' in usuario_data:
+                usuario.email = usuario_data['email'] or None
+            if 'ativo' in usuario_data:
+                usuario.ativo = usuario_data['ativo']
+            if cnpj != instance.cnpj:
+                usuario.username = cnpj
+            if senha:
+                usuario.set_password(senha)
+            usuario.save()
+
+            instance.cnpj = cnpj
+            if 'razao_social' in validated_data:
+                instance.razao_social = validated_data['razao_social']
+            instance.save()
+            return instance
 
 
 class EmpresaMembroSerializer(serializers.ModelSerializer):

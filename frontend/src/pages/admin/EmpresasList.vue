@@ -122,11 +122,12 @@ const columns = [
 
 const empresasFiltradas = computed(() => {
   if (!filtroTexto.value) return empresas.value
-  const q = filtroTexto.value.toLowerCase()
+  const q = filtroTexto.value.toLowerCase().trim()
+  const qClean = q.replace(/\D/g, '')
   return empresas.value.filter(e =>
     (e.nome && e.nome.toLowerCase().includes(q)) ||
     (e.razao_social && e.razao_social.toLowerCase().includes(q)) ||
-    (e.cnpj && e.cnpj.includes(q)) ||
+    (e.cnpj && (e.cnpj.includes(q) || (qClean && e.cnpj.includes(qClean)))) ||
     (e.email && e.email.toLowerCase().includes(q))
   )
 })
@@ -134,7 +135,7 @@ const empresasFiltradas = computed(() => {
 async function carregarEmpresas() {
   loading.value = true
   try {
-    const res = await apiService.getEmpresas()
+    const res = await apiService.getEmpresas({ page_size: 500 })
     empresas.value = res.data.results || res.data
   } catch (e) {
     $q.notify({ type: 'negative', message: 'Erro ao carregar lista de empresas.' })
