@@ -86,6 +86,8 @@ class DiarioViewSet(viewsets.ModelViewSet):
             empresa = user.empresa
         elif user.tipo == 'proinfra' or user.is_superuser:
             empresa = obra.empresa
+            if not empresa:
+                raise ValidationError({'obra': 'A obra selecionada não possui uma empresa contratada vinculada.'})
         else:
             raise PermissionDenied('Apenas a empresa contratada ou o PROINFRA podem publicar diários.')
 

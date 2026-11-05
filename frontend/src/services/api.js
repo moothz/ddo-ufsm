@@ -142,10 +142,13 @@ export default {
   getDiario(id) {
     return api.get(`/api/v1/diarios/${id}/`)
   },
-  createDiario(formData) {
-    return api.post('/api/v1/diarios/', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    })
+  createDiario(data) {
+    if (data instanceof FormData) {
+      return api.post('/api/v1/diarios/', data, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+    }
+    return api.post('/api/v1/diarios/', data)
   },
   updateDiario(id, data) {
     return api.patch(`/api/v1/diarios/${id}/`, data)

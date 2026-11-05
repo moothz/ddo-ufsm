@@ -467,20 +467,15 @@ async function submeterDiario() {
       router.push(`/empresa/obras/${obraSelecionada.value}/diarios/${diarioId.value}`)
     } else {
       // Criação nova
-      const formData = new FormData()
-      formData.append('obra', obraSelecionada.value)
-      formData.append('descricao', descricao.value)
-      formData.append('data_publicacao', `${dataDiario.value}T12:00:00`)
+      const payload = {
+        obra: obraSelecionada.value,
+        data_publicacao: `${dataDiario.value}T12:00:00`,
+        clima: climaSelecionado.value,
+        descricao: descricao.value,
+        colaboradores: colaboradoresSelecionados.value,
+      }
 
-      climaSelecionado.value.forEach(c => {
-        formData.append('clima', c)
-      })
-
-      colaboradoresSelecionados.value.forEach(cid => {
-        formData.append('colaboradores', cid)
-      })
-
-      const resDiario = await apiService.createDiario(formData)
+      const resDiario = await apiService.createDiario(payload)
       const novoId = resDiario.data.id
 
       if (listaPrevia.value.length > 0) {
@@ -500,9 +495,28 @@ async function submeterDiario() {
       router.push(`/empresa/obras/${obraSelecionada.value}/diarios`)
     }
   } catch (e) {
+    let msg = 'Erro ao salvar diário de obra.'
+    if (e.response?.data) {
+      if (typeof e.response.data === 'string') {
+        msg = e.response.data
+      } else if (e.response.data.erro) {
+        msg = e.response.data.erro
+      } else if (e.response.data.detail) {
+        msg = e.response.data.detail
+      } else if (typeof e.response.data === 'object') {
+        const erros = []
+        for (const [campo, err] of Object.entries(e.response.data)) {
+          const texto = Array.isArray(err) ? err.join(', ') : (typeof err === 'object' ? JSON.stringify(err) : String(err))
+          erros.push(`${campo}: ${texto}`)
+        }
+        if (erros.length > 0) {
+          msg = erros.join(' | ')
+        }
+      }
+    }
     $q.notify({
       type: 'negative',
-      message: e.response?.data?.erro || e.response?.data?.detail || 'Erro ao salvar diário de obra.',
+      message: msg,
     })
   } finally {
     salvando.value = false

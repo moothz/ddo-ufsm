@@ -1,3 +1,4 @@
+import json
 from rest_framework import serializers
 from .models import Diario, AnexoDiario, ComentarioDiario
 from apps.colaboradores.serializers import ColaboradorSerializer
@@ -97,6 +98,36 @@ class DiarioSerializer(serializers.ModelSerializer):
             'data_visto',
             'empresa',
         ]
+
+    def to_internal_value(self, data):
+        # Suporte a multipart/form-data e QueryDict
+        if hasattr(data, 'getlist'):
+            data = data.copy()
+            clima_list = data.getlist('clima')
+            if len(clima_list) > 1:
+                data['clima'] = json.dumps(clima_list)
+            elif len(clima_list) == 1:
+                val = clima_list[0]
+                try:
+                    parsed = json.loads(val)
+                    if isinstance(parsed, list):
+                        data['clima'] = json.dumps(parsed)
+                    else:
+                        data['clima'] = json.dumps([parsed])
+                except (ValueError, TypeError):
+                    if val.strip():
+                        data['clima'] = json.dumps([val])
+                    else:
+                        data['clima'] = json.dumps([])
+            elif 'clima' in data:
+                data['clima'] = json.dumps([])
+        return super().to_internal_value(data)
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        if attrs.get('clima') is None:
+            attrs['clima'] = []
+        return attrs
 
     def get_empresa_nome(self, obj):
         if obj.empresa:
