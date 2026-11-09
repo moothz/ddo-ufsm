@@ -8,6 +8,27 @@ from .models import Engenheiro, Empresa
 Usuario = get_user_model()
 
 
+def to_title_case(name: str) -> str:
+    if not name:
+        return ""
+    preps = {'de', 'da', 'do', 'das', 'dos', 'e'}
+    romans = {'ii', 'iii', 'iv', 'v', 'vi'}
+    words = str(name).strip().split()
+    result = []
+    for i, w in enumerate(words):
+        w_lower = w.lower()
+        if i > 0 and w_lower in preps:
+            result.append(w_lower)
+        elif w_lower in romans:
+            result.append(w.upper())
+        elif "'" in w:
+            parts = w.split("'")
+            result.append("'".join(p.capitalize() for p in parts))
+        else:
+            result.append(w_lower.capitalize())
+    return " ".join(result)
+
+
 class UsuarioSerializer(serializers.ModelSerializer):
     siape = serializers.SerializerMethodField()
     cnpj = serializers.SerializerMethodField()
@@ -200,24 +221,31 @@ class EngenheiroSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError({'email': 'Este e-mail já está sendo utilizado por outro usuário.'})
         return attrs
 
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if data.get('nome'):
+            data['nome'] = to_title_case(data['nome'])
+        return data
+
     def create(self, validated_data):
         usuario_data = validated_data.pop('usuario', {})
         senha = validated_data.pop('senha', None)
         siape = validated_data['siape']
+        nome = to_title_case(usuario_data.get('nome', ''))
 
         with transaction.atomic():
             usuario = Usuario.objects.filter(username=siape).first()
             if usuario:
                 if hasattr(usuario, 'engenheiro'):
                     raise serializers.ValidationError({'siape': 'Já existe um fiscal/engenheiro associado a este SIAPE.'})
-                usuario.nome = usuario_data.get('nome', '')
+                usuario.nome = nome
                 usuario.email = usuario_data.get('email') or None
                 usuario.tipo = 'engenheiro'
                 usuario.ativo = usuario_data.get('ativo', True)
             else:
                 usuario = Usuario.objects.create(
                     username=siape,
-                    nome=usuario_data.get('nome', ''),
+                    nome=nome,
                     email=usuario_data.get('email') or None,
                     tipo='engenheiro',
                     ativo=usuario_data.get('ativo', True)
@@ -239,7 +267,7 @@ class EngenheiroSerializer(serializers.ModelSerializer):
         with transaction.atomic():
             usuario = instance.usuario
             if 'nome' in usuario_data:
-                usuario.nome = usuario_data['nome']
+                usuario.nome = to_title_case(usuario_data['nome'])
             if 'email' in usuario_data:
                 usuario.email = usuario_data['email'] or None
             if 'ativo' in usuario_data:

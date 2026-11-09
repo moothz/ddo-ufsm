@@ -2,7 +2,7 @@ import datetime
 from decimal import Decimal
 from rest_framework import serializers
 from apps.accounts.models import Engenheiro, Empresa
-from apps.accounts.serializers import UsuarioSerializer
+from apps.accounts.serializers import UsuarioSerializer, to_title_case
 from .models import Obra
 
 
@@ -14,6 +14,12 @@ class EngenheiroSimplesSerializer(serializers.ModelSerializer):
     class Meta:
         model = Engenheiro
         fields = ['id', 'siape', 'cargo', 'nome', 'email', 'ativo']
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if data.get('nome'):
+            data['nome'] = to_title_case(data['nome'])
+        return data
 
 
 class EmpresaSimplesSerializer(serializers.ModelSerializer):

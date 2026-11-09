@@ -130,7 +130,7 @@ const engenheirosFiltrados = computed(() => {
 async function carregarEngenheiros() {
   loading.value = true
   try {
-    const res = await apiService.getEngenheiros({ page_size: 200 })
+    const res = await apiService.getEngenheiros({ page_size: 500, todos: 'true' })
     engenheiros.value = res.data.results || res.data
   } catch (e) {
     $q.notify({ type: 'negative', message: 'Erro ao carregar lista de fiscais.' })

@@ -284,6 +284,7 @@
                 clearable
                 emit-value
                 map-options
+                popup-content-style="max-height: 280px;"
                 :loading="loadingEngenheiros"
               >
                 <template v-slot:no-option>
@@ -316,6 +317,7 @@
                 use-chips
                 emit-value
                 map-options
+                popup-content-style="max-height: 280px;"
                 :loading="loadingEngenheiros"
               >
                 <template v-slot:no-option>
@@ -351,6 +353,7 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import apiService from 'src/services/api'
 import { useQuasar } from 'quasar'
+import { toTitleCase } from 'src/utils/formatters'
 
 const $q = useQuasar()
 const route = useRoute()
@@ -441,12 +444,17 @@ async function carregarEmpresas() {
 async function carregarEngenheiros() {
   loadingEngenheiros.value = true
   try {
-    const res = await apiService.getEngenheiros({ page_size: 200 })
+    const res = await apiService.getEngenheiros({ page_size: 500, todos: 'true' })
     const lista = res.data.results || res.data
-    engenheirosOptions.value = lista.map(eng => ({
-      label: `${eng.nome} ${eng.cargo ? `(${eng.cargo})` : ''} - SIAPE: ${eng.siape}`,
-      value: eng.id,
-    }))
+    engenheirosOptions.value = lista.map(eng => {
+      const nome = toTitleCase(eng.nome)
+      const cargo = eng.cargo ? `(${eng.cargo}) ` : ''
+      const siape = eng.siape ? `(${eng.siape})` : ''
+      return {
+        label: `${nome} ${cargo}${siape}`.trim(),
+        value: eng.id,
+      }
+    })
   } catch (e) {
     $q.notify({ type: 'negative', message: 'Erro ao carregar lista de fiscais.' })
   } finally {

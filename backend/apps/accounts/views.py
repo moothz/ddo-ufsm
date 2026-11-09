@@ -63,7 +63,12 @@ from rest_framework.exceptions import PermissionDenied
 class StandardResultsSetPagination(PageNumberPagination):
     page_size = 20
     page_size_query_param = 'page_size'
-    max_page_size = 500
+    max_page_size = 1000
+
+    def paginate_queryset(self, queryset, request, view=None):
+        if request.query_params.get('sem_paginacao') == 'true' or request.query_params.get('todos') == 'true':
+            return None
+        return super().paginate_queryset(queryset, request, view)
 
 
 class EngenheiroViewSet(viewsets.ModelViewSet):

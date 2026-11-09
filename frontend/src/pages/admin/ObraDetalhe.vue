@@ -197,7 +197,7 @@
             <div v-if="obra.gestor_contrato_detalhes" class="row items-center q-gutter-md">
               <q-avatar color="blue-1" text-color="primary" icon="person" />
               <div>
-                <div class="text-weight-bold text-dark">{{ obra.gestor_contrato_detalhes.nome }}</div>
+                <div class="text-weight-bold text-dark">{{ toTitleCase(obra.gestor_contrato_detalhes.nome) }}</div>
                 <div class="text-caption text-grey-7">
                   {{ obra.gestor_contrato_detalhes.cargo ? `${obra.gestor_contrato_detalhes.cargo} • ` : '' }}SIAPE: {{ obra.gestor_contrato_detalhes.siape }} • {{ obra.gestor_contrato_detalhes.email || 'Sem e-mail' }}
                 </div>
@@ -235,7 +235,7 @@
                   <q-avatar color="primary" text-color="white" icon="engineering" />
                 </q-item-section>
                 <q-item-section>
-                  <q-item-label class="text-weight-bold">{{ eng.nome }}</q-item-label>
+                  <q-item-label class="text-weight-bold">{{ toTitleCase(eng.nome) }}</q-item-label>
                   <q-item-label caption>
                     {{ eng.cargo ? `${eng.cargo} • ` : '' }}SIAPE: {{ eng.siape }} | {{ eng.email || 'Sem e-mail' }}
                   </q-item-label>
@@ -266,22 +266,40 @@
 
     <!-- Modal Vincular Engenheiro -->
     <q-dialog v-model="modalVincularAberto">
-      <q-card style="min-width: 380px;" class="card-rounded">
+      <q-card style="width: 520px; max-width: 95vw;" class="card-rounded">
         <q-card-section class="row items-center justify-between">
           <div class="text-subtitle1 text-weight-bold text-primary">Vincular Engenheiro Fiscal</div>
           <q-btn flat round dense icon="close" v-close-popup />
         </q-card-section>
         <q-separator />
-        <q-card-section class="q-gutter-md">
+        <q-card-section class="q-pa-md">
           <q-select
             v-model="engenheiroSelecionado"
-            :options="engenheirosDisponiveis"
+            :options="opcoesEngenheiros"
             label="Selecione o Engenheiro"
             outlined
             dense
             emit-value
             map-options
-          />
+            use-input
+            input-debounce="0"
+            @filter="filtrarEngenheiros"
+            @popup-hide="resetarFiltro"
+            popup-content-style="max-height: 280px;"
+            options-dense
+            clearable
+          >
+            <template v-slot:prepend>
+              <q-icon name="search" />
+            </template>
+            <template v-slot:no-option>
+              <q-item>
+                <q-item-section class="text-grey-7">
+                  Nenhum fiscal encontrado
+                </q-item-section>
+              </q-item>
+            </template>
+          </q-select>
         </q-card-section>
         <q-card-actions align="right" class="q-pa-md">
           <q-btn flat label="Cancelar" v-close-popup no-caps />
@@ -309,6 +327,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import apiService from 'src/services/api'
 import { useQuasar } from 'quasar'
+import { toTitleCase, normalizarTexto } from 'src/utils/formatters'
 
 const $q = useQuasar()
 const route = useRoute()
@@ -317,6 +336,7 @@ const obra = ref(null)
 const modalVincularAberto = ref(false)
 const engenheiroSelecionado = ref(null)
 const todosEngenheiros = ref([])
+const opcoesEngenheiros = ref([])
 const vinculando = ref(false)
 
 const engenheirosDisponiveis = computed(() => {
@@ -324,11 +344,35 @@ const engenheirosDisponiveis = computed(() => {
   const vinculadosIds = obra.value.engenheiros_detalhes.map(e => e.id)
   return todosEngenheiros.value
     .filter(e => !vinculadosIds.includes(e.id))
-    .map(e => ({
-      label: `${e.nome} (SIAPE: ${e.siape})`,
-      value: e.id,
-    }))
+    .map(e => {
+      const nomeFormatado = toTitleCase(e.nome)
+      return {
+        label: e.siape ? `${nomeFormatado} (${e.siape})` : nomeFormatado,
+        value: e.id,
+        nome: nomeFormatado,
+        siape: e.siape ? String(e.siape) : '',
+      }
+    })
 })
+
+function filtrarEngenheiros(val, update) {
+  update(() => {
+    if (!val) {
+      opcoesEngenheiros.value = engenheirosDisponiveis.value
+      return
+    }
+    const needle = normalizarTexto(val).trim()
+    opcoesEngenheiros.value = engenheirosDisponiveis.value.filter(e =>
+      normalizarTexto(e.nome).includes(needle) ||
+      (e.siape && e.siape.includes(needle)) ||
+      normalizarTexto(e.label).includes(needle)
+    )
+  })
+}
+
+function resetarFiltro() {
+  opcoesEngenheiros.value = engenheirosDisponiveis.value
+}
 
 async function carregarObra() {
   try {
@@ -342,8 +386,9 @@ async function carregarObra() {
 async function abrirModalVincular() {
   engenheiroSelecionado.value = null
   try {
-    const res = await apiService.getEngenheiros()
+    const res = await apiService.getEngenheiros({ page_size: 500, todos: 'true' })
     todosEngenheiros.value = res.data.results || res.data
+    opcoesEngenheiros.value = engenheirosDisponiveis.value
     modalVincularAberto.value = true
   } catch (e) {
     $q.notify({ type: 'negative', message: 'Erro ao carregar lista de engenheiros.' })
@@ -368,7 +413,7 @@ async function confirmarVinculo() {
 function desvincularEngenheiro(eng) {
   $q.dialog({
     title: 'Desvincular Engenheiro',
-    message: `Deseja desvincular o fiscal ${eng.nome} (SIAPE: ${eng.siape}) desta obra?`,
+    message: `Deseja desvincular o fiscal ${toTitleCase(eng.nome)} (${eng.siape}) desta obra?`,
     cancel: { label: 'Cancelar', flat: true },
     ok: { label: 'Desvincular', color: 'negative' },
     persistent: true,
