@@ -1000,7 +1000,7 @@ server {
     }
 
     # Django Admin
-    location /admin/ {
+    location /django-admin/ {
         proxy_pass http://backend:8000;
     }
 

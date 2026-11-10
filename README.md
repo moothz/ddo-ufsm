@@ -176,7 +176,7 @@ docker compose exec backend python manage.py create_admin
 | Frontend (produção) | `http://localhost:6005` ou `http://seu-dominio` |
 | Frontend (dev) | `http://localhost:9000` |
 | API Django | `http://localhost:6005/api/v1/` |
-| Django Admin | `http://localhost:6005/admin/` |
+| Django Admin | `http://localhost:6005/django-admin/` |
 | RustFS Console | `http://localhost:9101` |
 
 ---

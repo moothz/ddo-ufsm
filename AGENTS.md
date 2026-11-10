@@ -261,12 +261,12 @@ O sistema é executado via **Docker Compose** integrado com proxy reverso Nginx.
 | **Frontend Web** (Vue 3 + Quasar) | [http://localhost:6005/](http://localhost:6005/) | Interface SPA com todas as páginas (PROINFRA, Engenheiro, Empresa e Público) |
 | **API REST** (Django REST Framework) | [http://localhost:6005/api/v1/](http://localhost:6005/api/v1/) | Endpoints da API |
 | **Autenticação JWT** | [http://localhost:6005/api/auth/login/](http://localhost:6005/api/auth/login/) | Login unificado (PROINFRA, SIAPE, CNPJ) |
-| **Django Admin** | [http://localhost:6005/admin/](http://localhost:6005/admin/) | Painel administrativo do Django |
+| **Django Admin** | [http://localhost:6005/django-admin/](http://localhost:6005/django-admin/) | Painel administrativo do Django |
 | **RustFS Console** (S3 Storage) | [http://localhost:9101/](http://localhost:9101/) | Painel de controle do storage S3 |
 | **RustFS API S3** | [http://localhost:9100/](http://localhost:9100/) | Endpoint S3 para uploads e downloads |
 
 ### 🐳 Serviços Docker (`docker-compose.yml`)
-- `nginx`: Porta `6005:80` (host:container) — serve o build do frontend SPA e faz proxy reverso de `/api/`, `/admin/`, `/static/`, `/media/` e `/s3/` (RustFS) para os respectivos serviços.
+- `nginx`: Porta `6005:80` (host:container) — serve o build do frontend SPA e faz proxy reverso de `/api/`, `/django-admin/`, `/static/`, `/media/` e `/s3/` (RustFS) para os respectivos serviços.
 - `backend`: Gunicorn rodando Django na porta interna `8000`.
 - `db`: PostgreSQL 16 na porta interna `5432` (banco: `ddo_ufsm`).
 - `redis`: Redis 7 na porta interna `6379`.
