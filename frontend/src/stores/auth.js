@@ -6,6 +6,7 @@ export const useAuthStore = defineStore('auth', {
     user: JSON.parse(localStorage.getItem('user') || 'null'),
     accessToken: localStorage.getItem('access_token') || null,
     refreshToken: localStorage.getItem('refresh_token') || null,
+    impersonatorAdmin: JSON.parse(localStorage.getItem('impersonator_admin') || 'null'),
     loading: false,
   }),
 
@@ -15,6 +16,7 @@ export const useAuthStore = defineStore('auth', {
     isProinfra: (state) => state.user?.tipo === 'proinfra',
     isEngenheiro: (state) => state.user?.tipo === 'engenheiro',
     isEmpresa: (state) => state.user?.tipo === 'empresa',
+    isImpersonating: (state) => !!state.impersonatorAdmin,
   },
 
   actions: {
@@ -53,9 +55,49 @@ export const useAuthStore = defineStore('auth', {
       this.user = null
       this.accessToken = null
       this.refreshToken = null
+      this.impersonatorAdmin = null
       localStorage.removeItem('access_token')
       localStorage.removeItem('refresh_token')
       localStorage.removeItem('user')
+      localStorage.removeItem('impersonator_admin')
+    },
+
+    setImpersonation(data) {
+      // Salva sessão do admin para permitir retornar depois
+      if (!this.impersonatorAdmin && this.isProinfra) {
+        const adminSession = {
+          user: this.user,
+          accessToken: this.accessToken,
+          refreshToken: this.refreshToken,
+        }
+        this.impersonatorAdmin = adminSession
+        localStorage.setItem('impersonator_admin', JSON.stringify(adminSession))
+      }
+
+      this.accessToken = data.access
+      this.refreshToken = data.refresh
+      this.user = data.user
+
+      localStorage.setItem('access_token', data.access)
+      localStorage.setItem('refresh_token', data.refresh)
+      localStorage.setItem('user', JSON.stringify(data.user))
+    },
+
+    revertImpersonation() {
+      if (!this.impersonatorAdmin) return null
+      const adminSession = this.impersonatorAdmin
+
+      this.accessToken = adminSession.accessToken
+      this.refreshToken = adminSession.refreshToken
+      this.user = adminSession.user
+      this.impersonatorAdmin = null
+
+      localStorage.setItem('access_token', adminSession.accessToken)
+      localStorage.setItem('refresh_token', adminSession.refreshToken)
+      localStorage.setItem('user', JSON.stringify(adminSession.user))
+      localStorage.removeItem('impersonator_admin')
+
+      return adminSession.user
     },
 
     async refreshAccessToken() {

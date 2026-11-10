@@ -70,6 +70,18 @@
         <template v-slot:body-cell-acoes="props">
           <q-td :props="props" class="text-center q-gutter-xs">
             <q-btn
+              v-if="exibirAcesso"
+              flat
+              round
+              dense
+              color="indigo"
+              icon="login"
+              :loading="acessandoId === props.row.id"
+              @click="acessarComoEngenheiro(props.row)"
+            >
+              <q-tooltip>Acessar painel como este fiscal</q-tooltip>
+            </q-btn>
+            <q-btn
               flat
               round
               dense
@@ -98,14 +110,26 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useAuthStore } from 'src/stores/auth'
 import apiService from 'src/services/api'
 import { useQuasar } from 'quasar'
 
 const $q = useQuasar()
+const route = useRoute()
+const router = useRouter()
+const authStore = useAuthStore()
+
 const loading = ref(false)
+const acessandoId = ref(null)
 const engenheiros = ref([])
 const filtroTexto = ref('')
 const pagination = ref({ rowsPerPage: 20 })
+
+// Exibe botão de acesso se o param 'acesso' estiver presente na URL (ex: ?acesso ou ?acesso=1 ou ?acesso=true)
+const exibirAcesso = computed(() => {
+  return route.query.acesso !== undefined
+})
 
 const columns = [
   { name: 'nome', label: 'Nome Completo', field: 'nome', align: 'left', sortable: true },
@@ -171,6 +195,26 @@ function confirmarExclusao(eng) {
       })
     }
   })
+}
+
+async function acessarComoEngenheiro(eng) {
+  acessandoId.value = eng.id
+  try {
+    const res = await apiService.impersonateEngenheiro(eng.id)
+    authStore.setImpersonation(res.data)
+    $q.notify({
+      type: 'positive',
+      message: `Acesso realizado como ${eng.nome} (SIAPE: ${eng.siape}). Redirecionando...`,
+    })
+    router.push('/engenheiro/obras')
+  } catch (e) {
+    $q.notify({
+      type: 'negative',
+      message: e.response?.data?.detail || 'Erro ao assumir acesso do fiscal.',
+    })
+  } finally {
+    acessandoId.value = null
+  }
 }
 
 onMounted(() => {

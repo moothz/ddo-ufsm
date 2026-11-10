@@ -76,6 +76,18 @@
         <template v-slot:body-cell-acoes="props">
           <q-td :props="props" class="text-center q-gutter-xs">
             <q-btn
+              v-if="exibirAcesso"
+              flat
+              round
+              dense
+              color="indigo"
+              icon="login"
+              :loading="acessandoId === props.row.id"
+              @click="acessarComoEmpresa(props.row)"
+            >
+              <q-tooltip>Acessar painel como esta empresa</q-tooltip>
+            </q-btn>
+            <q-btn
               flat
               round
               dense
@@ -104,13 +116,25 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useAuthStore } from 'src/stores/auth'
 import apiService from 'src/services/api'
 import { useQuasar } from 'quasar'
 
 const $q = useQuasar()
+const route = useRoute()
+const router = useRouter()
+const authStore = useAuthStore()
+
 const loading = ref(false)
+const acessandoId = ref(null)
 const empresas = ref([])
 const filtroTexto = ref('')
+
+// Exibe botão de acesso se o param 'acesso' estiver presente na URL
+const exibirAcesso = computed(() => {
+  return route.query.acesso !== undefined
+})
 
 const columns = [
   { name: 'razao_social', label: 'Razão Social / Nome', field: row => row.razao_social || row.nome, align: 'left', sortable: true },
@@ -181,6 +205,26 @@ function confirmarExclusao(emp) {
       })
     }
   })
+}
+
+async function acessarComoEmpresa(emp) {
+  acessandoId.value = emp.id
+  try {
+    const res = await apiService.impersonateEmpresa(emp.id)
+    authStore.setImpersonation(res.data)
+    $q.notify({
+      type: 'positive',
+      message: `Acesso realizado como ${emp.razao_social || emp.nome}. Redirecionando...`,
+    })
+    router.push('/empresa/obras')
+  } catch (e) {
+    $q.notify({
+      type: 'negative',
+      message: e.response?.data?.detail || 'Erro ao assumir acesso da empresa.',
+    })
+  } finally {
+    acessandoId.value = null
+  }
 }
 
 onMounted(() => {

@@ -22,6 +22,21 @@
           </div>
         </q-toolbar-title>
 
+        <!-- Barra de Simulação de Acesso (Impersonação) -->
+        <q-btn
+          v-if="authStore.isImpersonating"
+          color="warning"
+          text-color="dark"
+          dense
+          no-caps
+          icon="admin_panel_settings"
+          label="Voltar para Admin PROINFRA"
+          class="q-mr-sm text-weight-bold"
+          @click="voltarAoAdmin"
+        >
+          <q-tooltip>Sair da visualização como {{ authStore.user?.nome }} e retornar ao painel PROINFRA</q-tooltip>
+        </q-btn>
+
         <!-- Sino de Notificações -->
         <q-btn flat round dense icon="notifications" class="q-mr-xs" @click="notificacoesStore.fetchLista()">
           <q-badge v-if="notificacoesStore.contador > 0" color="negative" floating>
@@ -228,6 +243,13 @@ const userRoleLabel = computed(() => {
   if (authStore.isEmpresa) return 'Área da Empresa Contratada'
   return 'Navegação'
 })
+
+function voltarAoAdmin() {
+  const adminUser = authStore.revertImpersonation()
+  if (adminUser) {
+    router.push('/admin/dashboard')
+  }
+}
 
 async function handleLogout() {
   await authStore.logout()

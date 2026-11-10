@@ -37,6 +37,9 @@ export default {
   toggleAtivoEngenheiro(id) {
     return api.post(`/api/v1/engenheiros/${id}/toggle-ativo/`)
   },
+  impersonateEngenheiro(id) {
+    return api.post(`/api/v1/engenheiros/${id}/impersonate/`)
+  },
   getEmpresas(params) {
     return api.get('/api/v1/empresas/', { params })
   },
@@ -54,6 +57,9 @@ export default {
   },
   toggleAtivoEmpresa(id) {
     return api.post(`/api/v1/empresas/${id}/toggle-ativo/`)
+  },
+  impersonateEmpresa(id) {
+    return api.post(`/api/v1/empresas/${id}/impersonate/`)
   },
 
   // Obras endpoints

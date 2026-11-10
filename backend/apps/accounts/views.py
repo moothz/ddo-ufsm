@@ -83,6 +83,29 @@ class EngenheiroViewSet(viewsets.ModelViewSet):
     search_fields = ['siape', 'usuario__nome', 'usuario__email', 'cargo']
     ordering_fields = ['siape', 'usuario__nome', 'criado_em']
 
+    @action(detail=True, methods=['post'], url_path='impersonate')
+    def impersonate(self, request, pk=None):
+        """
+        Permite a administradores PROINFRA logar como o Engenheiro Fiscal para testes/auditoria.
+        Retorna tokens JWT válidos para o usuário do engenheiro.
+        """
+        engenheiro = self.get_object()
+        usuario = engenheiro.usuario
+
+        refresh = RefreshToken.for_user(usuario)
+        refresh['tipo'] = usuario.tipo
+        refresh['nome'] = usuario.nome
+        refresh['siape'] = engenheiro.siape
+
+        user_data = UsuarioSerializer(usuario).data
+
+        return Response({
+            'access': str(refresh.access_token),
+            'refresh': str(refresh),
+            'user': user_data,
+            'mensagem': f'Acesso assumido como {usuario.nome} ({engenheiro.siape}).'
+        })
+
     @action(detail=True, methods=['post'], url_path='toggle-ativo')
     def toggle_ativo(self, request, pk=None):
         engenheiro = self.get_object()
@@ -116,6 +139,29 @@ class EmpresaViewSet(viewsets.ModelViewSet):
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     search_fields = ['cnpj', 'razao_social', 'usuario__nome', 'usuario__email']
     ordering_fields = ['cnpj', 'razao_social', 'usuario__nome', 'criado_em']
+
+    @action(detail=True, methods=['post'], url_path='impersonate')
+    def impersonate(self, request, pk=None):
+        """
+        Permite a administradores PROINFRA logar como a Empresa para testes/auditoria.
+        Retorna tokens JWT válidos para o usuário da empresa.
+        """
+        empresa = self.get_object()
+        usuario = empresa.usuario
+
+        refresh = RefreshToken.for_user(usuario)
+        refresh['tipo'] = usuario.tipo
+        refresh['nome'] = usuario.nome
+        refresh['cnpj'] = empresa.cnpj
+
+        user_data = UsuarioSerializer(usuario).data
+
+        return Response({
+            'access': str(refresh.access_token),
+            'refresh': str(refresh),
+            'user': user_data,
+            'mensagem': f'Acesso assumido como {empresa.razao_social} ({empresa.cnpj}).'
+        })
 
     @action(detail=True, methods=['post'], url_path='toggle-ativo')
     def toggle_ativo(self, request, pk=None):
