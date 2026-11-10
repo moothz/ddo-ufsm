@@ -82,14 +82,17 @@ class MedicaoPeriodoETestesRelatorio(TestCase):
         v1 = Vistoria.objects.create(
             obra=self.obra,
             engenheiro=self.engenheiro,
-            descricao='Vistoria no período'
+            tipo=Vistoria.TIPO_PRE_MEDICAO,
+            status=Vistoria.STATUS_CONCLUIDA,
+            descricao='Vistoria pré-medição no período'
         )
         v1.data_vistoria = timezone.make_aware(datetime.datetime(2026, 5, 15, 14, 0))
         v1.save(update_fields=['data_vistoria'])
+        self.vistoria_pre = v1
 
     def test_bloqueio_medicao_sem_diario_ou_vistoria(self):
         self.client.force_authenticate(user=self.user_empresa)
-        # Período sem diário nem vistoria (junho/2026)
+        # Teste 1: Sem vistoria pré-medição vinculada
         payload = {
             'obra': self.obra.id,
             'data_inicio': '2026-06-01',
@@ -103,12 +106,19 @@ class MedicaoPeriodoETestesRelatorio(TestCase):
         }
         res = self.client.post('/api/v1/medicoes/', payload, format='json')
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn('nenhum diário de obra foi localizado', str(res.data))
+        self.assertIn('É obrigatório selecionar uma Vistoria Pré-Medição', str(res.data))
+
+        # Teste 2: Com vistoria pré-medição, mas período sem diário
+        payload['vistoria_pre_medicao'] = self.vistoria_pre.id
+        res2 = self.client.post('/api/v1/medicoes/', payload, format='json')
+        self.assertEqual(res2.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('nenhum diário de obra foi localizado', str(res2.data))
 
     def test_criar_medicao_com_periodo(self):
         self.client.force_authenticate(user=self.user_empresa)
         payload = {
             'obra': self.obra.id,
+            'vistoria_pre_medicao': self.vistoria_pre.id,
             'data_inicio': '2026-05-01',
             'data_fim': '2026-05-31',
             'itens_dados': [

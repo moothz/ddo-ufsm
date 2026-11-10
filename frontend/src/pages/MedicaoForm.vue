@@ -33,34 +33,77 @@
       </div>
     </q-banner>
 
-    <!-- Card de Período da Medição -->
+    <!-- Card de Vistoria Pré-Medição Vinculada e Período -->
     <q-card class="card-rounded shadow-1 q-mb-lg">
       <q-card-section class="q-pb-none">
         <div class="text-subtitle1 text-weight-bold text-primary row items-center q-gutter-sm">
-          <q-icon name="date_range" size="22px" />
-          <span>Período da Medição</span>
+          <q-icon name="verified" size="22px" />
+          <span>Vistoria Pré-Medição e Período *</span>
         </div>
       </q-card-section>
       <q-card-section>
         <div class="row q-col-gutter-md">
-          <div class="col-12 col-sm-6 col-md-4">
+          <!-- Seleção Obrigatória da Vistoria Pré-Medição -->
+          <div class="col-12 col-md-6">
+            <q-select
+              v-model="vistoriaSelecionadaId"
+              :options="opcoesVistoriasDisponiveis"
+              option-value="id"
+              option-label="label"
+              emit-value
+              map-options
+              outlined
+              dense
+              label="Vistoria Pré-Medição Vinculada *"
+              :loading="loadingVistorias"
+              :disable="isEdicao && medicaoExistente?.status === 'aprovada'"
+              hint="Selecione a vistoria pré-medição realizada e concluída por todos os fiscais da obra"
+              :rules="[val => !!val || 'A vinculação de uma vistoria pré-medição concluída é obrigatória.']"
+            >
+              <template v-slot:no-option>
+                <q-item>
+                  <q-item-section class="text-grey-7">
+                    Nenhuma vistoria pré-medição concluída disponível para vincular nesta obra.
+                  </q-item-section>
+                </q-item>
+              </template>
+            </q-select>
+
+            <div v-if="opcoesVistoriasDisponiveis.length === 0 && !loadingVistorias" class="q-mt-xs">
+              <q-banner dense class="bg-red-1 text-negative rounded-borders">
+                <template v-slot:avatar>
+                  <q-icon name="warning" color="negative" />
+                </template>
+                <div class="text-caption text-weight-bold">
+                  Não há Vistoria Pré-Medição concluída disponível.
+                </div>
+                <div class="text-caption" style="font-size: 11px;">
+                  Os fiscais da PROINFRA vinculados à obra precisam concluir todos os seus pareceres na vistoria pré-medição antes do lançamento.
+                </div>
+              </q-banner>
+            </div>
+          </div>
+
+          <div class="col-12 col-sm-6 col-md-3">
             <q-input
               v-model="periodoInicio"
               type="date"
               outlined
               dense
-              label="Data Inicial do Período"
+              label="Data Inicial do Período *"
               hint="Início dos serviços medidos"
+              :rules="[val => !!val || 'Informe a data inicial.']"
             />
           </div>
-          <div class="col-12 col-sm-6 col-md-4">
+          <div class="col-12 col-sm-6 col-md-3">
             <q-input
               v-model="periodoFim"
               type="date"
               outlined
               dense
-              label="Data Final do Período"
+              label="Data Final do Período *"
               hint="Término dos serviços medidos"
+              :rules="[val => !!val || 'Informe a data final.']"
             />
           </div>
         </div>
@@ -236,9 +279,24 @@ const medicaoExistente = ref(null)
 const itensPlanilha = ref([])
 const documentosNovos = ref([])
 const loadingOrcamento = ref(false)
+const loadingVistorias = ref(false)
 const salvando = ref(false)
 const periodoInicio = ref('')
 const periodoFim = ref('')
+const vistoriaSelecionadaId = ref(null)
+const vistoriasDisponiveis = ref([])
+
+const opcoesVistoriasDisponiveis = computed(() => {
+  return vistoriasDisponiveis.value.map(v => {
+    const dataFmt = v.data_vistoria ? new Date(v.data_vistoria).toLocaleDateString('pt-BR') : ''
+    const fiscal = v.engenheiro_nome || 'Fiscal'
+    const totalP = v.pareceres ? v.pareceres.length : 0
+    return {
+      id: v.id,
+      label: `Vistoria Pré-Medição #${v.id} de ${dataFmt} (${totalP} pareceres)`,
+    }
+  })
+})
 
 function formatQtdLimpa(val) {
   const num = Number(val)
@@ -307,6 +365,29 @@ const totalMedicaoCalculado = computed(() => {
   }, 0)
 })
 
+async function carregarVistoriasPreMedicao() {
+  if (!obraId.value) return
+  loadingVistorias.value = true
+  try {
+    const res = await apiService.getVistorias({
+      obra: obraId.value,
+      tipo: 'pre_medicao',
+      status: 'concluida',
+    })
+    const todas = res.data.results || res.data || []
+    // Filtra vistorias não vinculadas OU a vistoria que já pertence a esta medição em caso de edição
+    vistoriasDisponiveis.value = todas.filter(v => {
+      if (!v.medicao_vinculada_id) return true
+      if (isEdicao.value && Number(v.medicao_vinculada_id) === Number(medicaoId.value)) return true
+      return false
+    })
+  } catch (e) {
+    console.error('Erro ao carregar vistorias pré-medição', e)
+  } finally {
+    loadingVistorias.value = false
+  }
+}
+
 async function carregarObra() {
   if (!obraId.value) return
   try {
@@ -329,6 +410,7 @@ async function carregarOrcamentoResumo() {
       medicaoExistente.value = resMed.data
       periodoInicio.value = resMed.data.data_inicio || ''
       periodoFim.value = resMed.data.data_fim || ''
+      vistoriaSelecionadaId.value = resMed.data.vistoria_pre_medicao || null
 
       if (resMed.data.itens) {
         resMed.data.itens.forEach(it => {
@@ -370,6 +452,11 @@ async function salvarMedicao(submeterAposSalvar = false) {
       quantidade: calcularQtdEPercentual(it).qtd,
     }))
 
+  if (!vistoriaSelecionadaId.value) {
+    $q.notify({ type: 'warning', message: 'Selecione uma Vistoria Pré-Medição concluída para vincular à medição.' })
+    return
+  }
+
   if (itensParaSalvar.length === 0) {
     $q.notify({ type: 'warning', message: 'Informe a quantidade de pelo menos um item para registrar a medição.' })
     return
@@ -379,6 +466,7 @@ async function salvarMedicao(submeterAposSalvar = false) {
   try {
     const payload = {
       obra: obra.value.id,
+      vistoria_pre_medicao: vistoriaSelecionadaId.value,
       data_inicio: periodoInicio.value || null,
       data_fim: periodoFim.value || null,
       itens_dados: itensParaSalvar,
@@ -430,6 +518,7 @@ function formatMoeda(val) {
 
 onMounted(async () => {
   await carregarObra()
+  await carregarVistoriasPreMedicao()
   await carregarOrcamentoResumo()
 })
 </script>

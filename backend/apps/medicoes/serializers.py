@@ -90,6 +90,7 @@ class MedicaoSerializer(serializers.ModelSerializer):
     itens = ItemMedicaoSerializer(many=True, read_only=True)
     documentos = DocumentoMedicaoSerializer(many=True, read_only=True)
     total_itens = serializers.IntegerField(source='itens.count', read_only=True)
+    vistoria_pre_medicao_data = serializers.SerializerMethodField()
 
     # Campo para recebimento de itens na criação/edição
     itens_dados = ItemMedicaoInputSerializer(many=True, write_only=True, required=False)
@@ -108,6 +109,8 @@ class MedicaoSerializer(serializers.ModelSerializer):
             'status_display',
             'justificativa_retorno',
             'flag_retorno',
+            'vistoria_pre_medicao',
+            'vistoria_pre_medicao_data',
             'aprovada_por',
             'aprovada_por_nome',
             'aprovada_por_siape',
@@ -134,6 +137,19 @@ class MedicaoSerializer(serializers.ModelSerializer):
             'data_aprovacao',
             'empresa',
         ]
+
+    def get_vistoria_pre_medicao_data(self, obj):
+        if not obj.vistoria_pre_medicao:
+            return None
+        v = obj.vistoria_pre_medicao
+        return {
+            'id': v.id,
+            'tipo': v.tipo,
+            'status': v.status,
+            'data_vistoria': v.data_vistoria,
+            'engenheiro_nome': v.engenheiro.usuario.nome if v.engenheiro and v.engenheiro.usuario else '',
+            'total_pareceres': v.pareceres.count(),
+        }
 
     def get_empresa_nome(self, obj):
         if obj.empresa:

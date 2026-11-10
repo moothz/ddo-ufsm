@@ -94,7 +94,14 @@ class RelatorioVistoriaView(APIView):
 
     def get(self, request, id):
         vistoria = get_object_or_404(
-            Vistoria.objects.select_related('obra__empresa__usuario', 'engenheiro__usuario').prefetch_related('fotos'),
+            Vistoria.objects.select_related(
+                'obra__empresa__usuario',
+                'engenheiro__usuario'
+            ).prefetch_related(
+                'fotos',
+                'pareceres__engenheiro__usuario',
+                'pareceres__fotos'
+            ),
             pk=id
         )
         verificar_acesso_obra(request.user, vistoria.obra)

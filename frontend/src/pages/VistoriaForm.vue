@@ -15,11 +15,75 @@
 
     <!-- Form de Vistoria -->
     <q-form @submit.prevent="salvarVistoria" class="q-gutter-y-lg" style="max-width: 900px;">
+      <!-- Card Tipo de Vistoria -->
+      <q-card class="card-rounded shadow-1">
+        <q-card-section>
+          <div class="text-subtitle1 text-weight-bold text-primary q-mb-xs">
+            1. Tipo de Vistoria *
+          </div>
+          <div class="text-caption text-grey-7 q-mb-md">
+            Selecione a finalidade desta vistoria:
+          </div>
+
+          <div class="row q-col-gutter-md">
+            <div class="col-12 col-sm-6">
+              <q-card
+                bordered
+                flat
+                class="cursor-pointer q-pa-md transition-all"
+                :class="tipoVistoria === 'ordinaria' ? 'bg-blue-1 border-primary' : 'bg-white'"
+                @click="tipoVistoria = 'ordinaria'"
+              >
+                <div class="row items-center q-gutter-sm">
+                  <q-radio v-model="tipoVistoria" val="ordinaria" color="primary" />
+                  <div>
+                    <div class="text-subtitle2 text-weight-bold text-grey-9">Vistoria Ordinária</div>
+                    <div class="text-caption text-grey-7">Vistoria rotineira ou semanal. Finalizada individualmente.</div>
+                  </div>
+                </div>
+              </q-card>
+            </div>
+
+            <div class="col-12 col-sm-6">
+              <q-card
+                bordered
+                flat
+                class="cursor-pointer q-pa-md transition-all"
+                :class="tipoVistoria === 'pre_medicao' ? 'bg-indigo-1 border-primary' : 'bg-white'"
+                @click="tipoVistoria = 'pre_medicao'"
+              >
+                <div class="row items-center q-gutter-sm">
+                  <q-radio v-model="tipoVistoria" val="pre_medicao" color="primary" />
+                  <div>
+                    <div class="text-subtitle2 text-weight-bold text-grey-9">Vistoria Pré-Medição</div>
+                    <div class="text-caption text-grey-7">Obrigatória para liberar medição. Requer parecer de todos os fiscais.</div>
+                  </div>
+                </div>
+              </q-card>
+            </div>
+          </div>
+
+          <!-- Alerta Informativo Pré-Medição -->
+          <q-banner
+            v-if="tipoVistoria === 'pre_medicao'"
+            class="bg-indigo-1 text-primary card-rounded q-mt-md shadow-1"
+          >
+            <template v-slot:avatar>
+              <q-icon name="groups" color="primary" size="28px" />
+            </template>
+            <div class="text-weight-bold">Fluxo Conjunto de Pré-Medição:</div>
+            <div class="text-caption">
+              Todos os fiscais vinculados à obra (atualmente <strong>{{ obra.engenheiros_detalhes?.length || obra.engenheiros?.length || 1 }} fiscal(is)</strong>) deverão registrar seus pareceres para que a vistoria seja dada como <strong>Concluída</strong> e libere a medição da empresa contratada.
+            </div>
+          </q-banner>
+        </q-card-section>
+      </q-card>
+
       <!-- Card Condições Climáticas e Data -->
       <q-card class="card-rounded shadow-1">
         <q-card-section>
           <div class="text-subtitle1 text-weight-bold text-primary q-mb-sm">
-            1. Condições Climáticas no Momento da Vistoria
+            2. Condições Climáticas no Momento da Vistoria
           </div>
           <div class="text-caption text-grey-7 q-mb-md">
             Selecione uma ou mais condições observadas no canteiro de obras:
@@ -47,10 +111,13 @@
       <q-card class="card-rounded shadow-1">
         <q-card-section>
           <div class="text-subtitle1 text-weight-bold text-primary q-mb-sm">
-            2. Relatório Técnico da Fiscalização *
+            3. {{ tipoVistoria === 'pre_medicao' ? 'Seu Parecer Técnico da Pré-Medição *' : 'Relatório Técnico da Fiscalização *' }}
           </div>
           <div class="text-caption text-grey-7 q-mb-md">
-            Descreva os serviços inspecionados, conformidades técnicas, eventuais não conformidades ou orientações fornecidas à contratada:
+            {{ tipoVistoria === 'pre_medicao'
+                ? 'Insira as observações da sua disciplina para o período da medição (mesmo que não tenha havido serviços executados da sua área):'
+                : 'Descreva os serviços inspecionados, conformidades técnicas, eventuais não conformidades ou orientações fornecidas à contratada:'
+            }}
           </div>
 
           <q-input
@@ -58,7 +125,7 @@
             type="textarea"
             rows="6"
             outlined
-            placeholder="Relatório circunstanciado da vistoria técnica realizada..."
+            :placeholder="tipoVistoria === 'pre_medicao' ? 'Ex: Parte estrutural em conformidade... ou: Por enquanto não houve serviços executados da parte elétrica...' : 'Relatório circunstanciado da vistoria técnica realizada...'"
             :rules="[val => (val && val.trim().length >= 10) || 'A descrição técnica da vistoria deve conter no mínimo 10 caracteres.']"
           />
         </q-card-section>
@@ -68,7 +135,7 @@
       <q-card class="card-rounded shadow-1">
         <q-card-section>
           <div class="text-subtitle1 text-weight-bold text-primary q-mb-sm">
-            3. Registro Fotográfico (Câmera / Upload)
+            4. Registro Fotográfico (Câmera / Upload)
           </div>
           <div class="text-caption text-grey-7 q-mb-md">
             Anexe fotos de detalhes inspecionados. Você pode capturar diretamente com a câmera do celular.
@@ -164,6 +231,7 @@ const router = useRouter()
 
 const obraId = computed(() => route.params.id || route.params.obraId)
 const obra = ref(null)
+const tipoVistoria = ref('ordinaria')
 const descricao = ref('')
 const climaSelecionado = ref(['seco', 'ensolarado'])
 const arquivosFotos = ref([])
@@ -223,6 +291,7 @@ async function salvarVistoria() {
   try {
     const payload = {
       obra: obra.value.id,
+      tipo: tipoVistoria.value,
       descricao: descricao.value.trim(),
       clima: climaSelecionado.value,
     }

@@ -30,10 +30,12 @@ class MedicaoViewSet(viewsets.ModelViewSet):
         queryset = Medicao.objects.select_related(
             'obra',
             'empresa__usuario',
-            'aprovada_por__usuario'
+            'aprovada_por__usuario',
+            'vistoria_pre_medicao__engenheiro__usuario'
         ).prefetch_related(
             'itens__item_orcamento__orcamento',
-            'documentos'
+            'documentos',
+            'vistoria_pre_medicao__pareceres__engenheiro__usuario'
         ).all()
 
         # Isolamento por perfil
@@ -86,6 +88,32 @@ class MedicaoViewSet(viewsets.ModelViewSet):
         from apps.diarios.models import Diario
         from apps.vistorias.models import Vistoria
 
+        vistoria_pre_medicao = serializer.validated_data.get('vistoria_pre_medicao')
+        if not vistoria_pre_medicao:
+            raise serializers.ValidationError({
+                'erro': 'É obrigatório selecionar uma Vistoria Pré-Medição concluída por todos os fiscais da obra.'
+            })
+
+        if vistoria_pre_medicao.obra_id != obra.id:
+            raise serializers.ValidationError({
+                'erro': 'A vistoria pré-medição selecionada não pertence a esta obra.'
+            })
+
+        if vistoria_pre_medicao.tipo != Vistoria.TIPO_PRE_MEDICAO:
+            raise serializers.ValidationError({
+                'erro': 'A vistoria selecionada deve ser do tipo Pré-Medição.'
+            })
+
+        if vistoria_pre_medicao.status != Vistoria.STATUS_CONCLUIDA:
+            raise serializers.ValidationError({
+                'erro': 'A vistoria pré-medição ainda não foi concluída por todos os fiscais da obra.'
+            })
+
+        if hasattr(vistoria_pre_medicao, 'medicao_vinculada') and vistoria_pre_medicao.medicao_vinculada is not None:
+            raise serializers.ValidationError({
+                'erro': f'Esta vistoria pré-medição já foi utilizada na Medição #{vistoria_pre_medicao.medicao_vinculada.numero}. Cada vistoria só pode ser vinculada a uma medição.'
+            })
+
         tem_diario = Diario.objects.filter(
             obra=obra,
             data_publicacao__date__gte=data_inicio,
@@ -97,19 +125,6 @@ class MedicaoViewSet(viewsets.ModelViewSet):
             dt_fim = data_fim.strftime('%d/%m/%Y')
             raise serializers.ValidationError({
                 'erro': f'Não é possível iniciar a medição: nenhum diário de obra foi localizado no período de {dt_ini} a {dt_fim}. Cadastre os diários de obra antes de lançar a medição.'
-            })
-
-        tem_vistoria = Vistoria.objects.filter(
-            obra=obra,
-            data_vistoria__date__gte=data_inicio,
-            data_vistoria__date__lte=data_fim
-        ).exists()
-
-        if not tem_vistoria:
-            dt_ini = data_inicio.strftime('%d/%m/%Y')
-            dt_fim = data_fim.strftime('%d/%m/%Y')
-            raise serializers.ValidationError({
-                'erro': f'Não é possível iniciar a medição: nenhuma vistoria fiscal foi localizada no período de {dt_ini} a {dt_fim}. Os fiscais precisam cadastrar ao menos uma vistoria no período.'
             })
 
         serializer.save(empresa=empresa, status=Medicao.STATUS_RASCUNHO)

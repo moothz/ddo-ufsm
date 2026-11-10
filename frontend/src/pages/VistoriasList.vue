@@ -53,19 +53,68 @@
         v-for="vistoria in vistorias"
         :key="vistoria.id"
         class="card-rounded shadow-1"
+        :class="{ 'border-left-pre-medicao': vistoria.tipo === 'pre_medicao' }"
       >
         <q-card-section>
           <!-- Topo do Card -->
           <div class="row items-center justify-between q-mb-sm">
             <div class="row items-center q-gutter-xs">
-              <q-icon name="engineering" size="20px" color="primary" />
-              <span class="text-subtitle2 text-weight-bold text-grey-9">
-                {{ vistoria.engenheiro_nome || 'Fiscal PROINFRA' }}
-              </span>
-              <span class="text-caption text-grey-6" v-if="vistoria.engenheiro_siape">
-                (SIAPE: {{ vistoria.engenheiro_siape }})
-              </span>
+              <q-chip
+                dense
+                size="sm"
+                :color="vistoria.tipo === 'pre_medicao' ? 'indigo-1' : 'blue-1'"
+                :text-color="vistoria.tipo === 'pre_medicao' ? 'indigo-9' : 'primary'"
+                class="text-weight-bold"
+              >
+                {{ vistoria.tipo_display || (vistoria.tipo === 'pre_medicao' ? 'Pré-Medição' : 'Ordinária') }}
+              </q-chip>
+
+              <!-- Status Pré-Medição -->
+              <template v-if="vistoria.tipo === 'pre_medicao'">
+                <q-chip
+                  v-if="vistoria.status === 'concluida'"
+                  dense
+                  size="sm"
+                  color="positive"
+                  text-color="white"
+                  icon="check_circle"
+                >
+                  Concluída (Liberada p/ Medição)
+                </q-chip>
+                <q-chip
+                  v-else
+                  dense
+                  size="sm"
+                  color="warning"
+                  text-color="dark"
+                  icon="hourglass_top"
+                >
+                  Aguardando Pareceres ({{ vistoria.pareceres ? vistoria.pareceres.length : 0 }}/{{ (vistoria.pareceres?.length || 0) + (vistoria.fiscais_pendentes?.length || 0) }})
+                </q-chip>
+
+                <q-chip
+                  v-if="vistoria.medicao_vinculada_numero"
+                  dense
+                  size="sm"
+                  color="grey-4"
+                  text-color="grey-9"
+                  icon="link"
+                >
+                  Vinculada à Medição #{{ vistoria.medicao_vinculada_numero }}
+                </q-chip>
+              </template>
+
+              <div class="row items-center q-gutter-xs q-ml-sm">
+                <q-icon name="engineering" size="20px" color="primary" />
+                <span class="text-subtitle2 text-weight-bold text-grey-9">
+                  {{ vistoria.engenheiro_nome || 'Fiscal PROINFRA' }}
+                </span>
+                <span class="text-caption text-grey-6" v-if="vistoria.engenheiro_siape">
+                  (SIAPE: {{ vistoria.engenheiro_siape }})
+                </span>
+              </div>
             </div>
+
             <div class="row items-center q-gutter-sm">
               <div class="text-caption text-grey-7">
                 {{ formatDataHora(vistoria.data_vistoria) }}
@@ -83,7 +132,7 @@
             </div>
           </div>
 
-          <!-- Condições Climáticas -->
+          <!-- Condições Climáticas da Vistoria -->
           <div v-if="vistoria.clima && vistoria.clima.length > 0" class="row items-center q-gutter-xs q-mb-md">
             <span class="text-caption text-grey-7 q-mr-xs">Clima:</span>
             <q-chip
@@ -99,9 +148,73 @@
             </q-chip>
           </div>
 
-          <!-- Descrição / Relatório -->
-          <div class="text-body1 text-grey-9 q-mb-md" style="white-space: pre-wrap;">
+          <!-- Descrição Geral (ou Vistoria Ordinária) -->
+          <div v-if="vistoria.descricao" class="text-body1 text-grey-9 q-mb-md" style="white-space: pre-wrap;">
             {{ vistoria.descricao }}
+          </div>
+
+          <!-- Pareceres dos Fiscais (quando tipo = pre_medicao) -->
+          <div v-if="vistoria.tipo === 'pre_medicao'" class="q-my-md bg-grey-1 q-pa-md card-rounded">
+            <div class="row items-center justify-between q-mb-sm">
+              <div class="text-subtitle2 text-weight-bold text-primary row items-center q-gutter-xs">
+                <q-icon name="rate_review" size="18px" />
+                <span>Pareceres Técnicos dos Fiscais da Obra</span>
+              </div>
+
+              <!-- Botão para registrar meu parecer se o fiscal ainda não registrou -->
+              <q-btn
+                v-if="podeRegistrarMeuParecer(vistoria)"
+                color="primary"
+                size="sm"
+                icon="edit_note"
+                label="Registrar Meu Parecer"
+                unelevated
+                no-caps
+                @click="abrirModalParecer(vistoria)"
+              />
+            </div>
+
+            <!-- Fiscais que faltam preencher -->
+            <div v-if="vistoria.fiscais_pendentes && vistoria.fiscais_pendentes.length > 0" class="q-mb-sm">
+              <span class="text-caption text-warning text-weight-bold">
+                Aguardando parecer de:
+              </span>
+              <q-chip
+                v-for="pend in vistoria.fiscais_pendentes"
+                :key="pend.id"
+                dense
+                size="xs"
+                color="amber-1"
+                text-color="brown"
+                icon="schedule"
+              >
+                {{ pend.nome }} ({{ pend.cargo || 'Fiscal' }})
+              </q-chip>
+            </div>
+
+            <!-- Lista de Pareceres já Registrados -->
+            <div v-if="vistoria.pareceres && vistoria.pareceres.length > 0" class="q-gutter-y-sm">
+              <q-card
+                v-for="par in vistoria.pareceres"
+                :key="par.id"
+                bordered
+                flat
+                class="bg-white q-pa-sm"
+              >
+                <div class="row items-center justify-between q-mb-xs">
+                  <div class="row items-center q-gutter-xs">
+                    <q-icon name="check_circle" size="16px" color="positive" />
+                    <span class="text-subtitle2 text-weight-bold text-grey-9">{{ par.engenheiro_nome }}</span>
+                    <span class="text-caption text-grey-6">({{ par.engenheiro_cargo || 'Fiscal' }} - SIAPE: {{ par.engenheiro_siape }})</span>
+                  </div>
+                  <div class="text-caption text-grey-5">{{ formatDataHora(par.criado_em) }}</div>
+                </div>
+                <div class="text-body2 text-grey-8" style="white-space: pre-wrap;">{{ par.descricao }}</div>
+              </q-card>
+            </div>
+            <div v-else class="text-caption text-grey-6 italic">
+              Nenhum parecer cadastrado nesta vistoria.
+            </div>
           </div>
 
           <!-- Galeria de Fotos Anexas -->
@@ -183,6 +296,51 @@
         </div>
       </q-card>
     </q-dialog>
+
+    <!-- Modal Registrar Parecer em Vistoria Pré-Medição -->
+    <q-dialog v-model="modalParecerAberto">
+      <q-card style="min-width: 500px; max-width: 700px;" class="card-rounded">
+        <q-card-section class="row items-center justify-between q-pb-none">
+          <div class="text-h6 text-primary text-weight-bold row items-center q-gutter-sm">
+            <q-icon name="edit_note" />
+            <span>Registrar Meu Parecer Técnico</span>
+          </div>
+          <q-btn icon="close" flat round dense v-close-popup />
+        </q-card-section>
+
+        <q-card-section>
+          <div class="text-caption text-grey-7 q-mb-md">
+            Vistoria Pré-Medição #{{ vistoriaSelecionada?.id }} — Obra [{{ obra?.id_obra }}].<br>
+            Insira o parecer da sua disciplina (mesmo que não tenha havido avanço ou execução de serviços na sua área neste período):
+          </div>
+
+          <q-form @submit.prevent="salvarParecer" class="q-gutter-y-md">
+            <q-input
+              v-model="parecerTexto"
+              type="textarea"
+              rows="5"
+              outlined
+              label="Parecer da Fiscalização *"
+              placeholder="Ex: Instalações elétricas vistoriadas e conformes. Ou: Sem serviços de elétrica executados nesta medição."
+              :rules="[val => (val && val.trim().length >= 5) || 'Informe ao menos 5 caracteres no parecer.']"
+            />
+
+            <div class="row justify-end q-gutter-sm q-mt-md">
+              <q-btn flat label="Cancelar" color="grey-7" v-close-popup no-caps />
+              <q-btn
+                type="submit"
+                color="primary"
+                label="Confirmar Parecer"
+                icon="check"
+                unelevated
+                no-caps
+                :loading="salvandoParecer"
+              />
+            </div>
+          </q-form>
+        </q-card-section>
+      </q-card>
+    </q-dialog>
   </q-page>
 </template>
 
@@ -208,9 +366,54 @@ const lightboxAberto = ref(false)
 const fotosAtivas = ref([])
 const fotoIndex = ref(0)
 
+const modalParecerAberto = ref(false)
+const vistoriaSelecionada = ref(null)
+const parecerTexto = ref('')
+const salvandoParecer = ref(false)
+
 const podeCadastrarVistoria = computed(() => {
   return authStore.isEngenheiro || authStore.isProinfra
 })
+
+function podeRegistrarMeuParecer(vistoria) {
+  if (!authStore.isEngenheiro && !authStore.isProinfra) return false
+  if (vistoria.tipo !== 'pre_medicao') return false
+  if (vistoria.medicao_vinculada_id) return false
+
+  // Se for PROINFRA / admin sempre pode
+  if (authStore.isProinfra) return true
+
+  // Se for engenheiro fiscal da obra e ainda estiver pendente
+  const meuEngenheiroId = authStore.user?.engenheiro?.id || authStore.user?.id
+  const pendente = vistoria.fiscais_pendentes?.some(f => f.id === meuEngenheiroId || f.nome === authStore.user?.nome)
+  return !!pendente
+}
+
+function abrirModalParecer(vistoria) {
+  vistoriaSelecionada.value = vistoria
+  parecerTexto.value = ''
+  modalParecerAberto.value = true
+}
+
+async function salvarParecer() {
+  if (!vistoriaSelecionada.value || !parecerTexto.value.trim()) return
+  salvandoParecer.value = true
+  try {
+    await apiService.registrarParecerVistoria(vistoriaSelecionada.value.id, {
+      descricao: parecerTexto.value.trim(),
+    })
+    $q.notify({ type: 'positive', message: 'Seu parecer técnico foi registrado com sucesso!' })
+    modalParecerAberto.value = false
+    await carregarVistorias()
+  } catch (e) {
+    $q.notify({
+      type: 'negative',
+      message: e.response?.data?.erro || 'Erro ao registrar parecer técnico.'
+    })
+  } finally {
+    salvandoParecer.value = false
+  }
+}
 
 async function carregarObra() {
   if (!obraId.value) return
@@ -291,6 +494,10 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.border-left-pre-medicao {
+  border-left: 5px solid #3f51b5;
+}
+
 .foto-thumb:hover {
   transform: scale(1.02);
   transition: transform 0.2s ease;

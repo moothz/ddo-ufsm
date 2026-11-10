@@ -109,6 +109,34 @@
       <div class="text-body2 q-mt-xs">{{ medicao.justificativa_retorno }}</div>
     </q-banner>
 
+    <!-- Card de Vistoria Pré-Medição Vinculada -->
+    <q-card v-if="medicao.vistoria_pre_medicao_data" class="card-rounded shadow-1 q-mb-lg bg-indigo-1">
+      <q-card-section class="row items-center justify-between">
+        <div class="row items-center q-gutter-sm">
+          <q-icon name="verified" color="primary" size="24px" />
+          <div>
+            <div class="text-subtitle2 text-weight-bold text-primary">
+              Vistoria Pré-Medição Vinculada: #{{ medicao.vistoria_pre_medicao_data.id }}
+            </div>
+            <div class="text-caption text-grey-8">
+              Realizada em {{ formatData(medicao.vistoria_pre_medicao_data.data_vistoria) }} |
+              Fiscal: {{ medicao.vistoria_pre_medicao_data.engenheiro_nome || 'Fiscal PROINFRA' }} |
+              {{ medicao.vistoria_pre_medicao_data.total_pareceres }} parecer(es) técnico(s) registrados por fiscais da obra
+            </div>
+          </div>
+        </div>
+        <q-btn
+          flat
+          dense
+          color="primary"
+          icon="visibility"
+          label="Ver Vistoria"
+          no-caps
+          :to="getRotaVistoria()"
+        />
+      </q-card-section>
+    </q-card>
+
     <!-- KPIs Rápidos -->
     <div class="row q-col-gutter-md q-mb-lg">
       <div class="col-12 col-sm-6 col-md-3">
@@ -550,6 +578,12 @@ function confirmarReabertura() {
       processando.value = false
     }
   })
+}
+
+function getRotaVistoria() {
+  if (authStore.isProinfra) return `/admin/obras/${obraId.value}/vistorias`
+  if (authStore.isEngenheiro) return `/engenheiro/obras/${obraId.value}/vistorias`
+  return `/empresa/obras/${obraId.value}/vistorias`
 }
 
 function voltar() {

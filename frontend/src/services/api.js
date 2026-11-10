@@ -254,6 +254,9 @@ export default {
       headers: { 'Content-Type': 'multipart/form-data' },
     })
   },
+  registrarParecerVistoria(vistoriaId, data) {
+    return api.post(`/api/v1/vistorias/${vistoriaId}/registrar-parecer/`, data)
+  },
 
   // Pastas e Documentos da Obra
   getPastasDocumento(params) {

@@ -54,6 +54,15 @@ class Medicao(models.Model):
         verbose_name='Flag de Retorno',
         help_text='Exibido como alerta no painel da empresa'
     )
+    vistoria_pre_medicao = models.OneToOneField(
+        'vistorias.Vistoria',
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='medicao_vinculada',
+        verbose_name='Vistoria Pré-Medição Vinculada',
+        help_text='Vistoria técnica pré-medição concluída por todos os fiscais da obra'
+    )
     aprovada_por = models.ForeignKey(
         'accounts.Engenheiro',
         null=True,

@@ -12,8 +12,8 @@ from apps.accounts.permissions import (
     IsEmpresaVinculada
 )
 from apps.notificacoes.services import criar_notificacao
-from .models import Vistoria, FotoVistoria
-from .serializers import VistoriaSerializer, FotoVistoriaSerializer
+from .models import Vistoria, ParecerVistoria, FotoVistoria
+from .serializers import VistoriaSerializer, ParecerVistoriaSerializer, FotoVistoriaSerializer
 
 
 class VistoriaViewSet(viewsets.ModelViewSet):
@@ -25,7 +25,12 @@ class VistoriaViewSet(viewsets.ModelViewSet):
         queryset = Vistoria.objects.select_related(
             'obra',
             'engenheiro__usuario'
-        ).prefetch_related('fotos').all()
+        ).prefetch_related(
+            'fotos',
+            'pareceres__engenheiro__usuario',
+            'pareceres__fotos',
+            'obra__engenheiros__usuario'
+        ).all()
 
         # Isolamento por tipo de usuário
         if user.tipo == 'empresa' and hasattr(user, 'empresa'):
@@ -40,6 +45,25 @@ class VistoriaViewSet(viewsets.ModelViewSet):
                 queryset = queryset.filter(obra_id=int(obra_param))
             else:
                 queryset = queryset.filter(obra__id_obra=obra_param)
+
+        # Filtro por tipo
+        tipo = self.request.query_params.get('tipo')
+        if tipo:
+            queryset = queryset.filter(tipo=tipo)
+
+        # Filtro por status
+        status_param = self.request.query_params.get('status')
+        if status_param:
+            queryset = queryset.filter(status=status_param)
+
+        # Filtro para vistorias disponíveis para vinculação em medição
+        disponivel_medicao = self.request.query_params.get('disponivel_medicao')
+        if disponivel_medicao and disponivel_medicao.lower() in ['true', '1']:
+            queryset = queryset.filter(
+                tipo=Vistoria.TIPO_PRE_MEDICAO,
+                status=Vistoria.STATUS_CONCLUIDA,
+                medicao_vinculada__isnull=True
+            )
 
         # Filtro por período
         data_inicio = self.request.query_params.get('data_inicio')
@@ -59,6 +83,7 @@ class VistoriaViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         user = self.request.user
         obra = serializer.validated_data.get('obra')
+        tipo = serializer.validated_data.get('tipo', Vistoria.TIPO_ORDINARIA)
 
         if user.tipo == 'engenheiro' and hasattr(user, 'engenheiro'):
             if not obra.engenheiros.filter(id=user.engenheiro.id).exists():
@@ -73,21 +98,59 @@ class VistoriaViewSet(viewsets.ModelViewSet):
         else:
             raise PermissionDenied('Apenas engenheiros fiscais ou PROINFRA podem cadastrar vistorias.')
 
+        if tipo == Vistoria.TIPO_PRE_MEDICAO and not obra.engenheiros.exists():
+            raise ValidationError('A obra precisa ter ao menos um engenheiro fiscal vinculado para criar vistoria pré-medição.')
+
         vistoria = serializer.save(engenheiro=engenheiro)
 
-        # Notificar empresa
-        if obra.empresa and obra.empresa.usuario:
-            criar_notificacao(
-                destinatario=obra.empresa.usuario,
-                tipo='nova_vistoria',
-                titulo=f"Nova Vistoria Registrada - Obra {obra.id_obra}",
-                mensagem=f"O engenheiro fiscal {user.nome} realizou uma nova vistoria técnica na obra {obra.id_obra}.",
-                link=f"/empresa/obras/{obra.id}/vistorias"
+        # Se for pré-medição, cria automaticamente o primeiro parecer com a descrição e clima do fiscal criador
+        if tipo == Vistoria.TIPO_PRE_MEDICAO:
+            parecer = ParecerVistoria.objects.create(
+                vistoria=vistoria,
+                engenheiro=engenheiro,
+                descricao=vistoria.descricao or 'Vistoria pré-medição iniciada.',
+                clima=vistoria.clima or []
             )
+            vistoria.atualizar_status_conclusao()
+
+            # Se ainda faltam pareceres de outros fiscais, notifica os fiscais pendentes
+            fiscais_pendentes = vistoria.obra.engenheiros.exclude(id=engenheiro.id).select_related('usuario')
+            for f in fiscais_pendentes:
+                if f.usuario:
+                    criar_notificacao(
+                        destinatario=f.usuario,
+                        tipo='nova_vistoria',
+                        titulo=f"Vistoria Pré-Medição Requer Parecer - Obra {obra.id_obra}",
+                        mensagem=f"O fiscal {user.nome} iniciou uma vistoria pré-medição na obra {obra.id_obra}. Registre seu parecer para liberar a medição da empresa.",
+                        link=f"/engenheiro/obras/{obra.id}/vistorias"
+                    )
+
+            if vistoria.status == Vistoria.STATUS_CONCLUIDA and obra.empresa and obra.empresa.usuario:
+                criar_notificacao(
+                    destinatario=obra.empresa.usuario,
+                    tipo='nova_vistoria',
+                    titulo=f"Vistoria Pré-Medição Concluída - Obra {obra.id_obra}",
+                    mensagem=f"A vistoria pré-medição foi concluída por todos os fiscais e está liberada para lançamento da sua medição.",
+                    link=f"/empresa/obras/{obra.id}/medicoes/nova"
+                )
+        else:
+            # Notificar empresa de vistoria ordinária
+            if obra.empresa and obra.empresa.usuario:
+                criar_notificacao(
+                    destinatario=obra.empresa.usuario,
+                    tipo='nova_vistoria',
+                    titulo=f"Nova Vistoria Registrada - Obra {obra.id_obra}",
+                    mensagem=f"O engenheiro fiscal {user.nome} realizou uma nova vistoria técnica na obra {obra.id_obra}.",
+                    link=f"/empresa/obras/{obra.id}/vistorias"
+                )
 
     def perform_update(self, serializer):
         user = self.request.user
         vistoria = self.get_object()
+
+        # Se estiver vinculada a uma medição aprovada ou submetida, proíbe alteração
+        if hasattr(vistoria, 'medicao_vinculada') and vistoria.medicao_vinculada.status != 'rascunho':
+            raise PermissionDenied('Esta vistoria está vinculada a uma medição submetida/aprovada e não pode ser editada.')
 
         if user.tipo == 'engenheiro' and hasattr(user, 'engenheiro'):
             if vistoria.engenheiro_id != user.engenheiro.id and not vistoria.obra.engenheiros.filter(id=user.engenheiro.id).exists():
@@ -95,10 +158,16 @@ class VistoriaViewSet(viewsets.ModelViewSet):
         elif user.tipo != 'proinfra' and not user.is_superuser:
             raise PermissionDenied('Permissão negada.')
 
-        serializer.save()
+        instance = serializer.save()
+        if instance.tipo == Vistoria.TIPO_PRE_MEDICAO:
+            instance.atualizar_status_conclusao()
 
     def perform_destroy(self, instance):
         user = self.request.user
+
+        if hasattr(instance, 'medicao_vinculada'):
+            raise PermissionDenied('Esta vistoria está vinculada a uma medição e não pode ser excluída.')
+
         if user.tipo == 'engenheiro' and hasattr(user, 'engenheiro'):
             if instance.engenheiro_id != user.engenheiro.id and not instance.obra.engenheiros.filter(id=user.engenheiro.id).exists():
                 raise PermissionDenied('Permissão negada.')
@@ -167,3 +236,72 @@ class VistoriaViewSet(viewsets.ModelViewSet):
 
         foto.delete()
         return Response({'mensagem': 'Foto removida com sucesso.'}, status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=True, methods=['post'], url_path='registrar-parecer')
+    def registrar_parecer(self, request, pk=None):
+        """
+        Permite a um engenheiro fiscal vinculado à obra registrar (ou atualizar)
+        seu parecer técnico em uma vistoria pré-medição.
+        """
+        vistoria = self.get_object()
+        user = request.user
+
+        if vistoria.tipo != Vistoria.TIPO_PRE_MEDICAO:
+            return Response(
+                {'erro': 'Pareceres individuais aplicam-se apenas a vistorias do tipo pré-medição.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if hasattr(vistoria, 'medicao_vinculada') and vistoria.medicao_vinculada.status != 'rascunho':
+            return Response(
+                {'erro': 'Esta vistoria pré-medição já está vinculada a uma medição em análise ou aprovada e não pode mais ser modificada.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if user.tipo == 'engenheiro' and hasattr(user, 'engenheiro'):
+            if not vistoria.obra.engenheiros.filter(id=user.engenheiro.id).exists():
+                raise PermissionDenied('Você não é fiscal vinculado a esta obra para emitir parecer.')
+            engenheiro = user.engenheiro
+        elif user.tipo == 'proinfra' or user.is_superuser:
+            if hasattr(user, 'engenheiro'):
+                engenheiro = user.engenheiro
+            else:
+                from apps.accounts.models import Engenheiro
+                engenheiro, _ = Engenheiro.objects.get_or_create(usuario=user, defaults={'siape': 'ADMIN'})
+        else:
+            raise PermissionDenied('Apenas engenheiros fiscais ou PROINFRA podem emitir parecer.')
+
+        descricao = request.data.get('descricao', '').strip()
+        if not descricao:
+            return Response({'erro': 'O parecer técnico não pode ficar em branco.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        clima = request.data.get('clima', [])
+        if isinstance(clima, str):
+            clima = [c.strip() for c in clima.split(',') if c.strip()]
+
+        parecer, created = ParecerVistoria.objects.update_or_create(
+            vistoria=vistoria,
+            engenheiro=engenheiro,
+            defaults={
+                'descricao': descricao,
+                'clima': clima,
+            }
+        )
+
+        novo_status = vistoria.atualizar_status_conclusao()
+
+        # Notifica empresa quando todos concluem
+        if novo_status == Vistoria.STATUS_CONCLUIDA and vistoria.obra.empresa and vistoria.obra.empresa.usuario:
+            criar_notificacao(
+                destinatario=vistoria.obra.empresa.usuario,
+                tipo='nova_vistoria',
+                titulo=f"Vistoria Pré-Medição Concluída - Obra {vistoria.obra.id_obra}",
+                mensagem=f"Todos os fiscais concluíram seus pareceres na vistoria pré-medição. O lançamento de medição está liberado.",
+                link=f"/empresa/obras/{vistoria.obra_id}/medicoes/nova"
+            )
+
+        serializer = self.get_serializer(vistoria)
+        return Response({
+            'mensagem': 'Parecer registrado com sucesso!',
+            'vistoria': serializer.data
+        }, status=status.HTTP_200_OK)
