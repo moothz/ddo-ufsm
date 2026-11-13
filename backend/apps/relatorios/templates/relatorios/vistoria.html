@@ -49,6 +49,17 @@
         <td style="font-weight: bold; color: #21376b;">Status da Vistoria:</td>
         <td><strong>{{ vistoria.get_status_display }}</strong></td>
       </tr>
+      {% if vistoria.medicao_vinculada %}
+      <tr>
+        <td style="font-weight: bold; color: #21376b;">Medição Vinculada:</td>
+        <td colspan="3">
+          <strong>Medição #{{ vistoria.medicao_vinculada.numero }}</strong> ({{ vistoria.medicao_vinculada.get_status_display }})
+          {% if vistoria.medicao_vinculada.data_inicio and vistoria.medicao_vinculada.data_fim %}
+            — Período: {{ vistoria.medicao_vinculada.data_inicio|date:"d/m/Y" }} a {{ vistoria.medicao_vinculada.data_fim|date:"d/m/Y" }}
+          {% endif %}
+        </td>
+      </tr>
+      {% endif %}
       {% if vistoria.clima %}
       <tr>
         <td style="font-weight: bold; color: #21376b;">Condições Climáticas:</td>

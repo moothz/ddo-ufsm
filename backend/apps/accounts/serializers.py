@@ -31,6 +31,7 @@ def to_title_case(name: str) -> str:
 
 class UsuarioSerializer(serializers.ModelSerializer):
     siape = serializers.SerializerMethodField()
+    engenheiro_id = serializers.SerializerMethodField()
     cnpj = serializers.SerializerMethodField()
     razao_social = serializers.SerializerMethodField()
 
@@ -45,6 +46,7 @@ class UsuarioSerializer(serializers.ModelSerializer):
             'ativo',
             'is_staff',
             'siape',
+            'engenheiro_id',
             'cnpj',
             'razao_social',
             'notif_medicao_retornada',
@@ -63,6 +65,11 @@ class UsuarioSerializer(serializers.ModelSerializer):
     def get_siape(self, obj):
         if obj.tipo == 'engenheiro' and hasattr(obj, 'engenheiro'):
             return obj.engenheiro.siape
+        return None
+
+    def get_engenheiro_id(self, obj):
+        if obj.tipo == 'engenheiro' and hasattr(obj, 'engenheiro'):
+            return obj.engenheiro.id
         return None
 
     def get_cnpj(self, obj):

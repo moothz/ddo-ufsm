@@ -145,9 +145,12 @@
         <!-- Custom Slot: Valor Total -->
         <template v-slot:body-cell-valor_total="props">
           <q-td :props="props" class="text-right">
-            <span class="text-weight-bold text-primary">
+            <div class="text-weight-bold text-primary">
               {{ formatMoeda(props.row.valor_total) }}
-            </span>
+            </div>
+            <div v-if="props.row.percentual_obra !== undefined" class="text-caption text-grey-7">
+              {{ formatPercentual(props.row.percentual_obra) }} da obra
+            </div>
           </q-td>
         </template>
 
@@ -487,6 +490,11 @@ function voltar() {
 function formatMoeda(val) {
   if (val === null || val === undefined) return 'R$ 0,00'
   return Number(val).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+}
+
+function formatPercentual(val) {
+  const num = Number(val) || 0
+  return `${num.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
 }
 
 function formatData(dataStr) {

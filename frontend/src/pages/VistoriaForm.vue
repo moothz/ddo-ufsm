@@ -63,19 +63,43 @@
             </div>
           </div>
 
-          <!-- Alerta Informativo Pré-Medição -->
-          <q-banner
-            v-if="tipoVistoria === 'pre_medicao'"
-            class="bg-indigo-1 text-primary card-rounded q-mt-md shadow-1"
-          >
-            <template v-slot:avatar>
-              <q-icon name="groups" color="primary" size="28px" />
-            </template>
-            <div class="text-weight-bold">Fluxo Conjunto de Pré-Medição:</div>
-            <div class="text-caption">
-              Todos os fiscais vinculados à obra (atualmente <strong>{{ obra.engenheiros_detalhes?.length || obra.engenheiros?.length || 1 }} fiscal(is)</strong>) deverão registrar seus pareceres para que a vistoria seja dada como <strong>Concluída</strong> e libere a medição da empresa contratada.
-            </div>
-          </q-banner>
+          <!-- Alerta Informativo Pré-Medição e Vínculo com Medição -->
+          <div v-if="tipoVistoria === 'pre_medicao'" class="q-mt-md q-gutter-y-md">
+            <q-banner class="bg-indigo-1 text-primary card-rounded shadow-1">
+              <template v-slot:avatar>
+                <q-icon name="groups" color="primary" size="28px" />
+              </template>
+              <div class="text-weight-bold">Fluxo Conjunto de Pré-Medição:</div>
+              <div class="text-caption">
+                Todos os fiscais vinculados à obra (atualmente <strong>{{ obra.engenheiros_detalhes?.length || obra.engenheiros?.length || 1 }} fiscal(is)</strong>) deverão registrar seus pareceres para que a vistoria seja dada como <strong>Concluída</strong> e libere a aprovação da medição.
+              </div>
+            </q-banner>
+
+            <q-select
+              v-model="medicaoVinculadaId"
+              :options="medicoesSemVistoriaOptions"
+              option-value="value"
+              option-label="label"
+              emit-value
+              map-options
+              clearable
+              outlined
+              :loading="carregandoMedicoes"
+              label="Vincular à Pré-Medição / Medição (Opcional)"
+              hint="Selecione uma medição submetida ou em aberto sem vistoria vinculada, ou vincule depois."
+            >
+              <template v-slot:prepend>
+                <q-icon name="link" color="primary" />
+              </template>
+              <template v-slot:no-option>
+                <q-item>
+                  <q-item-section class="text-grey text-caption">
+                    Nenhuma medição sem vistoria disponível nesta obra.
+                  </q-item-section>
+                </q-item>
+              </template>
+            </q-select>
+          </div>
         </q-card-section>
       </q-card>
 
@@ -138,24 +162,70 @@
             4. Registro Fotográfico (Câmera / Upload)
           </div>
           <div class="text-caption text-grey-7 q-mb-md">
-            Anexe fotos de detalhes inspecionados. Você pode capturar diretamente com a câmera do celular.
+            Anexe fotos da galeria/arquivos ou capture diretamente com a câmera do celular.
           </div>
 
-          <q-file
-            v-model="arquivosFotos"
-            label="Selecionar ou tirar fotos"
-            outlined
+          <!-- Inputs ocultos visivelmente (evita bloqueio de gesto no iOS Safari) -->
+          <input
+            ref="inputArquivoRef"
+            type="file"
+            accept="image/*"
             multiple
-            append
-            use-chips
+            style="position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none;"
+            @change="onInputFotosChange"
+          />
+          <input
+            ref="inputCameraRef"
+            type="file"
             accept="image/*"
             capture="environment"
-            @update:model-value="processarArquivosFotos"
+            style="position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none;"
+            @change="onInputFotosChange"
+          />
+
+          <div
+            class="upload-dropzone q-pa-md text-center rounded-borders"
+            :class="{ 'upload-dropzone--active': arrastandoFoto }"
+            @dragover.prevent="arrastandoFoto = true"
+            @dragleave.prevent="arrastandoFoto = false"
+            @drop.prevent="onDropFotos"
           >
-            <template v-slot:prepend>
-              <q-icon name="photo_camera" />
-            </template>
-          </q-file>
+            <q-btn
+              color="primary"
+              icon="add_a_photo"
+              label="Selecionar ou tirar fotos"
+              unelevated
+              no-caps
+              class="full-width"
+            >
+              <q-menu v-model="menuFotosAberto" fit>
+                <q-list style="min-width: 240px">
+                  <q-item clickable @click="abrirSeletorArquivo">
+                    <q-item-section avatar>
+                      <q-icon name="photo_library" color="primary" />
+                    </q-item-section>
+                    <q-item-section>
+                      <q-item-label class="text-weight-medium">Enviar arquivo / Galeria</q-item-label>
+                      <q-item-label caption>Selecionar uma ou mais imagens</q-item-label>
+                    </q-item-section>
+                  </q-item>
+                  <q-separator />
+                  <q-item clickable @click="abrirCamera">
+                    <q-item-section avatar>
+                      <q-icon name="photo_camera" color="primary" />
+                    </q-item-section>
+                    <q-item-section>
+                      <q-item-label class="text-weight-medium">Abrir câmera</q-item-label>
+                      <q-item-label caption>Tirar foto agora pelo dispositivo</q-item-label>
+                    </q-item-section>
+                  </q-item>
+                </q-list>
+              </q-menu>
+            </q-btn>
+            <div class="text-caption text-grey-6 q-mt-sm">
+              Toque para escolher entre galeria/arquivo ou câmera (ou arraste imagens aqui no computador)
+            </div>
+          </div>
 
           <!-- Previews com Legenda e Toggle Público -->
           <div v-if="listaFotos.length > 0" class="row q-col-gutter-md q-mt-md">
@@ -220,7 +290,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import apiService from 'src/services/api'
 import { useQuasar } from 'quasar'
@@ -231,11 +301,17 @@ const router = useRouter()
 
 const obraId = computed(() => route.params.id || route.params.obraId)
 const obra = ref(null)
-const tipoVistoria = ref('ordinaria')
+const tipoVistoria = ref(route.query.tipo === 'pre_medicao' ? 'pre_medicao' : 'ordinaria')
+const medicaoVinculadaId = ref(null)
+const medicoesSemVistoria = ref([])
+const carregandoMedicoes = ref(false)
 const descricao = ref('')
 const climaSelecionado = ref(['seco', 'ensolarado'])
-const arquivosFotos = ref([])
 const listaFotos = ref([])
+const inputArquivoRef = ref(null)
+const inputCameraRef = ref(null)
+const menuFotosAberto = ref(false)
+const arrastandoFoto = ref(false)
 const salvando = ref(false)
 
 const opcoesClima = [
@@ -252,9 +328,61 @@ function toggleClima(val) {
   else climaSelecionado.value.push(val)
 }
 
+const medicoesSemVistoriaOptions = computed(() => {
+  return medicoesSemVistoria.value.map(m => {
+    const periodo = m.data_inicio && m.data_fim
+      ? `${formatData(m.data_inicio)} a ${formatData(m.data_fim)} — `
+      : ''
+    const valor = Number(m.valor_total || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+    const pct = m.percentual_obra !== null && m.percentual_obra !== undefined
+      ? ` (${Number(m.percentual_obra).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%)`
+      : ''
+    const statusLabel = m.status_display || m.status
+    return {
+      value: m.id,
+      label: `#${m.numero} (${statusLabel}) — ${periodo}${valor}${pct}`,
+    }
+  })
+})
+
+function formatData(dataStr) {
+  if (!dataStr) return ''
+  return new Date(dataStr).toLocaleDateString('pt-BR')
+}
+
+function abrirSeletorArquivo() {
+  // Dispara sincronamente antes de fechar o menu (compatibilidade iOS Safari / Android)
+  inputArquivoRef.value?.click()
+  menuFotosAberto.value = false
+}
+
+function abrirCamera() {
+  inputCameraRef.value?.click()
+  menuFotosAberto.value = false
+}
+
+function onInputFotosChange(event) {
+  const files = Array.from(event.target?.files || [])
+  if (files.length > 0) {
+    processarArquivosFotos(files)
+  }
+  if (event.target) {
+    event.target.value = ''
+  }
+}
+
+function onDropFotos(event) {
+  arrastandoFoto.value = false
+  const files = Array.from(event.dataTransfer?.files || []).filter(f => f.type?.startsWith('image/'))
+  if (files.length > 0) {
+    processarArquivosFotos(files)
+  }
+}
+
 function processarArquivosFotos(arquivos) {
   if (!arquivos) return
   for (const arq of arquivos) {
+    if (arq.type && !arq.type.startsWith('image/')) continue
     const preview = URL.createObjectURL(arq)
     listaFotos.value.push({
       file: arq,
@@ -263,7 +391,6 @@ function processarArquivosFotos(arquivos) {
       publico: true,
     })
   }
-  arquivosFotos.value = []
 }
 
 function removerFoto(index) {
@@ -281,6 +408,36 @@ async function carregarObra() {
   }
 }
 
+async function carregarMedicoesSemVistoria() {
+  if (!obraId.value) return
+  carregandoMedicoes.value = true
+  try {
+    const res = await apiService.getMedicoes({ obra: obraId.value, sem_vistoria: true })
+    const lista = Array.isArray(res.data) ? res.data : (res.data?.results || [])
+    medicoesSemVistoria.value = lista
+      .filter(m => m.status !== 'aprovada')
+      .sort((a, b) => b.numero - a.numero)
+    if (
+      medicaoVinculadaId.value &&
+      !medicoesSemVistoria.value.some(m => m.id === Number(medicaoVinculadaId.value))
+    ) {
+      medicaoVinculadaId.value = null
+    }
+  } catch {
+    medicoesSemVistoria.value = []
+  } finally {
+    carregandoMedicoes.value = false
+  }
+}
+
+watch(tipoVistoria, (novoTipo) => {
+  if (novoTipo === 'pre_medicao') {
+    carregarMedicoesSemVistoria()
+  } else {
+    medicaoVinculadaId.value = null
+  }
+})
+
 async function salvarVistoria() {
   if (!descricao.value || descricao.value.trim().length < 10) {
     $q.notify({ type: 'warning', message: 'Informe a descrição técnica da vistoria.' })
@@ -294,6 +451,9 @@ async function salvarVistoria() {
       tipo: tipoVistoria.value,
       descricao: descricao.value.trim(),
       clima: climaSelecionado.value,
+    }
+    if (tipoVistoria.value === 'pre_medicao' && medicaoVinculadaId.value) {
+      payload.medicao_id = medicaoVinculadaId.value
     }
 
     const resVistoria = await apiService.createVistoria(payload)
@@ -328,7 +488,28 @@ function voltar() {
   router.back()
 }
 
-onMounted(() => {
-  carregarObra()
+onMounted(async () => {
+  if (route.query.medicao_id) {
+    const parsedId = Number(route.query.medicao_id)
+    if (!Number.isNaN(parsedId) && parsedId > 0) {
+      medicaoVinculadaId.value = parsedId
+    }
+  }
+  await carregarObra()
+  if (tipoVistoria.value === 'pre_medicao') {
+    await carregarMedicoesSemVistoria()
+  }
 })
 </script>
+
+<style scoped>
+.upload-dropzone {
+  border: 2px dashed #c5cae9;
+  background-color: #f8f9fa;
+  transition: border-color 0.2s, background-color 0.2s;
+}
+.upload-dropzone--active {
+  border-color: var(--q-primary);
+  background-color: #e8eaf6;
+}
+</style>

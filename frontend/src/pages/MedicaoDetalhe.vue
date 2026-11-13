@@ -109,33 +109,191 @@
       <div class="text-body2 q-mt-xs">{{ medicao.justificativa_retorno }}</div>
     </q-banner>
 
-    <!-- Card de Vistoria Pré-Medição Vinculada -->
-    <q-card v-if="medicao.vistoria_pre_medicao_data" class="card-rounded shadow-1 q-mb-lg bg-indigo-1">
-      <q-card-section class="row items-center justify-between">
-        <div class="row items-center q-gutter-sm">
-          <q-icon name="verified" color="primary" size="24px" />
-          <div>
+    <!-- Card de Vistoria Pré-Medição Vinculada / Vínculo pelo Fiscal -->
+    <q-card
+      v-if="medicao.vistoria_pre_medicao_data"
+      class="card-rounded shadow-1 q-mb-lg"
+      :class="medicao.vistoria_pre_medicao_data.status === 'concluida' ? 'bg-indigo-1' : 'bg-amber-1'"
+    >
+      <q-card-section class="row items-start justify-between q-col-gutter-md">
+        <div class="col-12 col-md">
+          <div class="row items-center q-gutter-sm q-mb-xs">
+            <q-icon
+              :name="medicao.vistoria_pre_medicao_data.status === 'concluida' ? 'verified' : 'hourglass_top'"
+              :color="medicao.vistoria_pre_medicao_data.status === 'concluida' ? 'primary' : 'warning'"
+              size="24px"
+            />
             <div class="text-subtitle2 text-weight-bold text-primary">
               Vistoria Pré-Medição Vinculada: #{{ medicao.vistoria_pre_medicao_data.id }}
             </div>
-            <div class="text-caption text-grey-8">
-              Realizada em {{ formatData(medicao.vistoria_pre_medicao_data.data_vistoria) }} |
-              Fiscal: {{ medicao.vistoria_pre_medicao_data.engenheiro_nome || 'Fiscal PROINFRA' }} |
-              {{ medicao.vistoria_pre_medicao_data.total_pareceres }} parecer(es) técnico(s) registrados por fiscais da obra
+            <q-chip
+              dense
+              size="sm"
+              :color="medicao.vistoria_pre_medicao_data.status === 'concluida' ? 'accent' : 'warning'"
+              :text-color="medicao.vistoria_pre_medicao_data.status === 'concluida' ? 'white' : 'dark'"
+              class="text-weight-bold"
+            >
+              {{ medicao.vistoria_pre_medicao_data.status_display || (medicao.vistoria_pre_medicao_data.status === 'concluida' ? 'Concluída' : 'Aguardando Pareceres') }}
+            </q-chip>
+          </div>
+
+          <div class="text-caption text-grey-8">
+            Realizada em {{ formatData(medicao.vistoria_pre_medicao_data.data_vistoria) }} |
+            Fiscal: {{ medicao.vistoria_pre_medicao_data.engenheiro_nome || 'Fiscal PROINFRA' }} |
+            {{ medicao.vistoria_pre_medicao_data.total_pareceres }} parecer(es) técnico(s) registrado(s)
+          </div>
+
+          <!-- Fiscais pendentes -->
+          <div
+            v-if="medicao.vistoria_pre_medicao_data.fiscais_pendentes?.length"
+            class="row items-center q-gutter-xs q-mt-xs"
+          >
+            <span class="text-caption text-grey-8 text-weight-medium">Fiscais pendentes:</span>
+            <q-chip
+              v-for="fp in medicao.vistoria_pre_medicao_data.fiscais_pendentes"
+              :key="fp.id"
+              dense
+              size="xs"
+              color="orange-2"
+              text-color="orange-10"
+            >
+              {{ fp.nome }}
+            </q-chip>
+          </div>
+
+          <!-- Pareceres registrados -->
+          <div
+            v-if="medicao.vistoria_pre_medicao_data.pareceres?.length"
+            class="q-mt-sm q-gutter-xs"
+          >
+            <div
+              v-for="par in medicao.vistoria_pre_medicao_data.pareceres"
+              :key="par.id"
+              class="bg-white q-pa-xs rounded-borders text-caption"
+            >
+              <span class="text-weight-bold text-primary">{{ par.engenheiro_nome }}</span>:
+              {{ par.descricao }}
             </div>
           </div>
         </div>
-        <q-btn
-          flat
-          dense
-          color="primary"
-          icon="visibility"
-          label="Ver Vistoria"
-          no-caps
-          :to="getRotaVistoria()"
-        />
+
+        <div class="col-12 col-md-auto row items-center q-gutter-xs">
+          <q-btn
+            v-if="podeRegistrarParecerVinculada"
+            color="primary"
+            size="sm"
+            icon="edit_note"
+            label="Registrar Meu Parecer"
+            unelevated
+            no-caps
+            @click="abrirModalParecerVinculada"
+          />
+          <q-btn
+            flat
+            dense
+            color="primary"
+            icon="visibility"
+            label="Ver Vistoria"
+            no-caps
+            :to="getRotaVistoria()"
+          />
+          <q-btn
+            v-if="podeGerenciarMedicao && medicao.status !== 'aprovada'"
+            flat
+            dense
+            color="negative"
+            icon="link_off"
+            label="Desvincular"
+            no-caps
+            :loading="vinculandoVistoria"
+            @click="confirmarDesvincularVistoria"
+          />
+        </div>
       </q-card-section>
     </q-card>
+
+    <!-- Painel do Fiscal para vincular/criar Vistoria Pré-Medição -->
+    <q-card
+      v-else-if="podeGerenciarMedicao && medicao.status !== 'aprovada'"
+      class="card-rounded shadow-1 q-mb-lg bg-amber-1"
+    >
+      <q-card-section>
+        <div class="row items-center q-gutter-sm q-mb-xs">
+          <q-icon name="pending_actions" color="warning" size="24px" />
+          <div class="text-subtitle2 text-weight-bold text-primary">
+            Vistoria Pré-Medição não vinculada
+          </div>
+        </div>
+        <div class="text-caption text-grey-8 q-mb-md">
+          Para aprovar esta medição, crie uma nova Vistoria Pré-Medição ou vincule uma vistoria já registrada nesta obra (a aprovação só é liberada após a conclusão dos pareceres de todos os fiscais vinculados).
+        </div>
+
+        <div class="row q-col-gutter-sm items-center">
+          <div class="col-12 col-md-6">
+            <q-select
+              v-model="vistoriaSelecionadaId"
+              :options="vistoriasDisponiveisOptions"
+              option-value="value"
+              option-label="label"
+              emit-value
+              map-options
+              clearable
+              outlined
+              dense
+              bg-color="white"
+              label="Selecionar Vistoria Pré-Medição existente"
+            >
+              <template v-slot:no-option>
+                <q-item>
+                  <q-item-section class="text-grey text-caption">
+                    Nenhuma vistoria pré-medição sem vínculo disponível nesta obra.
+                  </q-item-section>
+                </q-item>
+              </template>
+            </q-select>
+          </div>
+          <div class="col-12 col-md-auto row q-gutter-sm">
+            <q-btn
+              color="primary"
+              icon="link"
+              label="Vincular Vistoria"
+              unelevated
+              no-caps
+              :disable="!vistoriaSelecionadaId"
+              :loading="vinculandoVistoria"
+              @click="vincularVistoriaSelecionada"
+            />
+            <q-btn
+              outline
+              color="primary"
+              icon="add_a_photo"
+              label="Registrar Nova Vistoria Pré-Medição"
+              no-caps
+              :to="getRotaNovaVistoriaPreMedicao()"
+            />
+          </div>
+        </div>
+      </q-card-section>
+    </q-card>
+
+    <!-- Informação para Empresa quando ainda não há vistoria vinculada -->
+    <q-banner
+      v-else-if="authStore.isEmpresa"
+      class="bg-blue-1 text-primary card-rounded q-mb-lg shadow-1"
+      rounded
+    >
+      <template v-slot:avatar>
+        <q-icon name="info" color="primary" size="24px" />
+      </template>
+      <div class="text-caption">
+        <span v-if="medicao.status === 'submetida'">
+          Aguardando realização e vínculo da Vistoria Pré-Medição pela equipe de fiscalização para análise e aprovação.
+        </span>
+        <span v-else>
+          Após submeter esta pré-medição, os fiscais da obra realizarão a vistoria e o vínculo técnico do relatório.
+        </span>
+      </div>
+    </q-banner>
 
     <!-- KPIs Rápidos -->
     <div class="row q-col-gutter-md q-mb-lg">
@@ -144,6 +302,9 @@
           <q-card-section>
             <div class="text-caption text-blue-2">Valor Desta Medição</div>
             <div class="text-h6 text-weight-bold">{{ formatMoeda(medicao.valor_total) }}</div>
+            <div v-if="valorTotalObraReferencia > 0" class="text-caption text-blue-2 q-mt-xs">
+              {{ formatPercentual(percentualDaObra) }} do total da obra
+            </div>
           </q-card-section>
         </q-card>
       </div>
@@ -252,8 +413,12 @@
             <tfoot>
               <tr class="bg-grey-2 text-weight-bold">
                 <td colspan="7" class="text-right">Total Medido Desta Medição:</td>
-                <td class="text-right text-h6 text-primary">
-                  {{ formatMoeda(medicao.valor_total) }}
+                <td class="text-right text-primary">
+                  <div class="text-h6 text-weight-bold">{{ formatMoeda(medicao.valor_total) }}</div>
+                  <div v-if="valorTotalObraReferencia > 0" class="text-caption text-grey-8">
+                    {{ formatPercentual(percentualDaObra) }} do total da obra
+                    <span class="text-grey-6">({{ formatMoeda(valorTotalObraReferencia) }})</span>
+                  </div>
                 </td>
               </tr>
             </tfoot>
@@ -347,6 +512,42 @@
         </q-card-actions>
       </q-card>
     </q-dialog>
+
+    <!-- Modal para Registrar Parecer na Vistoria Pré-Medição Vinculada -->
+    <q-dialog v-model="modalParecerAberto">
+      <q-card style="min-width: 400px; max-width: 550px;" class="card-rounded">
+        <q-card-section class="row items-center justify-between">
+          <div class="text-subtitle1 text-weight-bold text-primary">Registrar Parecer de Vistoria Pré-Medição</div>
+          <q-btn flat round dense icon="close" v-close-popup />
+        </q-card-section>
+        <q-separator />
+        <q-card-section class="q-gutter-md">
+          <div class="text-body2 text-grey-8">
+            Registre seu parecer técnico referente à Vistoria #{{ medicao.vistoria_pre_medicao_data?.id }} vinculada a esta medição:
+          </div>
+          <q-input
+            v-model="textoParecer"
+            type="textarea"
+            rows="4"
+            outlined
+            placeholder="Descreva seu parecer técnico..."
+            autofocus
+          />
+        </q-card-section>
+        <q-card-actions align="right" class="q-pa-md">
+          <q-btn flat label="Cancelar" v-close-popup no-caps />
+          <q-btn
+            color="primary"
+            label="Salvar Parecer"
+            unelevated
+            no-caps
+            :loading="salvandoParecer"
+            :disable="!textoParecer.trim()"
+            @click="enviarParecerVinculada"
+          />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
   </q-page>
 
   <q-page v-else class="flex flex-center">
@@ -369,16 +570,71 @@ const authStore = useAuthStore()
 const obraId = computed(() => route.params.id || route.params.obraId)
 const medicaoId = computed(() => route.params.medicaoId)
 const medicao = ref(null)
+const obra = ref(null)
 const todasLinhasPlanilha = ref([])
+const vistoriasDisponiveis = ref([])
+const vistoriaSelecionadaId = ref(null)
+const vinculandoVistoria = ref(false)
 const loadingOrcamento = ref(false)
 const processando = ref(false)
 const exportandoPdf = ref(false)
 
 const modalRetornoAberto = ref(false)
 const justificativaRetornoTexto = ref('')
+const modalParecerAberto = ref(false)
+const textoParecer = ref('')
+const salvandoParecer = ref(false)
 
-const podeAprovarRetornar = computed(() => {
-  return authStore.isEngenheiro || authStore.isProinfra
+const podeGerenciarMedicao = computed(() => {
+  if (authStore.isProinfra) return true
+  if (authStore.isEngenheiro) return !!obra.value?.is_vinculado
+  return false
+})
+
+const podeAprovarRetornar = computed(() => podeGerenciarMedicao.value)
+
+const podeRegistrarParecerVinculada = computed(() => {
+  const vistoria = medicao.value?.vistoria_pre_medicao_data
+  if (!vistoria || !medicao.value || medicao.value.status === 'aprovada') return false
+  if (authStore.isProinfra) return true
+  if (!authStore.isEngenheiro || !obra.value?.is_vinculado) return false
+  const meuSiape = authStore.user?.siape
+  const meuEngId = authStore.user?.engenheiro_id
+  const meuNome = authStore.user?.nome?.trim().toLowerCase()
+  return !!vistoria.fiscais_pendentes?.some(f =>
+    (meuSiape && f.siape === meuSiape) ||
+    (meuEngId && f.id === meuEngId) ||
+    (meuNome && f.nome?.trim().toLowerCase() === meuNome)
+  )
+})
+
+const vistoriasDisponiveisOptions = computed(() => {
+  return vistoriasDisponiveis.value.map(v => {
+    const statusLabel = v.status === 'concluida' ? 'Concluída' : 'Aguardando Pareceres'
+    return {
+      value: v.id,
+      label: `#${v.id} — ${formatData(v.data_vistoria)} (${statusLabel}) — ${v.engenheiro_nome || 'Fiscal PROINFRA'}`,
+    }
+  })
+})
+
+const valorTotalObraReferencia = computed(() => {
+  const fromMedicao = Number(medicao.value?.valor_total_obra || 0)
+  if (fromMedicao > 0) return fromMedicao
+  const totalPlanilha = todasLinhasPlanilha.value
+    .filter(it => !it.eh_item_pai)
+    .reduce((acc, it) => acc + Number(it.valor_total_reajustado || 0), 0)
+  if (totalPlanilha > 0) return totalPlanilha
+  return Number(obra.value?.valor_contrato || 0)
+})
+
+const percentualDaObra = computed(() => {
+  if (medicao.value?.percentual_obra !== null && medicao.value?.percentual_obra !== undefined) {
+    return Number(medicao.value.percentual_obra)
+  }
+  const refTotal = valorTotalObraReferencia.value
+  if (refTotal <= 0) return 0
+  return (Number(medicao.value?.valor_total || 0) / refTotal) * 100
 })
 
 const itensMedidosCount = computed(() => {
@@ -389,11 +645,39 @@ const totalItensOrcamento = computed(() => {
   return todasLinhasPlanilha.value.filter(it => !it.eh_item_pai).length
 })
 
+async function carregarVistoriasDisponiveis(targetObraId) {
+  if (!podeGerenciarMedicao.value) {
+    vistoriasDisponiveis.value = []
+    return
+  }
+  try {
+    const resV = await apiService.getVistorias({ obra: targetObraId, tipo: 'pre_medicao' })
+    const lista = Array.isArray(resV.data) ? resV.data : (resV.data?.results || [])
+    vistoriasDisponiveis.value = lista
+      .filter(v => !v.medicao_vinculada_id)
+      .sort((a, b) => b.id - a.id)
+  } catch {
+    vistoriasDisponiveis.value = []
+  }
+}
+
 async function carregarMedicao() {
   try {
     const res = await apiService.getMedicao(medicaoId.value)
-    medicao.value = res.data
-    await carregarPlanilhaCompleta(res.data)
+    const med = res.data
+    const targetObraId = med.obra || obraId.value
+    try {
+      const resObra = await apiService.getObra(targetObraId)
+      obra.value = resObra.data
+    } catch {
+      obra.value = null
+    }
+    medicao.value = med
+    vistoriaSelecionadaId.value = null
+    await Promise.all([
+      carregarPlanilhaCompleta(med),
+      carregarVistoriasDisponiveis(targetObraId),
+    ])
   } catch (e) {
     $q.notify({ type: 'negative', message: 'Erro ao carregar dados da medição.' })
   }
@@ -512,7 +796,8 @@ async function submeterMedicao() {
     $q.notify({ type: 'positive', message: res.data?.mensagem || 'Medição submetida com sucesso!' })
     await carregarMedicao()
   } catch (e) {
-    $q.notify({ type: 'negative', message: 'Erro ao submeter medição.' })
+    const msg = e.response?.data?.erro || e.response?.data?.detail || 'Erro ao submeter medição.'
+    $q.notify({ type: 'negative', message: msg })
   } finally {
     processando.value = false
   }
@@ -532,7 +817,8 @@ function confirmarAprovacao() {
       $q.notify({ type: 'positive', message: res.data?.mensagem || 'Medição aprovada com sucesso!' })
       await carregarMedicao()
     } catch (e) {
-      $q.notify({ type: 'negative', message: 'Erro ao aprovar medição.' })
+      const msg = e.response?.data?.erro || e.response?.data?.detail || 'Erro ao aprovar medição.'
+      $q.notify({ type: 'negative', message: msg })
     } finally {
       processando.value = false
     }
@@ -553,7 +839,8 @@ async function confirmarRetorno() {
     modalRetornoAberto.value = false
     await carregarMedicao()
   } catch (e) {
-    $q.notify({ type: 'negative', message: 'Erro ao retornar medição.' })
+    const msg = e.response?.data?.erro || e.response?.data?.detail || 'Erro ao retornar medição.'
+    $q.notify({ type: 'negative', message: msg })
   } finally {
     processando.value = false
   }
@@ -573,11 +860,77 @@ function confirmarReabertura() {
       $q.notify({ type: 'positive', message: res.data?.mensagem || 'Medição reaberta com sucesso!' })
       await carregarMedicao()
     } catch (e) {
-      $q.notify({ type: 'negative', message: 'Erro ao reabrir medição.' })
+      const msg = e.response?.data?.erro || e.response?.data?.detail || 'Erro ao reabrir medição.'
+      $q.notify({ type: 'negative', message: msg })
     } finally {
       processando.value = false
     }
   })
+}
+
+async function vincularVistoriaSelecionada() {
+  if (!vistoriaSelecionadaId.value) return
+  vinculandoVistoria.value = true
+  try {
+    const res = await apiService.vincularVistoriaMedicao(medicao.value.id, vistoriaSelecionadaId.value)
+    $q.notify({ type: 'positive', message: res.data?.mensagem || 'Vistoria Pré-Medição vinculada com sucesso!' })
+    await carregarMedicao()
+  } catch (e) {
+    const msg = e.response?.data?.erro || e.response?.data?.detail || 'Erro ao vincular vistoria.'
+    $q.notify({ type: 'negative', message: msg })
+  } finally {
+    vinculandoVistoria.value = false
+  }
+}
+
+function confirmarDesvincularVistoria() {
+  $q.dialog({
+    title: 'Desvincular Vistoria Pré-Medição',
+    message: 'Deseja remover o vínculo desta Vistoria Pré-Medição com a medição atual?',
+    cancel: { label: 'Cancelar', flat: true },
+    ok: { label: 'Desvincular', color: 'negative' },
+    persistent: true,
+  }).onOk(async () => {
+    vinculandoVistoria.value = true
+    try {
+      const res = await apiService.vincularVistoriaMedicao(medicao.value.id, null)
+      $q.notify({ type: 'positive', message: res.data?.mensagem || 'Vínculo removido com sucesso!' })
+      await carregarMedicao()
+    } catch (e) {
+      const msg = e.response?.data?.erro || e.response?.data?.detail || 'Erro ao desvincular vistoria.'
+      $q.notify({ type: 'negative', message: msg })
+    } finally {
+      vinculandoVistoria.value = false
+    }
+  })
+}
+
+function abrirModalParecerVinculada() {
+  textoParecer.value = ''
+  modalParecerAberto.value = true
+}
+
+async function enviarParecerVinculada() {
+  const vistoriaId = medicao.value?.vistoria_pre_medicao_data?.id
+  if (!vistoriaId || !textoParecer.value.trim()) return
+  salvandoParecer.value = true
+  try {
+    const res = await apiService.registrarParecerVistoria(vistoriaId, { descricao: textoParecer.value.trim() })
+    $q.notify({ type: 'positive', message: res.data?.mensagem || 'Parecer técnico registrado com sucesso!' })
+    modalParecerAberto.value = false
+    await carregarMedicao()
+  } catch (e) {
+    const msg = e.response?.data?.erro || e.response?.data?.detail || 'Erro ao registrar parecer técnico.'
+    $q.notify({ type: 'negative', message: msg })
+  } finally {
+    salvandoParecer.value = false
+  }
+}
+
+function getRotaNovaVistoriaPreMedicao() {
+  const targetObraId = medicao.value?.obra || obraId.value
+  const base = authStore.isProinfra ? '/admin' : '/engenheiro'
+  return `${base}/obras/${targetObraId}/vistorias/nova?tipo=pre_medicao&medicao_id=${medicao.value.id}`
 }
 
 function getRotaVistoria() {
@@ -593,6 +946,11 @@ function voltar() {
 function formatMoeda(val) {
   if (val === null || val === undefined) return 'R$ 0,00'
   return Number(val).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+}
+
+function formatPercentual(val) {
+  if (val === null || val === undefined || isNaN(Number(val))) return '0,00%'
+  return `${Number(val).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
 }
 
 function formatData(dataStr) {

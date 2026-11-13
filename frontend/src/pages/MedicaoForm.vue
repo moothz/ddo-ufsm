@@ -18,6 +18,9 @@
         <div class="text-right">
           <div class="text-caption text-grey-7">Valor Total Desta Medição:</div>
           <div class="text-h5 text-weight-bold text-primary">{{ formatMoeda(totalMedicaoCalculado) }}</div>
+          <div v-if="valorTotalObraReferencia > 0" class="text-caption text-secondary text-weight-bold">
+            {{ formatPercentual(percentualDaObra) }} do total da obra
+          </div>
         </div>
       </div>
     </div>
@@ -33,58 +36,17 @@
       </div>
     </q-banner>
 
-    <!-- Card de Vistoria Pré-Medição Vinculada e Período -->
+    <!-- Card de Período da Medição -->
     <q-card class="card-rounded shadow-1 q-mb-lg">
       <q-card-section class="q-pb-none">
         <div class="text-subtitle1 text-weight-bold text-primary row items-center q-gutter-sm">
-          <q-icon name="verified" size="22px" />
-          <span>Vistoria Pré-Medição e Período *</span>
+          <q-icon name="date_range" size="22px" />
+          <span>Período da Medição *</span>
         </div>
       </q-card-section>
       <q-card-section>
         <div class="row q-col-gutter-md">
-          <!-- Seleção Obrigatória da Vistoria Pré-Medição -->
-          <div class="col-12 col-md-6">
-            <q-select
-              v-model="vistoriaSelecionadaId"
-              :options="opcoesVistoriasDisponiveis"
-              option-value="id"
-              option-label="label"
-              emit-value
-              map-options
-              outlined
-              dense
-              label="Vistoria Pré-Medição Vinculada *"
-              :loading="loadingVistorias"
-              :disable="isEdicao && medicaoExistente?.status === 'aprovada'"
-              hint="Selecione a vistoria pré-medição realizada e concluída por todos os fiscais da obra"
-              :rules="[val => !!val || 'A vinculação de uma vistoria pré-medição concluída é obrigatória.']"
-            >
-              <template v-slot:no-option>
-                <q-item>
-                  <q-item-section class="text-grey-7">
-                    Nenhuma vistoria pré-medição concluída disponível para vincular nesta obra.
-                  </q-item-section>
-                </q-item>
-              </template>
-            </q-select>
-
-            <div v-if="opcoesVistoriasDisponiveis.length === 0 && !loadingVistorias" class="q-mt-xs">
-              <q-banner dense class="bg-red-1 text-negative rounded-borders">
-                <template v-slot:avatar>
-                  <q-icon name="warning" color="negative" />
-                </template>
-                <div class="text-caption text-weight-bold">
-                  Não há Vistoria Pré-Medição concluída disponível.
-                </div>
-                <div class="text-caption" style="font-size: 11px;">
-                  Os fiscais da PROINFRA vinculados à obra precisam concluir todos os seus pareceres na vistoria pré-medição antes do lançamento.
-                </div>
-              </q-banner>
-            </div>
-          </div>
-
-          <div class="col-12 col-sm-6 col-md-3">
+          <div class="col-12 col-sm-6 col-md-4">
             <q-input
               v-model="periodoInicio"
               type="date"
@@ -95,7 +57,7 @@
               :rules="[val => !!val || 'Informe a data inicial.']"
             />
           </div>
-          <div class="col-12 col-sm-6 col-md-3">
+          <div class="col-12 col-sm-6 col-md-4">
             <q-input
               v-model="periodoFim"
               type="date"
@@ -194,11 +156,21 @@
       <!-- Rodapé Totalizador -->
       <q-separator />
       <q-card-section class="bg-grey-1 row items-center justify-between q-pa-md">
-        <div class="text-subtitle1 text-weight-bold text-grey-8">
-          Total Geral da Medição:
+        <div>
+          <div class="text-subtitle1 text-weight-bold text-grey-8">
+            Total Geral da Medição:
+          </div>
+          <div v-if="valorTotalObraReferencia > 0" class="text-caption text-grey-7">
+            Total contratado/orçado da obra: {{ formatMoeda(valorTotalObraReferencia) }}
+          </div>
         </div>
-        <div class="text-h5 text-weight-bold text-primary">
-          {{ formatMoeda(totalMedicaoCalculado) }}
+        <div class="text-right">
+          <div class="text-h5 text-weight-bold text-primary">
+            {{ formatMoeda(totalMedicaoCalculado) }}
+          </div>
+          <div v-if="valorTotalObraReferencia > 0" class="text-subtitle2 text-weight-bold text-secondary">
+            {{ formatPercentual(percentualDaObra) }} do total da obra
+          </div>
         </div>
       </q-card-section>
     </q-card>
@@ -279,24 +251,9 @@ const medicaoExistente = ref(null)
 const itensPlanilha = ref([])
 const documentosNovos = ref([])
 const loadingOrcamento = ref(false)
-const loadingVistorias = ref(false)
 const salvando = ref(false)
 const periodoInicio = ref('')
 const periodoFim = ref('')
-const vistoriaSelecionadaId = ref(null)
-const vistoriasDisponiveis = ref([])
-
-const opcoesVistoriasDisponiveis = computed(() => {
-  return vistoriasDisponiveis.value.map(v => {
-    const dataFmt = v.data_vistoria ? new Date(v.data_vistoria).toLocaleDateString('pt-BR') : ''
-    const fiscal = v.engenheiro_nome || 'Fiscal'
-    const totalP = v.pareceres ? v.pareceres.length : 0
-    return {
-      id: v.id,
-      label: `Vistoria Pré-Medição #${v.id} de ${dataFmt} (${totalP} pareceres)`,
-    }
-  })
-})
 
 function formatQtdLimpa(val) {
   const num = Number(val)
@@ -365,28 +322,23 @@ const totalMedicaoCalculado = computed(() => {
   }, 0)
 })
 
-async function carregarVistoriasPreMedicao() {
-  if (!obraId.value) return
-  loadingVistorias.value = true
-  try {
-    const res = await apiService.getVistorias({
-      obra: obraId.value,
-      tipo: 'pre_medicao',
-      status: 'concluida',
-    })
-    const todas = res.data.results || res.data || []
-    // Filtra vistorias não vinculadas OU a vistoria que já pertence a esta medição em caso de edição
-    vistoriasDisponiveis.value = todas.filter(v => {
-      if (!v.medicao_vinculada_id) return true
-      if (isEdicao.value && Number(v.medicao_vinculada_id) === Number(medicaoId.value)) return true
-      return false
-    })
-  } catch (e) {
-    console.error('Erro ao carregar vistorias pré-medição', e)
-  } finally {
-    loadingVistorias.value = false
+const valorTotalObraReferencia = computed(() => {
+  const folhas = itensPlanilha.value.filter(it => !it.eh_item_pai)
+  if (folhas.length > 0) {
+    const somaOrc = folhas.reduce((acc, it) => {
+      const qtd = Number(it.quantidade_contratada) || 0
+      const vunit = Number(it.valor_unitario_reajustado) || 0
+      return acc + (qtd * vunit)
+    }, 0)
+    if (somaOrc > 0) return somaOrc
   }
-}
+  return Number(obra.value?.valor_contrato) || 0
+})
+
+const percentualDaObra = computed(() => {
+  if (valorTotalObraReferencia.value <= 0) return 0
+  return (totalMedicaoCalculado.value / valorTotalObraReferencia.value) * 100
+})
 
 async function carregarObra() {
   if (!obraId.value) return
@@ -410,7 +362,6 @@ async function carregarOrcamentoResumo() {
       medicaoExistente.value = resMed.data
       periodoInicio.value = resMed.data.data_inicio || ''
       periodoFim.value = resMed.data.data_fim || ''
-      vistoriaSelecionadaId.value = resMed.data.vistoria_pre_medicao || null
 
       if (resMed.data.itens) {
         resMed.data.itens.forEach(it => {
@@ -452,11 +403,6 @@ async function salvarMedicao(submeterAposSalvar = false) {
       quantidade: calcularQtdEPercentual(it).qtd,
     }))
 
-  if (!vistoriaSelecionadaId.value) {
-    $q.notify({ type: 'warning', message: 'Selecione uma Vistoria Pré-Medição concluída para vincular à medição.' })
-    return
-  }
-
   if (itensParaSalvar.length === 0) {
     $q.notify({ type: 'warning', message: 'Informe a quantidade de pelo menos um item para registrar a medição.' })
     return
@@ -466,7 +412,6 @@ async function salvarMedicao(submeterAposSalvar = false) {
   try {
     const payload = {
       obra: obra.value.id,
-      vistoria_pre_medicao: vistoriaSelecionadaId.value,
       data_inicio: periodoInicio.value || null,
       data_fim: periodoFim.value || null,
       itens_dados: itensParaSalvar,
@@ -516,9 +461,13 @@ function formatMoeda(val) {
   return Number(val).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 }
 
+function formatPercentual(val) {
+  const num = Number(val) || 0
+  return `${num.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
+}
+
 onMounted(async () => {
   await carregarObra()
-  await carregarVistoriasPreMedicao()
   await carregarOrcamentoResumo()
 })
 </script>

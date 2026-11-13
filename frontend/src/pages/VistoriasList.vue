@@ -79,7 +79,7 @@
                   text-color="white"
                   icon="check_circle"
                 >
-                  Concluída (Liberada p/ Medição)
+                  Concluída (Liberada p/ Aprovação)
                 </q-chip>
                 <q-chip
                   v-else
@@ -94,13 +94,19 @@
 
                 <q-chip
                   v-if="vistoria.medicao_vinculada_numero"
+                  clickable
                   dense
                   size="sm"
-                  color="grey-4"
-                  text-color="grey-9"
+                  color="blue-1"
+                  text-color="primary"
                   icon="link"
+                  @click="irParaMedicao(vistoria.medicao_vinculada_id)"
                 >
                   Vinculada à Medição #{{ vistoria.medicao_vinculada_numero }}
+                  <span v-if="vistoria.medicao_vinculada_status_display" class="q-ml-xs text-weight-regular">
+                    ({{ vistoria.medicao_vinculada_status_display }})
+                  </span>
+                  <q-tooltip>Abrir Medição #{{ vistoria.medicao_vinculada_numero }}</q-tooltip>
                 </q-chip>
               </template>
 
@@ -155,23 +161,45 @@
 
           <!-- Pareceres dos Fiscais (quando tipo = pre_medicao) -->
           <div v-if="vistoria.tipo === 'pre_medicao'" class="q-my-md bg-grey-1 q-pa-md card-rounded">
-            <div class="row items-center justify-between q-mb-sm">
+            <div class="row items-center justify-between q-gutter-y-xs q-mb-sm">
               <div class="text-subtitle2 text-weight-bold text-primary row items-center q-gutter-xs">
                 <q-icon name="rate_review" size="18px" />
                 <span>Pareceres Técnicos dos Fiscais da Obra</span>
               </div>
 
-              <!-- Botão para registrar meu parecer se o fiscal ainda não registrou -->
-              <q-btn
-                v-if="podeRegistrarMeuParecer(vistoria)"
-                color="primary"
-                size="sm"
-                icon="edit_note"
-                label="Registrar Meu Parecer"
-                unelevated
-                no-caps
-                @click="abrirModalParecer(vistoria)"
-              />
+              <div class="row items-center q-gutter-xs">
+                <!-- Botão para registrar meu parecer se o fiscal ainda não registrou -->
+                <q-btn
+                  v-if="podeRegistrarMeuParecer(vistoria)"
+                  color="primary"
+                  size="sm"
+                  icon="edit_note"
+                  label="Registrar Meu Parecer"
+                  unelevated
+                  no-caps
+                  @click="abrirModalParecer(vistoria)"
+                />
+                <q-btn
+                  v-if="podeVincularMedicao && !vistoria.medicao_vinculada_id"
+                  outline
+                  color="primary"
+                  size="sm"
+                  icon="link"
+                  label="Vincular à Medição"
+                  no-caps
+                  @click="abrirModalVincularMedicao(vistoria)"
+                />
+                <q-btn
+                  v-if="podeVincularMedicao && vistoria.medicao_vinculada_id && vistoria.medicao_vinculada_status !== 'aprovada'"
+                  flat
+                  color="negative"
+                  size="sm"
+                  icon="link_off"
+                  label="Desvincular Medição"
+                  no-caps
+                  @click="confirmarDesvincularMedicao(vistoria)"
+                />
+              </div>
             </div>
 
             <!-- Fiscais que faltam preencher -->
@@ -341,6 +369,59 @@
         </q-card-section>
       </q-card>
     </q-dialog>
+
+    <!-- Modal Vincular Vistoria Pré-Medição a uma Medição -->
+    <q-dialog v-model="modalVincularMedicaoAberto">
+      <q-card style="min-width: 440px; max-width: 600px;" class="card-rounded">
+        <q-card-section class="row items-center justify-between q-pb-none">
+          <div class="text-h6 text-primary text-weight-bold row items-center q-gutter-sm">
+            <q-icon name="link" />
+            <span>Vincular Vistoria #{{ vistoriaModalVincular?.id }} à Medição</span>
+          </div>
+          <q-btn icon="close" flat round dense v-close-popup />
+        </q-card-section>
+
+        <q-card-section class="q-gutter-y-md">
+          <div class="text-caption text-grey-7">
+            Selecione uma medição sem vistoria vinculada para associar a esta Vistoria Pré-Medição:
+          </div>
+
+          <q-select
+            v-model="medicaoParaVincularId"
+            :options="medicoesSemVistoriaOptions"
+            option-value="value"
+            option-label="label"
+            emit-value
+            map-options
+            outlined
+            :loading="carregandoMedicoesSemVistoria"
+            label="Medição / Pré-Medição *"
+          >
+            <template v-slot:no-option>
+              <q-item>
+                <q-item-section class="text-grey text-caption">
+                  Nenhuma medição sem vistoria disponível nesta obra.
+                </q-item-section>
+              </q-item>
+            </template>
+          </q-select>
+
+          <div class="row justify-end q-gutter-sm q-mt-md">
+            <q-btn flat label="Cancelar" color="grey-7" v-close-popup no-caps />
+            <q-btn
+              color="primary"
+              label="Vincular"
+              icon="link"
+              unelevated
+              no-caps
+              :disable="!medicaoParaVincularId"
+              :loading="vinculandoMedicao"
+              @click="confirmarVincularMedicao"
+            />
+          </div>
+        </q-card-section>
+      </q-card>
+    </q-dialog>
   </q-page>
 </template>
 
@@ -371,22 +452,122 @@ const vistoriaSelecionada = ref(null)
 const parecerTexto = ref('')
 const salvandoParecer = ref(false)
 
+const modalVincularMedicaoAberto = ref(false)
+const vistoriaModalVincular = ref(null)
+const medicoesSemVistoria = ref([])
+const medicaoParaVincularId = ref(null)
+const carregandoMedicoesSemVistoria = ref(false)
+const vinculandoMedicao = ref(false)
+
 const podeCadastrarVistoria = computed(() => {
-  return authStore.isEngenheiro || authStore.isProinfra
+  if (authStore.isProinfra) return true
+  if (authStore.isEngenheiro) return !!obra.value?.is_vinculado
+  return false
+})
+
+const podeVincularMedicao = computed(() => podeCadastrarVistoria.value)
+
+const medicoesSemVistoriaOptions = computed(() => {
+  return medicoesSemVistoria.value.map(m => {
+    const valor = Number(m.valor_total || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+    const pct = m.percentual_obra !== null && m.percentual_obra !== undefined
+      ? ` (${Number(m.percentual_obra).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%)`
+      : ''
+    const statusLabel = m.status_display || m.status
+    return {
+      value: m.id,
+      label: `#${m.numero} (${statusLabel}) — ${valor}${pct}`,
+    }
+  })
 })
 
 function podeRegistrarMeuParecer(vistoria) {
   if (!authStore.isEngenheiro && !authStore.isProinfra) return false
   if (vistoria.tipo !== 'pre_medicao') return false
-  if (vistoria.medicao_vinculada_id) return false
+  if (vistoria.medicao_vinculada_status === 'aprovada') return false
 
   // Se for PROINFRA / admin sempre pode
   if (authStore.isProinfra) return true
+  if (!obra.value?.is_vinculado) return false
 
-  // Se for engenheiro fiscal da obra e ainda estiver pendente
-  const meuEngenheiroId = authStore.user?.engenheiro?.id || authStore.user?.id
-  const pendente = vistoria.fiscais_pendentes?.some(f => f.id === meuEngenheiroId || f.nome === authStore.user?.nome)
+  // Se for engenheiro fiscal vinculado à obra e ainda estiver pendente
+  const meuSiape = authStore.user?.siape
+  const meuEngenheiroId = authStore.user?.engenheiro_id
+  const meuNome = authStore.user?.nome?.trim().toLowerCase()
+  const pendente = vistoria.fiscais_pendentes?.some(f =>
+    (meuSiape && f.siape === meuSiape) ||
+    (meuEngenheiroId && f.id === meuEngenheiroId) ||
+    (meuNome && f.nome?.trim().toLowerCase() === meuNome)
+  )
   return !!pendente
+}
+
+function getRotaMedicao(medId) {
+  if (authStore.isProinfra) return `/admin/obras/${obraId.value}/medicoes/${medId}`
+  if (authStore.isEngenheiro) return `/engenheiro/obras/${obraId.value}/medicoes/${medId}`
+  return `/empresa/obras/${obraId.value}/medicoes/${medId}`
+}
+
+function irParaMedicao(medId) {
+  if (!medId) return
+  router.push(getRotaMedicao(medId))
+}
+
+async function abrirModalVincularMedicao(vistoria) {
+  vistoriaModalVincular.value = vistoria
+  medicaoParaVincularId.value = null
+  modalVincularMedicaoAberto.value = true
+  carregandoMedicoesSemVistoria.value = true
+  try {
+    const res = await apiService.getMedicoes({ obra: obraId.value, sem_vistoria: true })
+    const lista = Array.isArray(res.data) ? res.data : (res.data?.results || [])
+    medicoesSemVistoria.value = lista
+      .filter(m => m.status !== 'aprovada')
+      .sort((a, b) => b.numero - a.numero)
+  } catch {
+    medicoesSemVistoria.value = []
+    $q.notify({ type: 'negative', message: 'Erro ao carregar medições disponíveis.' })
+  } finally {
+    carregandoMedicoesSemVistoria.value = false
+  }
+}
+
+async function confirmarVincularMedicao() {
+  if (!vistoriaModalVincular.value || !medicaoParaVincularId.value) return
+  vinculandoMedicao.value = true
+  try {
+    const res = await apiService.vincularMedicaoVistoria(
+      vistoriaModalVincular.value.id,
+      medicaoParaVincularId.value
+    )
+    $q.notify({ type: 'positive', message: res.data?.mensagem || 'Vistoria vinculada à medição com sucesso!' })
+    modalVincularMedicaoAberto.value = false
+    await carregarVistorias()
+  } catch (e) {
+    const msg = e.response?.data?.erro || e.response?.data?.detail || 'Erro ao vincular vistoria à medição.'
+    $q.notify({ type: 'negative', message: msg })
+  } finally {
+    vinculandoMedicao.value = false
+  }
+}
+
+function confirmarDesvincularMedicao(vistoria) {
+  $q.dialog({
+    title: 'Desvincular Medição',
+    message: `Deseja remover o vínculo desta Vistoria Pré-Medição #${vistoria.id} com a Medição #${vistoria.medicao_vinculada_numero}?`,
+    cancel: { label: 'Cancelar', flat: true },
+    ok: { label: 'Desvincular', color: 'negative' },
+    persistent: true,
+  }).onOk(async () => {
+    try {
+      const res = await apiService.vincularMedicaoVistoria(vistoria.id, null)
+      $q.notify({ type: 'positive', message: res.data?.mensagem || 'Vínculo removido com sucesso!' })
+      await carregarVistorias()
+    } catch (e) {
+      const msg = e.response?.data?.erro || e.response?.data?.detail || 'Erro ao desvincular medição.'
+      $q.notify({ type: 'negative', message: msg })
+    }
+  })
 }
 
 function abrirModalParecer(vistoria) {

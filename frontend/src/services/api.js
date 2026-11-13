@@ -228,6 +228,9 @@ export default {
   reabrirMedicao(id) {
     return api.post(`/api/v1/medicoes/${id}/reabrir/`)
   },
+  vincularVistoriaMedicao(medicaoId, vistoriaId) {
+    return api.post(`/api/v1/medicoes/${medicaoId}/vincular-vistoria/`, { vistoria_id: vistoriaId })
+  },
   uploadDocumentoMedicao(medicaoId, formData) {
     return api.post(`/api/v1/medicoes/${medicaoId}/documentos/`, formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
@@ -244,10 +247,13 @@ export default {
   getVistoria(id) {
     return api.get(`/api/v1/vistorias/${id}/`)
   },
-  createVistoria(formData) {
-    return api.post('/api/v1/vistorias/', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    })
+  createVistoria(data) {
+    if (data instanceof FormData) {
+      return api.post('/api/v1/vistorias/', data, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+    }
+    return api.post('/api/v1/vistorias/', data)
   },
   updateVistoria(id, data) {
     return api.patch(`/api/v1/vistorias/${id}/`, data)
@@ -262,6 +268,9 @@ export default {
   },
   registrarParecerVistoria(vistoriaId, data) {
     return api.post(`/api/v1/vistorias/${vistoriaId}/registrar-parecer/`, data)
+  },
+  vincularMedicaoVistoria(vistoriaId, medicaoId) {
+    return api.post(`/api/v1/vistorias/${vistoriaId}/vincular-medicao/`, { medicao_id: medicaoId })
   },
 
   // Pastas e Documentos da Obra

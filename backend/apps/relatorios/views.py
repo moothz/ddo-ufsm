@@ -96,7 +96,8 @@ class RelatorioVistoriaView(APIView):
         vistoria = get_object_or_404(
             Vistoria.objects.select_related(
                 'obra__empresa__usuario',
-                'engenheiro__usuario'
+                'engenheiro__usuario',
+                'medicao_vinculada'
             ).prefetch_related(
                 'fotos',
                 'pareceres__engenheiro__usuario',
@@ -180,6 +181,10 @@ class RelatorioMedicoesView(APIView):
         saldo_restante = max(Decimal('0.00'), valor_total_orcamento - total_aprovado)
 
         total_selecionado = sum((Decimal(str(m.valor_total)) for m in medicoes_list), Decimal('0.00'))
+        percentual_selecionado = float(round((total_selecionado / valor_total_orcamento) * Decimal('100.0'), 2)) if valor_total_orcamento > Decimal('0.00') else 0.0
+        for m in medicoes_list:
+            v_m = Decimal(str(m.valor_total))
+            m.percentual_obra = float(round((v_m / valor_total_orcamento) * Decimal('100.0'), 2)) if valor_total_orcamento > Decimal('0.00') else 0.0
 
         # Itens completos da planilha orçamentária com realce dos medidos na seleção
         itens_detalhe = []
@@ -241,6 +246,7 @@ class RelatorioMedicoesView(APIView):
             'medicoes': medicoes_list,
             'todas_medicoes_count': todas_medicoes_qs.count(),
             'total_selecionado': float(total_selecionado),
+            'percentual_selecionado': percentual_selecionado,
             'total_aprovado': float(total_aprovado),
             'valor_total_orcamento': float(valor_total_orcamento),
             'percentual_executado': percentual_executado,

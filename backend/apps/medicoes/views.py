@@ -5,6 +5,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
+from django.shortcuts import get_object_or_404
 from apps.accounts.permissions import (
     IsProinfra,
     IsEngenheiro,
@@ -13,7 +14,9 @@ from apps.accounts.permissions import (
     IsEmpresaVinculada
 )
 from apps.notificacoes.services import criar_notificacao
+from apps.vistorias.models import Vistoria
 from .models import Medicao, ItemMedicao, DocumentoMedicao
+from .services import vincular_vistoria_medicao
 from .serializers import (
     MedicaoSerializer,
     ItemMedicaoSerializer,
@@ -29,12 +32,15 @@ class MedicaoViewSet(viewsets.ModelViewSet):
         user = self.request.user
         queryset = Medicao.objects.select_related(
             'obra',
+            'obra__orcamento',
             'empresa__usuario',
             'aprovada_por__usuario',
             'vistoria_pre_medicao__engenheiro__usuario'
         ).prefetch_related(
             'itens__item_orcamento__orcamento',
             'documentos',
+            'obra__orcamento__itens',
+            'obra__engenheiros__usuario',
             'vistoria_pre_medicao__pareceres__engenheiro__usuario'
         ).all()
 
@@ -56,6 +62,11 @@ class MedicaoViewSet(viewsets.ModelViewSet):
         status_param = self.request.query_params.get('status')
         if status_param:
             queryset = queryset.filter(status=status_param)
+
+        # Filtro para medições ainda sem vistoria pré-medição vinculada
+        sem_vistoria = self.request.query_params.get('sem_vistoria')
+        if sem_vistoria and sem_vistoria.lower() in ['true', '1']:
+            queryset = queryset.filter(vistoria_pre_medicao__isnull=True)
 
         return queryset
 
@@ -86,33 +97,6 @@ class MedicaoViewSet(viewsets.ModelViewSet):
             })
 
         from apps.diarios.models import Diario
-        from apps.vistorias.models import Vistoria
-
-        vistoria_pre_medicao = serializer.validated_data.get('vistoria_pre_medicao')
-        if not vistoria_pre_medicao:
-            raise serializers.ValidationError({
-                'erro': 'É obrigatório selecionar uma Vistoria Pré-Medição concluída por todos os fiscais da obra.'
-            })
-
-        if vistoria_pre_medicao.obra_id != obra.id:
-            raise serializers.ValidationError({
-                'erro': 'A vistoria pré-medição selecionada não pertence a esta obra.'
-            })
-
-        if vistoria_pre_medicao.tipo != Vistoria.TIPO_PRE_MEDICAO:
-            raise serializers.ValidationError({
-                'erro': 'A vistoria selecionada deve ser do tipo Pré-Medição.'
-            })
-
-        if vistoria_pre_medicao.status != Vistoria.STATUS_CONCLUIDA:
-            raise serializers.ValidationError({
-                'erro': 'A vistoria pré-medição ainda não foi concluída por todos os fiscais da obra.'
-            })
-
-        if hasattr(vistoria_pre_medicao, 'medicao_vinculada') and vistoria_pre_medicao.medicao_vinculada is not None:
-            raise serializers.ValidationError({
-                'erro': f'Esta vistoria pré-medição já foi utilizada na Medição #{vistoria_pre_medicao.medicao_vinculada.numero}. Cada vistoria só pode ser vinculada a uma medição.'
-            })
 
         tem_diario = Diario.objects.filter(
             obra=obra,
@@ -218,6 +202,26 @@ class MedicaoViewSet(viewsets.ModelViewSet):
         if medicao.status == Medicao.STATUS_APROVADA:
             return Response({'erro': 'Esta medição já foi aprovada.'}, status=status.HTTP_400_BAD_REQUEST)
 
+        vistoria = medicao.vistoria_pre_medicao
+        if not vistoria:
+            return Response(
+                {'erro': 'É obrigatório vincular uma Vistoria Pré-Medição concluída pelos fiscais antes de aprovar esta medição.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if vistoria.tipo != Vistoria.TIPO_PRE_MEDICAO:
+            return Response(
+                {'erro': 'A vistoria vinculada deve ser do tipo Pré-Medição.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        vistoria.atualizar_status_conclusao()
+        if vistoria.status != Vistoria.STATUS_CONCLUIDA:
+            return Response(
+                {'erro': 'A Vistoria Pré-Medição vinculada ainda aguarda o parecer técnico de todos os fiscais da obra.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
         medicao.status = Medicao.STATUS_APROVADA
         medicao.aprovada_por = aprovador
         medicao.data_aprovacao = timezone.now()
@@ -306,6 +310,31 @@ class MedicaoViewSet(viewsets.ModelViewSet):
         serializer = self.get_serializer(medicao)
         return Response({
             'mensagem': f'Medição #{medicao.numero} reaberta com sucesso!',
+            'medicao': serializer.data
+        })
+
+    @action(detail=True, methods=['post'], url_path='vincular-vistoria')
+    def vincular_vistoria(self, request, pk=None):
+        """Engenheiro fiscal vinculado ou PROINFRA vincula ou desvincula uma Vistoria Pré-Medição a esta medição."""
+        medicao = self.get_object()
+        vistoria_id = request.data.get('vistoria_id')
+
+        if vistoria_id in (None, ''):
+            vistoria = None
+            mensagem = f'Vínculo de vistoria removido da Medição #{medicao.numero}.'
+        else:
+            try:
+                vistoria_pk = int(vistoria_id)
+            except (ValueError, TypeError):
+                return Response({'erro': 'Identificador de vistoria inválido.'}, status=status.HTTP_400_BAD_REQUEST)
+            vistoria = get_object_or_404(Vistoria, pk=vistoria_pk)
+            mensagem = f'Vistoria Pré-Medição #{vistoria.id} vinculada à Medição #{medicao.numero} com sucesso!'
+
+        vincular_vistoria_medicao(medicao, vistoria, request.user)
+        medicao.refresh_from_db()
+        serializer = self.get_serializer(medicao)
+        return Response({
+            'mensagem': mensagem,
             'medicao': serializer.data
         })
 

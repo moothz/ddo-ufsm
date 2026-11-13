@@ -1,3 +1,4 @@
+import json
 from rest_framework import serializers
 from .models import Vistoria, ParecerVistoria, FotoVistoria
 
@@ -67,6 +68,9 @@ class VistoriaSerializer(serializers.ModelSerializer):
     fiscais_responsaveis = serializers.SerializerMethodField()
     medicao_vinculada_id = serializers.SerializerMethodField()
     medicao_vinculada_numero = serializers.SerializerMethodField()
+    medicao_vinculada_status = serializers.SerializerMethodField()
+    medicao_vinculada_status_display = serializers.SerializerMethodField()
+    medicao_id = serializers.IntegerField(write_only=True, required=False, allow_null=True)
     disponivel_para_medicao = serializers.SerializerMethodField()
 
     class Meta:
@@ -94,6 +98,9 @@ class VistoriaSerializer(serializers.ModelSerializer):
             'fiscais_responsaveis',
             'medicao_vinculada_id',
             'medicao_vinculada_numero',
+            'medicao_vinculada_status',
+            'medicao_vinculada_status_display',
+            'medicao_id',
             'disponivel_para_medicao',
         ]
         read_only_fields = [
@@ -103,6 +110,25 @@ class VistoriaSerializer(serializers.ModelSerializer):
             'data_vistoria',
             'atualizado_em',
         ]
+
+    def to_internal_value(self, data):
+        if hasattr(data, 'getlist'):
+            data = data.copy()
+            clima_list = data.getlist('clima')
+            if len(clima_list) > 1:
+                data['clima'] = json.dumps(clima_list)
+            elif len(clima_list) == 1:
+                val = clima_list[0]
+                try:
+                    parsed = json.loads(val)
+                    data['clima'] = json.dumps(parsed if isinstance(parsed, list) else [parsed])
+                except (ValueError, TypeError):
+                    data['clima'] = json.dumps([val] if val.strip() else [])
+            elif 'clima' in data:
+                data['clima'] = json.dumps([])
+            if data.get('medicao_id') == '':
+                data['medicao_id'] = None
+        return super().to_internal_value(data)
 
     def get_fiscais_pendentes(self, obj):
         if obj.tipo != Vistoria.TIPO_PRE_MEDICAO:
@@ -139,6 +165,14 @@ class VistoriaSerializer(serializers.ModelSerializer):
     def get_medicao_vinculada_numero(self, obj):
         med = getattr(obj, 'medicao_vinculada', None)
         return med.numero if med else None
+
+    def get_medicao_vinculada_status(self, obj):
+        med = getattr(obj, 'medicao_vinculada', None)
+        return med.status if med else None
+
+    def get_medicao_vinculada_status_display(self, obj):
+        med = getattr(obj, 'medicao_vinculada', None)
+        return med.get_status_display() if med else None
 
     def get_disponivel_para_medicao(self, obj):
         return (

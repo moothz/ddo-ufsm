@@ -61,6 +61,7 @@ const routes = [
       { path: 'obras/:id/medicoes', component: () => import('pages/MedicoesList.vue') },
       { path: 'obras/:id/medicoes/:medicaoId', component: () => import('pages/MedicaoDetalhe.vue') },
       { path: 'obras/:id/vistorias', component: () => import('pages/VistoriasList.vue') },
+      { path: 'obras/:id/vistorias/nova', component: () => import('pages/VistoriaForm.vue') },
       { path: 'obras/:id/documentos', component: () => import('pages/DocumentosObra.vue') },
       { path: 'engenheiros', component: () => import('pages/admin/EngenheirosList.vue') },
       { path: 'engenheiros/novo', component: () => import('pages/admin/EngenheirosForm.vue') },

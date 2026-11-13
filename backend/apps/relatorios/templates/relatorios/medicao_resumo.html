@@ -47,7 +47,7 @@
         <td class="label">Medições Selecionadas:</td>
         <td class="value">{{ medicoes|length }} de {{ todas_medicoes_count }} medição(ões)</td>
         <td class="label">Total Nesta Seleção:</td>
-        <td class="value text-bold" style="color: #21376b;">R$ {{ total_selecionado|moeda_br }}</td>
+        <td class="value text-bold" style="color: #21376b;">R$ {{ total_selecionado|moeda_br }} ({{ percentual_selecionado }}% da obra)</td>
       </tr>
       <tr>
         <td class="label">Saldo Contratual a Executar:</td>
@@ -93,7 +93,10 @@
         </td>
         <td>{{ m.data_aprovacao|date:"d/m/Y H:i"|default:"-" }}</td>
         <td>{{ m.aprovada_por.usuario.nome|default:"-" }}</td>
-        <td class="text-right text-bold">R$ {{ m.valor_total|moeda_br }}</td>
+        <td class="text-right text-bold">
+          R$ {{ m.valor_total|moeda_br }}
+          <div style="font-size: 7.5pt; color: #555; font-weight: normal;">({{ m.percentual_obra }}% da obra)</div>
+        </td>
         <td class="text-right text-bold" style="color: #21376b;">R$ {{ m.valor_acumulado|moeda_br }}</td>
       </tr>
       {% endfor %}
@@ -167,6 +170,7 @@
         <td colspan="6" class="text-right">Total Medido nesta Seleção:</td>
         <td colspan="4" class="text-right" style="color: #fff9c4; font-size: 10pt;">
           R$ {{ total_selecionado|moeda_br }}
+          <span style="font-size: 8pt; font-weight: normal;">({{ percentual_selecionado }}% do total da obra)</span>
         </td>
       </tr>
     </tfoot>

@@ -1,6 +1,7 @@
 from decimal import Decimal
 from rest_framework import serializers
 from .models import Medicao, ItemMedicao, DocumentoMedicao
+from .services import obter_valor_total_obra
 from apps.orcamentos.models import ItemOrcamento
 
 
@@ -87,6 +88,8 @@ class MedicaoSerializer(serializers.ModelSerializer):
     aprovada_por_nome = serializers.CharField(source='aprovada_por.usuario.nome', read_only=True, default=None)
     aprovada_por_siape = serializers.CharField(source='aprovada_por.siape', read_only=True, default=None)
     valor_total = serializers.SerializerMethodField()
+    valor_total_obra = serializers.SerializerMethodField()
+    percentual_obra = serializers.SerializerMethodField()
     itens = ItemMedicaoSerializer(many=True, read_only=True)
     documentos = DocumentoMedicaoSerializer(many=True, read_only=True)
     total_itens = serializers.IntegerField(source='itens.count', read_only=True)
@@ -120,6 +123,8 @@ class MedicaoSerializer(serializers.ModelSerializer):
             'data_inicio',
             'data_fim',
             'valor_total',
+            'valor_total_obra',
+            'percentual_obra',
             'itens',
             'documentos',
             'total_itens',
@@ -131,6 +136,7 @@ class MedicaoSerializer(serializers.ModelSerializer):
             'status',
             'justificativa_retorno',
             'flag_retorno',
+            'vistoria_pre_medicao',
             'aprovada_por',
             'data_criacao',
             'atualizado_em',
@@ -138,17 +144,51 @@ class MedicaoSerializer(serializers.ModelSerializer):
             'empresa',
         ]
 
+    def _get_valor_total_obra_cached(self, obra):
+        if not hasattr(self, '_obra_totais'):
+            self._obra_totais = {}
+        if obra.id not in self._obra_totais:
+            self._obra_totais[obra.id] = obter_valor_total_obra(obra)
+        return self._obra_totais[obra.id]
+
     def get_vistoria_pre_medicao_data(self, obj):
         if not obj.vistoria_pre_medicao:
             return None
         v = obj.vistoria_pre_medicao
+        fiscais_obra = v.obra.engenheiros.select_related('usuario').all()
+        pareceres_qs = v.pareceres.select_related('engenheiro__usuario').all()
+        parecer_eng_ids = {p.engenheiro_id for p in pareceres_qs}
+        fiscais_pendentes = [
+            {
+                'id': eng.id,
+                'nome': eng.usuario.nome if eng.usuario else '',
+                'siape': eng.siape,
+                'cargo': eng.cargo or 'Fiscal',
+            }
+            for eng in fiscais_obra if eng.id not in parecer_eng_ids
+        ]
+        pareceres_list = [
+            {
+                'id': p.id,
+                'engenheiro': p.engenheiro_id,
+                'engenheiro_nome': p.engenheiro.usuario.nome if p.engenheiro and p.engenheiro.usuario else '',
+                'engenheiro_siape': p.engenheiro.siape if p.engenheiro else '',
+                'engenheiro_cargo': p.engenheiro.cargo if p.engenheiro else 'Fiscal',
+                'descricao': p.descricao,
+                'criado_em': p.criado_em,
+            }
+            for p in pareceres_qs
+        ]
         return {
             'id': v.id,
             'tipo': v.tipo,
             'status': v.status,
+            'status_display': v.get_status_display(),
             'data_vistoria': v.data_vistoria,
             'engenheiro_nome': v.engenheiro.usuario.nome if v.engenheiro and v.engenheiro.usuario else '',
-            'total_pareceres': v.pareceres.count(),
+            'total_pareceres': len(pareceres_list),
+            'fiscais_pendentes': fiscais_pendentes,
+            'pareceres': pareceres_list,
         }
 
     def get_empresa_nome(self, obj):
@@ -158,6 +198,16 @@ class MedicaoSerializer(serializers.ModelSerializer):
 
     def get_valor_total(self, obj):
         return str(obj.valor_total)
+
+    def get_valor_total_obra(self, obj):
+        return str(round(self._get_valor_total_obra_cached(obj.obra), 2))
+
+    def get_percentual_obra(self, obj):
+        total_obra = self._get_valor_total_obra_cached(obj.obra)
+        if total_obra <= Decimal('0.00'):
+            return 0.0
+        total_medicao = Decimal(str(obj.valor_total))
+        return float(round((total_medicao / total_obra) * Decimal('100.0'), 2))
 
     def create(self, validated_data):
         itens_dados = validated_data.pop('itens_dados', [])
