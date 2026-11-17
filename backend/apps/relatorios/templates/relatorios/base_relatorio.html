@@ -181,14 +181,12 @@
   <div class="header-institucional">
     <table>
       <tr>
-        <td style="width: 70px;">
-          <!-- Brasão UFSM em SVG inline estilizado -->
-          <svg width="55" height="55" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <circle cx="50" cy="50" r="46" stroke="#21376b" stroke-width="6" fill="#f0f4f8"/>
-            <polygon points="50,15 80,75 20,75" fill="#21376b"/>
-            <circle cx="50" cy="55" r="12" fill="#ffffff"/>
-            <circle cx="50" cy="55" r="7" fill="#007abb"/>
-          </svg>
+        <td style="width: 65px; text-align: center;">
+          {% if logo_ufsm_base64 %}
+            <img src="{{ logo_ufsm_base64 }}" alt="Brasão UFSM" style="max-width: 52px; max-height: 62px; width: auto; height: auto; display: block; margin: 0 auto;" />
+          {% else %}
+            <div style="width: 48px; height: 48px; border: 2px solid #21376b; border-radius: 4px; text-align: center; line-height: 48px; font-weight: bold; color: #21376b; font-size: 11pt;">UFSM</div>
+          {% endif %}
         </td>
         <td>
           <div class="header-title">Universidade Federal de Santa Maria</div>

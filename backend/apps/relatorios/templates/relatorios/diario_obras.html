@@ -134,11 +134,15 @@
         {% if d.fotos_base64 %}
         <div style="margin-top: 10px;">
           <strong style="color: #21376b; font-size: 8.5pt;">Registro Fotográfico:</strong>
-          <table style="width: 100%; margin-top: 6px;">
+          <table style="width: 100%; table-layout: fixed; margin-top: 6px; border-collapse: collapse;">
+            <colgroup>
+              <col style="width: 50%;" />
+              <col style="width: 50%;" />
+            </colgroup>
             <tr>
               {% for foto in d.fotos_base64 %}
-              <td style="width: 50%; text-align: center; vertical-align: top; padding: 4px;">
-                <img src="{{ foto.data_uri }}" style="max-width: 100%; max-height: 180px; border-radius: 3px; border: 1px solid #ddd;" />
+              <td style="width: 50%; text-align: center; vertical-align: top; padding: 4px; page-break-inside: avoid; box-sizing: border-box;">
+                <img src="{{ foto.data_uri }}" style="max-width: 78mm; max-height: 52mm; width: auto; height: auto; object-fit: contain; display: block; margin: 0 auto; border-radius: 3px; border: 1px solid #ddd;" />
                 {% if foto.legenda %}
                 <div class="foto-legenda">{{ foto.legenda }}</div>
                 {% endif %}
@@ -147,6 +151,9 @@
               </tr><tr>
               {% endif %}
               {% endfor %}
+              {% if not d.fotos_base64|length|divisibleby:2 %}
+              <td style="width: 50%;"></td>
+              {% endif %}
             </tr>
           </table>
         </div>

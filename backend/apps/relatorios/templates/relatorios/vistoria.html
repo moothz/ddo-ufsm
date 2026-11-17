@@ -100,11 +100,15 @@
   <!-- Registro Fotográfico -->
   {% if fotos_base64 %}
   <div class="secao-titulo">Registro Fotográfico da Vistoria</div>
-  <table style="width: 100%; margin-top: 8px; border-collapse: collapse;">
+  <table style="width: 100%; table-layout: fixed; margin-top: 8px; border-collapse: collapse;">
+    <colgroup>
+      <col style="width: 50%;" />
+      <col style="width: 50%;" />
+    </colgroup>
     <tr>
       {% for foto in fotos_base64 %}
-      <td style="width: 50%; text-align: center; vertical-align: top; padding: 6px; page-break-inside: avoid;">
-        <img src="{{ foto.data_uri }}" style="max-width: 100%; max-height: 220px; border-radius: 4px; border: 1px solid #cbd5e0;" />
+      <td style="width: 50%; text-align: center; vertical-align: top; padding: 6px; page-break-inside: avoid; box-sizing: border-box;">
+        <img src="{{ foto.data_uri }}" style="max-width: 80mm; max-height: 58mm; width: auto; height: auto; object-fit: contain; display: block; margin: 0 auto; border-radius: 4px; border: 1px solid #cbd5e0;" />
         <div class="foto-legenda">
           <strong>Foto {{ forloop.counter }}:</strong> {{ foto.legenda|default:"Sem legenda" }}
         </div>
@@ -113,6 +117,9 @@
       </tr><tr>
       {% endif %}
       {% endfor %}
+      {% if not fotos_base64|length|divisibleby:2 %}
+      <td style="width: 50%;"></td>
+      {% endif %}
     </tr>
   </table>
   {% endif %}

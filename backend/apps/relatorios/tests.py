@@ -1,0 +1,97 @@
+import io
+from decimal import Decimal
+from PIL import Image
+from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.template.loader import render_to_string
+from rest_framework import status
+from rest_framework.test import APIClient, APITestCase
+
+from apps.accounts.models import Empresa, Engenheiro
+from apps.obras.models import Obra
+from apps.vistorias.models import Vistoria, FotoVistoria
+from apps.relatorios.utils import obter_brasao_ufsm_base64
+
+Usuario = get_user_model()
+
+
+def _criar_imagem_bytes(width, height, color=(33, 55, 107)):
+    buf = io.BytesIO()
+    img = Image.new('RGB', (width, height), color)
+    img.save(buf, format='JPEG')
+    buf.seek(0)
+    return buf.getvalue()
+
+
+class RelatoriosPDFTests(APITestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.eng_user = Usuario.objects.create_user(
+            username='6661111', password='Password123!', nome='Fiscal PDF', tipo='engenheiro'
+        )
+        self.engenheiro = Engenheiro.objects.create(usuario=self.eng_user, siape='6661111')
+
+        self.emp_user = Usuario.objects.create_user(
+            username='44555666000177', password='Password123!', nome='Empresa PDF', tipo='empresa'
+        )
+        self.empresa = Empresa.objects.create(
+            usuario=self.emp_user, cnpj='44555666000177', razao_social='Empresa PDF LTDA'
+        )
+        self.obra = Obra.objects.create(
+            nome='Obra PDF Teste',
+            numero_contrato='030/2026',
+            numero_processo='23081.0030/2026',
+            objeto_contratado='Construção civil PDF',
+            endereco='Campus UFSM',
+            area_total=Decimal('300.00'),
+            valor_contrato=Decimal('150000.00'),
+            empresa=self.empresa,
+        )
+        self.obra.engenheiros.add(self.engenheiro)
+
+    def test_brasao_ufsm_presente_e_pdf_vistoria_com_fotos_grandes(self):
+        brasao = obter_brasao_ufsm_base64()
+        self.assertTrue(brasao.startswith('data:image/png;base64,'))
+
+        vistoria = Vistoria.objects.create(
+            obra=self.obra,
+            engenheiro=self.engenheiro,
+            tipo=Vistoria.TIPO_ORDINARIA,
+            descricao='Vistoria com fotos de alta resolução paisagem e retrato.',
+        )
+        FotoVistoria.objects.create(
+            vistoria=vistoria,
+            arquivo=SimpleUploadedFile('paisagem.jpg', _criar_imagem_bytes(3200, 1800), content_type='image/jpeg'),
+            legenda='Foto paisagem ampla',
+            ordem=0,
+        )
+        FotoVistoria.objects.create(
+            vistoria=vistoria,
+            arquivo=SimpleUploadedFile('retrato.jpg', _criar_imagem_bytes(1800, 3200), content_type='image/jpeg'),
+            legenda='Foto retrato alta',
+            ordem=1,
+        )
+        FotoVistoria.objects.create(
+            vistoria=vistoria,
+            arquivo=SimpleUploadedFile('extra.jpg', _criar_imagem_bytes(2400, 1600), content_type='image/jpeg'),
+            legenda='Foto ímpar final',
+            ordem=2,
+        )
+
+        # Verifica HTML renderizado com table-layout: fixed e max-width em mm
+        html = render_to_string('relatorios/vistoria.html', {
+            'obra': self.obra,
+            'vistoria': vistoria,
+            'fotos_base64': [{'data_uri': brasao, 'legenda': 'Teste'}],
+            'logo_ufsm_base64': brasao,
+            'data_emissao': '17/11/2026',
+        })
+        self.assertIn('table-layout: fixed', html)
+        self.assertIn('max-width: 80mm', html)
+        self.assertIn(brasao[:40], html)
+
+        self.client.force_authenticate(user=self.eng_user)
+        res = self.client.get(f'/api/v1/vistorias/{vistoria.id}/relatorios/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res['Content-Type'], 'application/pdf')
+        self.assertTrue(res.content.startswith(b'%PDF'))
