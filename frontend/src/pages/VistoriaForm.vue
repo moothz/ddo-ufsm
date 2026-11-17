@@ -257,9 +257,9 @@
                   />
                   <q-toggle
                     v-model="foto.publico"
-                    label="Visível na galeria pública"
+                    :label="foto.publico ? 'Pública (visível no Portal Público)' : 'Privada (acesso interno)'"
                     dense
-                    color="accent"
+                    :color="foto.publico ? 'positive' : 'grey-7'"
                   />
                 </q-card-section>
               </q-card>
@@ -388,7 +388,7 @@ function processarArquivosFotos(arquivos) {
       file: arq,
       preview: preview,
       legenda: '',
-      publico: true,
+      publico: false,
     })
   }
 }

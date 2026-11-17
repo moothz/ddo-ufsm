@@ -174,7 +174,7 @@ class FotoVistoria(models.Model):
         verbose_name='Legenda'
     )
     publico = models.BooleanField(
-        default=True,
+        default=False,
         verbose_name='Exibir no Painel Público'
     )
     ordem = models.IntegerField(

@@ -237,9 +237,9 @@ class VistoriaViewSet(viewsets.ModelViewSet):
             )
 
         legenda = request.data.get('legenda', '')
-        publico_raw = request.data.get('publico', True)
+        publico_raw = request.data.get('publico', False)
         if isinstance(publico_raw, str):
-            publico = publico_raw.lower() in ['true', '1', 't']
+            publico = publico_raw.lower() in ['true', '1', 't', 'yes']
         else:
             publico = bool(publico_raw)
 
@@ -256,20 +256,50 @@ class VistoriaViewSet(viewsets.ModelViewSet):
         serializer = FotoVistoriaSerializer(foto, context={'request': request})
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
-    @action(detail=False, methods=['delete'], url_path='fotos/(?P<foto_id>[^/.]+)')
-    def remover_foto(self, request, foto_id=None):
-        """Remove uma foto de vistoria."""
+    @action(detail=False, methods=['patch', 'delete'], url_path='fotos/(?P<foto_id>[^/.]+)')
+    def gerenciar_foto(self, request, foto_id=None):
+        """Atualiza visibilidade/legenda ou remove uma foto de vistoria."""
         try:
-            foto = FotoVistoria.objects.select_related('vistoria').get(id=foto_id)
+            foto = FotoVistoria.objects.select_related('vistoria__obra').get(id=foto_id)
         except FotoVistoria.DoesNotExist:
             return Response({'erro': 'Foto não encontrada.'}, status=status.HTTP_404_NOT_FOUND)
 
         user = request.user
-        if user.tipo != 'engenheiro' and user.tipo != 'proinfra' and not user.is_superuser:
+        if user.tipo == 'proinfra' or user.is_superuser:
+            pass
+        elif user.tipo == 'engenheiro' and hasattr(user, 'engenheiro'):
+            eh_fiscal = (
+                foto.vistoria.engenheiro_id == user.engenheiro.id
+                or foto.vistoria.obra.engenheiros.filter(id=user.engenheiro.id).exists()
+            )
+            if not eh_fiscal:
+                raise PermissionDenied('Apenas engenheiros fiscais vinculados à obra podem alterar esta foto.')
+        else:
             raise PermissionDenied('Permissão negada.')
 
-        foto.delete()
-        return Response({'mensagem': 'Foto removida com sucesso.'}, status=status.HTTP_204_NO_CONTENT)
+        if request.method == 'DELETE':
+            foto.delete()
+            return Response({'mensagem': 'Foto removida com sucesso.'}, status=status.HTTP_204_NO_CONTENT)
+
+        # PATCH: atualiza publico e/ou legenda
+        campos_atualizados = []
+        if 'publico' in request.data:
+            pub_raw = request.data.get('publico')
+            if isinstance(pub_raw, str):
+                foto.publico = pub_raw.lower() in ['true', '1', 't', 'yes']
+            else:
+                foto.publico = bool(pub_raw)
+            campos_atualizados.append('publico')
+
+        if 'legenda' in request.data:
+            foto.legenda = str(request.data.get('legenda') or '')
+            campos_atualizados.append('legenda')
+
+        if campos_atualizados:
+            foto.save(update_fields=campos_atualizados)
+
+        serializer = FotoVistoriaSerializer(foto, context={'request': request})
+        return Response(serializer.data, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=['post'], url_path='registrar-parecer')
     def registrar_parecer(self, request, pk=None):

@@ -267,6 +267,30 @@
                       Erro na imagem
                     </div>
                   </template>
+                  <div class="absolute-top-left bg-transparent q-pa-xs">
+                    <q-badge
+                      :color="foto.publico ? 'positive' : 'grey-8'"
+                      class="text-weight-bold"
+                    >
+                      <q-icon :name="foto.publico ? 'public' : 'lock'" size="11px" class="q-mr-xs" />
+                      {{ foto.publico ? 'Pública' : 'Privada' }}
+                    </q-badge>
+                  </div>
+                  <div v-if="podeAlterarFotos" class="absolute-top-right bg-transparent q-pa-xs">
+                    <q-btn
+                      round
+                      dense
+                      size="xs"
+                      :color="foto.publico ? 'positive' : 'grey-9'"
+                      :icon="foto.publico ? 'public' : 'lock'"
+                      :loading="atualizandoFotoId === foto.id"
+                      @click.stop="alternarVisibilidadeFoto(foto)"
+                    >
+                      <q-tooltip>
+                        {{ foto.publico ? 'Foto pública — clique para tornar privada' : 'Foto privada — clique para tornar pública' }}
+                      </q-tooltip>
+                    </q-btn>
+                  </div>
                   <div v-if="foto.legenda" class="absolute-bottom text-caption q-pa-xs text-center ellipsis">
                     {{ foto.legenda }}
                   </div>
@@ -300,6 +324,26 @@
           </div>
           <div class="q-mt-xs text-caption text-grey-4">
             Foto {{ fotoIndex + 1 }} de {{ fotosAtivas.length }}
+            <q-badge
+              :color="fotosAtivas[fotoIndex].publico ? 'positive' : 'grey-7'"
+              class="q-ml-sm"
+            >
+              <q-icon :name="fotosAtivas[fotoIndex].publico ? 'public' : 'lock'" size="11px" class="q-mr-xs" />
+              {{ fotosAtivas[fotoIndex].publico ? 'Pública' : 'Privada' }}
+            </q-badge>
+          </div>
+          <div v-if="podeAlterarFotos" class="q-mt-sm">
+            <q-btn
+              outline
+              dense
+              no-caps
+              size="sm"
+              :color="fotosAtivas[fotoIndex].publico ? 'warning' : 'positive'"
+              :icon="fotosAtivas[fotoIndex].publico ? 'lock' : 'public'"
+              :label="fotosAtivas[fotoIndex].publico ? 'Tornar Privada' : 'Tornar Pública'"
+              :loading="atualizandoFotoId === fotosAtivas[fotoIndex].id"
+              @click="alternarVisibilidadeFoto(fotosAtivas[fotoIndex])"
+            />
           </div>
           <div class="q-mt-sm row justify-center q-gutter-md">
             <q-btn
@@ -464,6 +508,30 @@ const podeCadastrarVistoria = computed(() => {
   if (authStore.isEngenheiro) return !!obra.value?.is_vinculado
   return false
 })
+
+const podeAlterarFotos = computed(() => podeCadastrarVistoria.value)
+const atualizandoFotoId = ref(null)
+
+async function alternarVisibilidadeFoto(foto) {
+  if (!foto) return
+  const novoStatus = !foto.publico
+  atualizandoFotoId.value = foto.id
+  try {
+    const res = await apiService.updateFotoVistoria(foto.id, { publico: novoStatus })
+    foto.publico = res.data?.publico ?? novoStatus
+    $q.notify({
+      type: 'positive',
+      message: foto.publico ? 'Foto marcada como pública.' : 'Foto marcada como privada.',
+    })
+  } catch (e) {
+    $q.notify({
+      type: 'negative',
+      message: e.response?.data?.detail || 'Erro ao alterar visibilidade da foto.',
+    })
+  } finally {
+    atualizandoFotoId.value = null
+  }
+}
 
 const podeVincularMedicao = computed(() => podeCadastrarVistoria.value)
 

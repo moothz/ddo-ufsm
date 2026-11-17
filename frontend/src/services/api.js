@@ -266,6 +266,12 @@ export default {
       headers: { 'Content-Type': 'multipart/form-data' },
     })
   },
+  updateFotoVistoria(fotoId, data) {
+    return api.patch(`/api/v1/vistorias/fotos/${fotoId}/`, data)
+  },
+  deleteFotoVistoria(fotoId) {
+    return api.delete(`/api/v1/vistorias/fotos/${fotoId}/`)
+  },
   registrarParecerVistoria(vistoriaId, data) {
     return api.post(`/api/v1/vistorias/${vistoriaId}/registrar-parecer/`, data)
   },
