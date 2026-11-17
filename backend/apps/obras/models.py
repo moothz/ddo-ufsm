@@ -337,3 +337,51 @@ class DocumentoObra(models.Model):
     def __str__(self):
         return f"[{self.get_tipo_display()}] {self.titulo} - Obra {self.obra.id_obra}"
 
+
+class MensagemObra(models.Model):
+    CANAL_FISCAIS = 'fiscais'
+    CANAL_EMPRESA = 'empresa'
+
+    CANAL_CHOICES = [
+        (CANAL_FISCAIS, 'Somente Fiscais'),
+        (CANAL_EMPRESA, 'Fiscais e Empresa'),
+    ]
+
+    obra = models.ForeignKey(
+        Obra,
+        on_delete=models.CASCADE,
+        related_name='mensagens',
+        verbose_name='Obra'
+    )
+    canal = models.CharField(
+        max_length=20,
+        choices=CANAL_CHOICES,
+        default=CANAL_EMPRESA,
+        verbose_name='Canal de Conversa'
+    )
+    autor = models.ForeignKey(
+        'accounts.Usuario',
+        on_delete=models.PROTECT,
+        related_name='mensagens_obra',
+        verbose_name='Autor'
+    )
+    texto = models.TextField(
+        verbose_name='Mensagem / Aviso'
+    )
+    criado_em = models.DateTimeField(
+        auto_now_add=True,
+        verbose_name='Enviado em'
+    )
+    atualizado_em = models.DateTimeField(
+        auto_now=True,
+        verbose_name='Atualizado em'
+    )
+
+    class Meta:
+        verbose_name = 'Mensagem da Obra'
+        verbose_name_plural = 'Mensagens da Obra'
+        ordering = ['criado_em', 'id']
+
+    def __str__(self):
+        return f"[{self.get_canal_display()}] {self.autor.nome} - Obra {self.obra.id_obra}"
+

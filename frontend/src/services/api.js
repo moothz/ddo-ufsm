@@ -349,6 +349,17 @@ export default {
     })
   },
 
+  // Mensagens / Avisos da Obra
+  getMensagensObra(params) {
+    return api.get('/api/v1/mensagens-obra/', { params })
+  },
+  createMensagemObra(data) {
+    return api.post('/api/v1/mensagens-obra/', data)
+  },
+  deleteMensagemObra(id) {
+    return api.delete(`/api/v1/mensagens-obra/${id}/`)
+  },
+
   // Notificações
   getNotificacoesContador() {
     return api.get('/api/v1/notificacoes/contador/')

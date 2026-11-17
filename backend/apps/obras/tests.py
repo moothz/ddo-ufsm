@@ -530,7 +530,72 @@ class ObraAPITests(APITestCase):
         self.assertEqual([c['percentual_previsto'] for c in curva], [25.0, 45.0, 30.0])
         self.assertEqual([c['percentual_previsto_acumulado'] for c in curva], [25.0, 70.0, 100.0])
 
+    def test_mensagens_obra_canais_e_permissoes(self):
+        # Fiscal vinculado e PROINFRA podem postar no canal 'fiscais' e no canal 'empresa'
+        self.client.force_authenticate(user=self.eng_user1)
+        res_f = self.client.post('/api/v1/mensagens-obra/', {
+            'obra': self.obra1.id,
+            'canal': 'fiscais',
+            'texto': 'Nota interna de fiscalização.',
+        })
+        self.assertEqual(res_f.status_code, status.HTTP_201_CREATED)
 
+        res_e = self.client.post('/api/v1/mensagens-obra/', {
+            'obra': self.obra1.id,
+            'canal': 'empresa',
+            'texto': 'Solicitação de ajuste no canteiro.',
+        })
+        self.assertEqual(res_e.status_code, status.HTTP_201_CREATED)
 
+        # Engenheiro não vinculado à obra1 não pode postar em obra1
+        self.client.force_authenticate(user=self.eng_user2)
+        res_eng2 = self.client.post('/api/v1/mensagens-obra/', {
+            'obra': self.obra1.id,
+            'canal': 'fiscais',
+            'texto': 'Tentativa sem vínculo.',
+        })
+        self.assertEqual(res_eng2.status_code, status.HTTP_403_FORBIDDEN)
 
+        # Empresa vinculada não pode ler canal 'fiscais' nem postar nele
+        self.client.force_authenticate(user=self.emp_user1)
+        res_emp_read_fiscais = self.client.get(f'/api/v1/mensagens-obra/?obra={self.obra1.id}&canal=fiscais')
+        self.assertEqual(res_emp_read_fiscais.status_code, status.HTTP_403_FORBIDDEN)
+
+        res_emp_post_fiscais = self.client.post('/api/v1/mensagens-obra/', {
+            'obra': self.obra1.id,
+            'canal': 'fiscais',
+            'texto': 'Empresa tentando postar em fiscais.',
+        })
+        self.assertEqual(res_emp_post_fiscais.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Empresa vinculada pode ler e responder no canal 'empresa' da própria obra
+        res_emp_read = self.client.get(f'/api/v1/mensagens-obra/?obra={self.obra1.id}')
+        self.assertEqual(res_emp_read.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(res_emp_read.data), 1)
+        self.assertEqual(res_emp_read.data[0]['canal'], 'empresa')
+
+        res_emp_post = self.client.post('/api/v1/mensagens-obra/', {
+            'obra': self.obra1.id,
+            'canal': 'empresa',
+            'texto': 'Ciente, providenciaremos hoje.',
+        })
+        self.assertEqual(res_emp_post.status_code, status.HTTP_201_CREATED)
+
+        # Empresa1 não acessa obra2
+        res_emp_obra2 = self.client.post('/api/v1/mensagens-obra/', {
+            'obra': self.obra2.id,
+            'canal': 'empresa',
+            'texto': 'Tentativa em outra obra.',
+        })
+        self.assertEqual(res_emp_obra2.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Exclusão de mensagem só pelo autor ou PROINFRA
+        msg_fiscal_id = res_e.data['id']
+        res_del_denied = self.client.delete(f'/api/v1/mensagens-obra/{msg_fiscal_id}/')
+        self.assertEqual(res_del_denied.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Exclusão de obra com mensagens vinculadas deve ocorrer sem erro
+        self.client.force_authenticate(user=self.proinfra)
+        res_del_obra = self.client.delete(f'/api/v1/obras/{self.obra1.id}/')
+        self.assertEqual(res_del_obra.status_code, status.HTTP_204_NO_CONTENT)
 

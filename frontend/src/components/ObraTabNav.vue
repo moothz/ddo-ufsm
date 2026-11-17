@@ -32,6 +32,7 @@
 
     <!-- Barra Superior de Controle de Visibilidade da Aba Aberta -->
     <div
+      v-if="abaEhPublicavel"
       class="row items-center justify-between q-px-md q-py-xs visibilidade-banner transition"
       :class="isTabPublica ? 'visibilidade-publica' : 'visibilidade-privada'"
     >
@@ -113,21 +114,21 @@ const visibilidade = ref({
 })
 
 const tabsList = [
-  { key: 'dashboard', label: 'Dashboard', icon: 'dashboard', segment: 'dashboard' },
-  { key: 'engenheiros', label: 'Fiscais', icon: 'engineering', segment: 'dashboard?tab=engenheiros' },
-  { key: 'diarios', label: 'Diários', icon: 'menu_book', segment: 'diarios' },
-  { key: 'medicoes', label: 'Medições', icon: 'straighten', segment: 'medicoes' },
-  { key: 'orcamento', label: 'Orçamento', icon: 'request_quote', segment: 'orcamento' },
-  { key: 'cronograma', label: 'Cronograma', icon: 'calendar_month', segment: 'cronograma' },
-  { key: 'vistorias', label: 'Vistorias', icon: 'visibility', segment: 'vistorias' },
-  { key: 'documentos', label: 'Documentos', icon: 'folder', segment: 'documentos' },
-  { key: 'galeria', label: 'Galeria', icon: 'collections', segment: 'galeria' },
+  { key: 'dashboard', label: 'Dashboard', icon: 'dashboard', segment: 'dashboard', publicavel: true },
+  { key: 'engenheiros', label: 'Fiscais', icon: 'engineering', segment: 'dashboard?tab=engenheiros', publicavel: true },
+  { key: 'diarios', label: 'Diários', icon: 'menu_book', segment: 'diarios', publicavel: true },
+  { key: 'medicoes', label: 'Medições', icon: 'straighten', segment: 'medicoes', publicavel: true },
+  { key: 'orcamento', label: 'Orçamento', icon: 'request_quote', segment: 'orcamento', publicavel: true },
+  { key: 'cronograma', label: 'Cronograma', icon: 'calendar_month', segment: 'cronograma', publicavel: true },
+  { key: 'vistorias', label: 'Vistorias', icon: 'visibility', segment: 'vistorias', publicavel: true },
+  { key: 'documentos', label: 'Documentos', icon: 'folder', segment: 'documentos', publicavel: true },
+  { key: 'galeria', label: 'Galeria', icon: 'collections', segment: 'galeria', publicavel: true },
+  { key: 'mensagens', label: 'Mensagens', icon: 'forum', segment: 'mensagens', publicavel: false },
 ]
 
-const activeTabLabel = computed(() => {
-  const found = tabsList.find(t => t.key === props.activeTab)
-  return found ? found.label : props.activeTab
-})
+const activeTabObj = computed(() => tabsList.find(t => t.key === props.activeTab))
+const activeTabLabel = computed(() => activeTabObj.value ? activeTabObj.value.label : props.activeTab)
+const abaEhPublicavel = computed(() => activeTabObj.value ? activeTabObj.value.publicavel !== false : true)
 
 const isTabPublica = computed(() => {
   return !!visibilidade.value[props.activeTab]

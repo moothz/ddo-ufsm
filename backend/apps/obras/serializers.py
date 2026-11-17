@@ -557,3 +557,43 @@ class DocumentoObraSerializer(serializers.ModelSerializer):
             return obj.arquivo.url
         return None
 
+
+class MensagemObraSerializer(serializers.ModelSerializer):
+    autor_nome = serializers.CharField(source='autor.nome', read_only=True)
+    autor_tipo = serializers.CharField(source='autor.tipo', read_only=True)
+    autor_cargo = serializers.SerializerMethodField()
+    canal_display = serializers.CharField(source='get_canal_display', read_only=True)
+
+    class Meta:
+        from .models import MensagemObra
+        model = MensagemObra
+        fields = [
+            'id',
+            'obra',
+            'canal',
+            'canal_display',
+            'autor',
+            'autor_nome',
+            'autor_tipo',
+            'autor_cargo',
+            'texto',
+            'criado_em',
+            'atualizado_em',
+        ]
+        read_only_fields = ['id', 'autor', 'criado_em', 'atualizado_em']
+
+    def get_autor_cargo(self, obj):
+        if obj.autor_id and obj.autor.tipo == 'engenheiro' and hasattr(obj.autor, 'engenheiro'):
+            return obj.autor.engenheiro.cargo or 'Fiscal'
+        if obj.autor_id and obj.autor.tipo == 'proinfra':
+            return 'PROINFRA'
+        if obj.autor_id and obj.autor.tipo == 'empresa':
+            return obj.autor.cargo or 'Empresa'
+        return ''
+
+    def validate_texto(self, value):
+        texto = str(value or '').strip()
+        if not texto:
+            raise serializers.ValidationError('A mensagem não pode estar vazia.')
+        return texto
+

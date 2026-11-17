@@ -63,6 +63,7 @@ const routes = [
       { path: 'obras/:id/vistorias', component: () => import('pages/VistoriasList.vue') },
       { path: 'obras/:id/vistorias/nova', component: () => import('pages/VistoriaForm.vue') },
       { path: 'obras/:id/documentos', component: () => import('pages/DocumentosObra.vue') },
+      { path: 'obras/:id/mensagens', component: () => import('pages/MensagensObraPage.vue') },
       { path: 'engenheiros', component: () => import('pages/admin/EngenheirosList.vue') },
       { path: 'engenheiros/novo', component: () => import('pages/admin/EngenheirosForm.vue') },
       { path: 'engenheiros/:id/editar', component: () => import('pages/admin/EngenheirosForm.vue') },
@@ -92,6 +93,7 @@ const routes = [
       { path: 'obras/:id/vistorias', component: () => import('pages/VistoriasList.vue') },
       { path: 'obras/:id/vistorias/nova', component: () => import('pages/VistoriaForm.vue') },
       { path: 'obras/:id/documentos', component: () => import('pages/DocumentosObra.vue') },
+      { path: 'obras/:id/mensagens', component: () => import('pages/MensagensObraPage.vue') },
       { path: 'auditoria', component: () => import('pages/AuditoriaPage.vue') },
     ]
   },
@@ -117,6 +119,7 @@ const routes = [
       { path: 'obras/:id/medicoes/:medicaoId/editar', component: () => import('pages/MedicaoForm.vue') },
       { path: 'obras/:id/vistorias', component: () => import('pages/VistoriasList.vue') },
       { path: 'obras/:id/documentos', component: () => import('pages/DocumentosObra.vue') },
+      { path: 'obras/:id/mensagens', component: () => import('pages/MensagensObraPage.vue') },
       { path: 'diarios/publicar', component: () => import('pages/empresa/DiarioPublicar.vue') },
       { path: 'colaboradores', component: () => import('pages/ColaboradoresList.vue') },
       { path: 'equipe', component: () => import('pages/empresa/EquipePage.vue') },

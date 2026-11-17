@@ -17,7 +17,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.accounts.permissions import IsProinfra, IsEngenheiroVinculado, IsEmpresaVinculada
 from apps.accounts.models import Engenheiro
-from .models import Obra, PastaDocumento, DocumentoObra
+from .models import Obra, PastaDocumento, DocumentoObra, MensagemObra
 from .serializers import (
     ObraSerializer,
     ObraListSerializer,
@@ -26,6 +26,7 @@ from .serializers import (
     EngenheiroSimplesSerializer,
     PastaDocumentoSerializer,
     DocumentoObraSerializer,
+    MensagemObraSerializer,
 )
 
 
@@ -109,6 +110,7 @@ class ObraViewSet(viewsets.ModelViewSet):
         DocumentoObra.objects.filter(obra=instance).delete()
         PastaDocumento.objects.filter(obra=instance).update(pasta_pai=None)
         PastaDocumento.objects.filter(obra=instance).delete()
+        MensagemObra.objects.filter(obra=instance).delete()
 
         instance.colaboradores_alocados.clear()
         instance.engenheiros.clear()
@@ -936,4 +938,100 @@ def _gerar_zip_documentos_obra(obra, apenas_publicos=False, pasta_raiz=None):
 
     buffer.seek(0)
     return buffer
+
+
+class MensagemObraViewSet(viewsets.ModelViewSet):
+    """
+    API de Mensagens e Avisos (Chat) da Obra com dois canais:
+    - 'fiscais': Exclusivo para Engenheiros Fiscais e PROINFRA.
+    - 'empresa': Comunicação entre Fiscais/PROINFRA e Empresa Contratada.
+    """
+    serializer_class = MensagemObraSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    pagination_class = None
+
+    def get_queryset(self):
+        user = self.request.user
+        qs = MensagemObra.objects.select_related('obra', 'autor', 'autor__engenheiro').all()
+
+        canal = self.request.query_params.get('canal')
+        if user.tipo == 'empresa':
+            if canal == MensagemObra.CANAL_FISCAIS:
+                raise PermissionDenied('A empresa não possui acesso ao canal interno dos fiscais.')
+            if not hasattr(user, 'empresa'):
+                return MensagemObra.objects.none()
+            qs = qs.filter(obra__empresa=user.empresa, canal=MensagemObra.CANAL_EMPRESA)
+        elif user.tipo == 'engenheiro':
+            if canal in [MensagemObra.CANAL_FISCAIS, MensagemObra.CANAL_EMPRESA]:
+                qs = qs.filter(canal=canal)
+        elif user.tipo == 'proinfra' or user.is_superuser:
+            if canal in [MensagemObra.CANAL_FISCAIS, MensagemObra.CANAL_EMPRESA]:
+                qs = qs.filter(canal=canal)
+        else:
+            return MensagemObra.objects.none()
+
+        obra_param = self.request.query_params.get('obra') or self.request.query_params.get('obra_id')
+        if obra_param:
+            if str(obra_param).isdigit():
+                qs = qs.filter(obra_id=int(obra_param))
+            else:
+                qs = qs.filter(obra__id_obra=obra_param)
+
+        return qs.order_by('criado_em', 'id')
+
+    def perform_create(self, serializer):
+        user = self.request.user
+        obra = serializer.validated_data.get('obra')
+        canal = serializer.validated_data.get('canal', MensagemObra.CANAL_EMPRESA)
+
+        if user.tipo == 'empresa':
+            if not hasattr(user, 'empresa') or obra.empresa_id != user.empresa.id:
+                raise PermissionDenied('A sua empresa não está vinculada a esta obra.')
+            if canal != MensagemObra.CANAL_EMPRESA:
+                raise PermissionDenied('Empresas só podem enviar mensagens no canal Fiscais e Empresa.')
+        elif user.tipo == 'engenheiro':
+            eh_vinculado = hasattr(user, 'engenheiro') and (
+                obra.engenheiros.filter(id=user.engenheiro.id).exists()
+                or obra.gestor_contrato_id == user.engenheiro.id
+            )
+            if not eh_vinculado:
+                raise PermissionDenied('Apenas engenheiros fiscais vinculados ou PROINFRA podem enviar mensagens nesta obra.')
+        elif user.tipo != 'proinfra' and not user.is_superuser:
+            raise PermissionDenied('Permissão negada.')
+
+        msg = serializer.save(autor=user)
+
+        # Notificações in-app para participantes do canal
+        try:
+            from apps.notificacoes.services import criar_notificacao
+            destinatarios = []
+            for eng in obra.engenheiros.select_related('usuario').all():
+                if eng.usuario and eng.usuario_id != user.id:
+                    destinatarios.append((eng.usuario, f"/engenheiro/obras/{obra.id}/mensagens"))
+            if obra.gestor_contrato and obra.gestor_contrato.usuario and obra.gestor_contrato.usuario_id != user.id:
+                destinatarios.append((obra.gestor_contrato.usuario, f"/engenheiro/obras/{obra.id}/mensagens"))
+            if canal == MensagemObra.CANAL_EMPRESA and obra.empresa and obra.empresa.usuario and obra.empresa.usuario_id != user.id:
+                destinatarios.append((obra.empresa.usuario, f"/empresa/obras/{obra.id}/mensagens"))
+
+            vistos = set()
+            canal_label = 'Somente Fiscais' if canal == MensagemObra.CANAL_FISCAIS else 'Fiscais e Empresa'
+            for dest, link in destinatarios:
+                if dest.id not in vistos:
+                    vistos.add(dest.id)
+                    criar_notificacao(
+                        destinatario=dest,
+                        tipo='outro',
+                        titulo=f"Nova Mensagem ({canal_label}) - Obra {obra.id_obra}",
+                        mensagem=f"{user.nome}: {msg.texto[:120]}",
+                        link=link,
+                        enviar_email=False,
+                    )
+        except Exception:
+            pass
+
+    def perform_destroy(self, instance):
+        user = self.request.user
+        if user.tipo != 'proinfra' and not user.is_superuser and instance.autor_id != user.id:
+            raise PermissionDenied('Você só pode excluir suas próprias mensagens.')
+        instance.delete()
 

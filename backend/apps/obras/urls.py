@@ -1,6 +1,6 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
-from .views import ObraViewSet, PastaDocumentoViewSet, DocumentoObraViewSet
+from .views import ObraViewSet, PastaDocumentoViewSet, DocumentoObraViewSet, MensagemObraViewSet
 from .publico_views import (
     PublicoObraListView,
     PublicoObraDetailView,
@@ -13,6 +13,7 @@ router = DefaultRouter()
 router.register(r'obras', ObraViewSet, basename='obra')
 router.register(r'pastas-documento', PastaDocumentoViewSet, basename='pasta-documento')
 router.register(r'documentos-obra', DocumentoObraViewSet, basename='documento-obra')
+router.register(r'mensagens-obra', MensagemObraViewSet, basename='mensagem-obra')
 
 urlpatterns = [
     path('publico/obras/', PublicoObraListView.as_view(), name='publico-obras-list'),
