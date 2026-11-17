@@ -1,0 +1,14 @@
+{% extends "notificacoes/emails/base_email.html" %}
+
+{% block content %}
+<h3 style="color: #ffffff; background: #dc3545; padding: 8px 14px; border-radius: 4px; display: inline-block; margin-top: 0;">
+  🚨 Alerta Urgente: Problema Reportado em Obra
+</h3>
+<p>Olá, {{ usuario.nome }}.</p>
+<p style="white-space: pre-wrap; background: #fff5f5; border-left: 4px solid #dc3545; padding: 12px; border-radius: 4px;">{{ mensagem }}</p>
+{% if link %}
+<p style="text-align: center;">
+  <a href="http://{{ host }}{{ link }}" class="btn" style="background-color: #dc3545;">Ver Ocorrência no Sistema</a>
+</p>
+{% endif %}
+{% endblock %}

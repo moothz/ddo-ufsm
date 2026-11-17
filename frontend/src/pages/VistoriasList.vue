@@ -15,6 +15,15 @@
       <div class="row items-center q-gutter-sm">
         <q-btn
           v-if="podeCadastrarVistoria"
+          color="negative"
+          icon="report_problem"
+          label="Reportar problema em obra"
+          unelevated
+          no-caps
+          @click="abrirModalProblema"
+        />
+        <q-btn
+          v-if="podeCadastrarVistoria"
           color="primary"
           icon="add"
           label="Nova Vistoria"
@@ -34,6 +43,30 @@
     </div>
 
     <ObraTabNav :obra-id="obraId" active-tab="vistorias" :obra-data="obra" />
+
+    <!-- Problemas Urgentes Reportados em Obra -->
+    <q-card v-if="problemasObra.length > 0" class="card-rounded shadow-1 q-mb-lg border-left-problema">
+      <q-card-section class="row items-center justify-between q-py-sm bg-red-1">
+        <div class="row items-center q-gutter-sm text-negative text-weight-bold">
+          <q-icon name="report_problem" size="22px" />
+          <span>Problemas Reportados em Obra ({{ problemasObra.length }})</span>
+        </div>
+      </q-card-section>
+      <q-separator />
+      <q-list separator>
+        <q-item v-for="prob in problemasObra" :key="prob.id" class="q-py-sm">
+          <q-item-section>
+            <div class="row items-center justify-between q-mb-xs">
+              <span class="text-caption text-weight-bold text-negative">
+                Reportado por {{ prob.reportado_por_nome }}
+              </span>
+              <span class="text-caption text-grey-6">{{ formatDataHora(prob.criado_em) }}</span>
+            </div>
+            <div class="text-body2 text-grey-9" style="white-space: pre-wrap;">{{ prob.descricao }}</div>
+          </q-item-section>
+        </q-item>
+      </q-list>
+    </q-card>
 
     <!-- Lista / Timeline de Vistorias -->
     <div v-if="loading" class="text-center q-py-xl">
@@ -466,6 +499,52 @@
         </q-card-section>
       </q-card>
     </q-dialog>
+
+    <!-- Modal Reportar Problema em Obra -->
+    <q-dialog v-model="modalProblemaAberto">
+      <q-card style="min-width: 460px; max-width: 640px;" class="card-rounded">
+        <q-card-section class="row items-center justify-between q-pb-none">
+          <div class="text-h6 text-negative text-weight-bold row items-center q-gutter-sm">
+            <q-icon name="report_problem" />
+            <span>Reportar Problema em Obra</span>
+          </div>
+          <q-btn icon="close" flat round dense v-close-popup />
+        </q-card-section>
+
+        <q-card-section class="q-gutter-y-md">
+          <q-banner class="bg-red-1 text-negative card-rounded" dense>
+            <template v-slot:avatar><q-icon name="email" color="negative" /></template>
+            <div class="text-caption">
+              Esta ocorrência será registrada com prioridade e <strong>encaminhada imediatamente por e-mail</strong> para a empresa contratada e para todos os fiscais cadastrados na obra.
+            </div>
+          </q-banner>
+
+          <q-input
+            v-model="problemaDescricao"
+            type="textarea"
+            rows="5"
+            outlined
+            autofocus
+            label="Descrição do problema / ocorrência *"
+            placeholder="Descreva livremente o problema observado em obra, riscos ou providências urgentes necessárias..."
+          />
+
+          <div class="row justify-end q-gutter-sm">
+            <q-btn flat label="Cancelar" color="grey-7" v-close-popup no-caps />
+            <q-btn
+              color="negative"
+              icon="send"
+              label="Registrar e Enviar Alerta"
+              unelevated
+              no-caps
+              :loading="enviandoProblema"
+              :disable="!problemaDescricao.trim()"
+              @click="enviarProblemaObra"
+            />
+          </div>
+        </q-card-section>
+      </q-card>
+    </q-dialog>
   </q-page>
 </template>
 
@@ -502,6 +581,11 @@ const medicoesSemVistoria = ref([])
 const medicaoParaVincularId = ref(null)
 const carregandoMedicoesSemVistoria = ref(false)
 const vinculandoMedicao = ref(false)
+
+const problemasObra = ref([])
+const modalProblemaAberto = ref(false)
+const problemaDescricao = ref('')
+const enviandoProblema = ref(false)
 
 const podeCadastrarVistoria = computed(() => {
   if (authStore.isProinfra) return true
@@ -736,15 +820,59 @@ function formatDataHora(dataStr) {
   return d.toLocaleString('pt-BR')
 }
 
+async function carregarProblemasObra() {
+  if (!obraId.value) return
+  try {
+    const res = await apiService.getProblemasObra({ obra: obraId.value })
+    problemasObra.value = res.data.results || res.data || []
+  } catch {
+    problemasObra.value = []
+  }
+}
+
+function abrirModalProblema() {
+  problemaDescricao.value = ''
+  modalProblemaAberto.value = true
+}
+
+async function enviarProblemaObra() {
+  const texto = problemaDescricao.value.trim()
+  if (!texto || !obra.value?.id) return
+  enviandoProblema.value = true
+  try {
+    const res = await apiService.reportarProblemaObra({
+      obra: obra.value.id,
+      descricao: texto,
+    })
+    $q.notify({
+      type: 'positive',
+      message: res.data?.mensagem || 'Problema reportado e e-mails enviados com sucesso!',
+    })
+    modalProblemaAberto.value = false
+    await carregarProblemasObra()
+  } catch (e) {
+    $q.notify({
+      type: 'negative',
+      message: e.response?.data?.erro || e.response?.data?.detail || 'Erro ao reportar problema.',
+    })
+  } finally {
+    enviandoProblema.value = false
+  }
+}
+
 onMounted(async () => {
   await carregarObra()
-  await carregarVistorias()
+  await Promise.all([carregarVistorias(), carregarProblemasObra()])
 })
 </script>
 
 <style scoped>
 .border-left-pre-medicao {
   border-left: 5px solid #3f51b5;
+}
+
+.border-left-problema {
+  border-left: 5px solid #dc3545;
 }
 
 .foto-thumb:hover {

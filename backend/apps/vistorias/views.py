@@ -16,8 +16,9 @@ from apps.accounts.permissions import (
 from apps.medicoes.models import Medicao
 from apps.medicoes.services import vincular_vistoria_medicao, validar_usuario_fiscal_obra
 from apps.notificacoes.services import criar_notificacao
-from .models import Vistoria, ParecerVistoria, FotoVistoria
-from .serializers import VistoriaSerializer, ParecerVistoriaSerializer, FotoVistoriaSerializer
+from apps.obras.models import Obra
+from .models import Vistoria, ParecerVistoria, FotoVistoria, ProblemaObra
+from .serializers import VistoriaSerializer, ParecerVistoriaSerializer, FotoVistoriaSerializer, ProblemaObraSerializer
 
 
 class VistoriaViewSet(viewsets.ModelViewSet):
@@ -419,3 +420,94 @@ class VistoriaViewSet(viewsets.ModelViewSet):
             'mensagem': mensagem,
             'vistoria': serializer.data
         }, status=status.HTTP_200_OK)
+
+    @action(detail=False, methods=['get'], url_path='problemas')
+    def problemas(self, request):
+        """Lista os problemas urgentes reportados para uma obra."""
+        user = request.user
+        qs = ProblemaObra.objects.select_related('obra', 'reportado_por').all()
+
+        if user.tipo == 'empresa' and hasattr(user, 'empresa'):
+            qs = qs.filter(obra__empresa=user.empresa)
+
+        obra_param = request.query_params.get('obra') or request.query_params.get('obra_id')
+        if obra_param:
+            if str(obra_param).isdigit():
+                qs = qs.filter(obra_id=int(obra_param))
+            else:
+                qs = qs.filter(obra__id_obra=obra_param)
+
+        serializer = ProblemaObraSerializer(qs, many=True)
+        return Response(serializer.data)
+
+    @action(detail=False, methods=['post'], url_path='reportar-problema')
+    def reportar_problema(self, request):
+        """
+        Registra um problema urgente na obra e dispara notificação + e-mail imediato
+        para a empresa contratada e todos os fiscais cadastrados na obra.
+        """
+        user = request.user
+        obra_id = request.data.get('obra')
+        descricao = str(request.data.get('descricao') or '').strip()
+
+        if not obra_id:
+            return Response({'erro': 'Informe a obra.'}, status=status.HTTP_400_BAD_REQUEST)
+        if not descricao:
+            return Response({'erro': 'Descreva o problema ocorrido na obra.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        obra = get_object_or_404(Obra.objects.select_related('empresa__usuario', 'gestor_contrato__usuario').prefetch_related('engenheiros__usuario'), pk=obra_id)
+        validar_usuario_fiscal_obra(user, obra)
+
+        problema = ProblemaObra.objects.create(
+            obra=obra,
+            reportado_por=user,
+            descricao=descricao,
+        )
+
+        titulo = f"URGENTE: Problema reportado na Obra {obra.id_obra}"
+        mensagem = (
+            f"Obra: [{obra.id_obra}] {obra.nome or obra.objeto_contratado[:60]}\n"
+            f"Reportado por: {user.nome}\n\n"
+            f"Relato da ocorrência:\n{descricao}"
+        )
+
+        notificados_ids = set()
+
+        # Notifica e envia e-mail para a empresa (e seus e-mails adicionais)
+        if obra.empresa and obra.empresa.usuario:
+            criar_notificacao(
+                destinatario=obra.empresa.usuario,
+                tipo='problema_obra',
+                titulo=titulo,
+                mensagem=mensagem,
+                link=f"/empresa/obras/{obra.id}/vistorias",
+                enviar_email=True,
+            )
+            notificados_ids.add(obra.empresa.usuario.id)
+
+        # Notifica e envia e-mail para todos os fiscais vinculados à obra
+        fiscais_usuarios = [eng.usuario for eng in obra.engenheiros.all() if eng.usuario and eng.usuario.ativo]
+        if obra.gestor_contrato and obra.gestor_contrato.usuario and obra.gestor_contrato.usuario.ativo:
+            fiscais_usuarios.append(obra.gestor_contrato.usuario)
+
+        for dest_user in fiscais_usuarios:
+            if dest_user.id not in notificados_ids:
+                notificados_ids.add(dest_user.id)
+                criar_notificacao(
+                    destinatario=dest_user,
+                    tipo='problema_obra',
+                    titulo=titulo,
+                    mensagem=mensagem,
+                    link=f"/engenheiro/obras/{obra.id}/vistorias",
+                    enviar_email=True,
+                )
+
+        serializer = ProblemaObraSerializer(problema)
+        return Response(
+            {
+                'mensagem': 'Problema reportado com sucesso! Notificações urgentes enviadas à empresa e aos fiscais da obra.',
+                'problema': serializer.data,
+                'destinatarios_notificados': len(notificados_ids),
+            },
+            status=status.HTTP_201_CREATED,
+        )

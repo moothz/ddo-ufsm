@@ -193,3 +193,37 @@ class FotoVistoria(models.Model):
 
     def __str__(self):
         return f"Foto #{self.id} (Vistoria #{self.vistoria_id}) - {self.legenda or self.arquivo.name}"
+
+
+class ProblemaObra(models.Model):
+    obra = models.ForeignKey(
+        'obras.Obra',
+        on_delete=models.CASCADE,
+        related_name='problemas_reportados',
+        verbose_name='Obra'
+    )
+    reportado_por = models.ForeignKey(
+        'accounts.Usuario',
+        on_delete=models.PROTECT,
+        related_name='problemas_obra_reportados',
+        verbose_name='Reportado por'
+    )
+    descricao = models.TextField(
+        verbose_name='Descrição do Problema'
+    )
+    criado_em = models.DateTimeField(
+        auto_now_add=True,
+        verbose_name='Data do Registro'
+    )
+    atualizado_em = models.DateTimeField(
+        auto_now=True,
+        verbose_name='Atualizado em'
+    )
+
+    class Meta:
+        verbose_name = 'Problema Reportado em Obra'
+        verbose_name_plural = 'Problemas Reportados em Obra'
+        ordering = ['-criado_em']
+
+    def __str__(self):
+        return f"Problema #{self.id} - Obra {self.obra.id_obra}"

@@ -1,6 +1,6 @@
 import json
 from rest_framework import serializers
-from .models import Vistoria, ParecerVistoria, FotoVistoria
+from .models import Vistoria, ParecerVistoria, FotoVistoria, ProblemaObra
 
 
 class FotoVistoriaSerializer(serializers.ModelSerializer):
@@ -180,3 +180,24 @@ class VistoriaSerializer(serializers.ModelSerializer):
             obj.status == Vistoria.STATUS_CONCLUIDA and
             getattr(obj, 'medicao_vinculada', None) is None
         )
+
+
+class ProblemaObraSerializer(serializers.ModelSerializer):
+    obra_id_formatado = serializers.CharField(source='obra.id_obra', read_only=True)
+    reportado_por_nome = serializers.CharField(source='reportado_por.nome', read_only=True)
+    reportado_por_tipo = serializers.CharField(source='reportado_por.tipo', read_only=True)
+
+    class Meta:
+        model = ProblemaObra
+        fields = [
+            'id',
+            'obra',
+            'obra_id_formatado',
+            'reportado_por',
+            'reportado_por_nome',
+            'reportado_por_tipo',
+            'descricao',
+            'criado_em',
+            'atualizado_em',
+        ]
+        read_only_fields = ['id', 'reportado_por', 'criado_em', 'atualizado_em']

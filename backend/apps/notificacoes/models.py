@@ -10,6 +10,7 @@ class Notificacao(models.Model):
     TIPO_MEDICAO_RETORNADA = 'medicao_retornada'
     TIPO_NOVA_VISTORIA = 'nova_vistoria'
     TIPO_ALERTA_DIARIO = 'alerta_diario'
+    TIPO_PROBLEMA_OBRA = 'problema_obra'
     TIPO_OUTRO = 'outro'
 
     TIPO_CHOICES = [
@@ -21,6 +22,7 @@ class Notificacao(models.Model):
         (TIPO_MEDICAO_RETORNADA, 'Medição Retornada com Apontamentos'),
         (TIPO_NOVA_VISTORIA, 'Nova Vistoria Registrada'),
         (TIPO_ALERTA_DIARIO, 'Alerta de Diário Atrasado'),
+        (TIPO_PROBLEMA_OBRA, 'Problema Reportado em Obra'),
         (TIPO_OUTRO, 'Notificação Geral'),
     ]
 

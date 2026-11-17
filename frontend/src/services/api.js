@@ -293,6 +293,12 @@ export default {
   vincularMedicaoVistoria(vistoriaId, medicaoId) {
     return api.post(`/api/v1/vistorias/${vistoriaId}/vincular-medicao/`, { medicao_id: medicaoId })
   },
+  getProblemasObra(params) {
+    return api.get('/api/v1/vistorias/problemas/', { params })
+  },
+  reportarProblemaObra(data) {
+    return api.post('/api/v1/vistorias/reportar-problema/', data)
+  },
 
   // Pastas e Documentos da Obra
   getPastasDocumento(params) {

@@ -210,6 +210,7 @@ function getNotifIcon(tipo) {
     medicao_retornada: 'report_problem',
     nova_vistoria: 'engineering',
     alerta_diario: 'warning',
+    problema_obra: 'report_problem',
   }
   return map[tipo] || 'notifications'
 }
@@ -218,6 +219,7 @@ function getAvatarBg(tipo) {
   const map = {
     medicao_aprovada: 'green-1',
     medicao_retornada: 'red-1',
+    problema_obra: 'red-1',
     alerta_diario: 'amber-1',
     nova_vistoria: 'blue-1',
   }
@@ -228,6 +230,7 @@ function getAvatarColor(tipo) {
   const map = {
     medicao_aprovada: 'accent',
     medicao_retornada: 'negative',
+    problema_obra: 'negative',
     alerta_diario: 'warning',
     nova_vistoria: 'primary',
   }

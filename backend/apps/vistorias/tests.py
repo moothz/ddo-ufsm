@@ -104,3 +104,74 @@ class VistoriaFotosPrivacidadeTests(APITestCase):
         res_pub2 = self.client.get(f'/api/v1/publico/obras/{self.obra.id}/fotos/')
         self.assertEqual(res_pub2.status_code, status.HTTP_200_OK)
         self.assertEqual(len(res_pub2.data), 1)
+
+    def test_reportar_problema_obra_envia_notificacoes_e_emails(self):
+        from unittest.mock import patch
+        from django.core import mail
+        from django.test import override_settings
+        from apps.notificacoes.models import Notificacao
+        from apps.notificacoes.tasks import enviar_email_notificacao
+
+        self.eng_user.email = 'fiscal1@ufsm.br'
+        self.eng_user.save()
+        self.emp_user.email = 'empresa@obra.com'
+        self.emp_user.save()
+        self.empresa.emails_adicionais = ['eng@obra.com']
+        self.empresa.save()
+
+        # Segundo fiscal vinculado à obra
+        eng2_user = Usuario.objects.create_user(
+            username='5553333',
+            password='Password123!',
+            email='fiscal2@ufsm.br',
+            nome='Fiscal Dois',
+            tipo='engenheiro',
+        )
+        eng2 = Engenheiro.objects.create(usuario=eng2_user, siape='5553333')
+        self.obra.engenheiros.add(eng2)
+
+        # Empresa e fiscal não vinculado não podem reportar problema nesta endpoint
+        self.client.force_authenticate(user=self.emp_user)
+        res_emp = self.client.post('/api/v1/vistorias/reportar-problema/', {
+            'obra': self.obra.id,
+            'descricao': 'Tentativa empresa',
+        }, format='json')
+        self.assertEqual(res_emp.status_code, status.HTTP_403_FORBIDDEN)
+
+        self.client.force_authenticate(user=self.eng_outro_user)
+        res_outro = self.client.post('/api/v1/vistorias/reportar-problema/', {
+            'obra': self.obra.id,
+            'descricao': 'Tentativa não vinculado',
+        }, format='json')
+        self.assertEqual(res_outro.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Fiscal vinculado reporta problema urgente e dispara e-mails para empresa + fiscais
+        self.client.force_authenticate(user=self.eng_user)
+        with override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend'):
+            mail.outbox.clear()
+            with patch(
+                'apps.notificacoes.services.enviar_email_notificacao.delay',
+                side_effect=lambda *args, **kwargs: enviar_email_notificacao(*args, **kwargs),
+            ):
+                res_ok = self.client.post('/api/v1/vistorias/reportar-problema/', {
+                    'obra': self.obra.id,
+                    'descricao': 'Infiltração grave detectada na laje de cobertura.',
+                }, format='json')
+
+        self.assertEqual(res_ok.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(res_ok.data['destinatarios_notificados'], 3)
+        self.assertEqual(Notificacao.objects.filter(tipo='problema_obra').count(), 3)
+
+        todos_destinatarios_email = [addr for m in mail.outbox for addr in m.to]
+        self.assertIn('empresa@obra.com', todos_destinatarios_email)
+        self.assertIn('eng@obra.com', todos_destinatarios_email)
+        self.assertIn('fiscal1@ufsm.br', todos_destinatarios_email)
+        self.assertIn('fiscal2@ufsm.br', todos_destinatarios_email)
+
+        # Empresa vinculada pode listar os problemas reportados da sua obra
+        self.client.force_authenticate(user=self.emp_user)
+        res_list = self.client.get(f'/api/v1/vistorias/problemas/?obra={self.obra.id}')
+        self.assertEqual(res_list.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(res_list.data), 1)
+        self.assertIn('Infiltração grave', res_list.data[0]['descricao'])
+

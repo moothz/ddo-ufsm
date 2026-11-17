@@ -266,6 +266,7 @@ function getNotifIcon(tipo) {
     medicao_retornada: 'report_problem',
     nova_vistoria: 'engineering',
     alerta_diario: 'warning',
+    problema_obra: 'report_problem',
   }
   return map[tipo] || 'notifications'
 }
