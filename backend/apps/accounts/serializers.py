@@ -1,11 +1,66 @@
+import json
+import os
 import re
+from django.conf import settings
 from django.contrib.auth import get_user_model, authenticate
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.validators import validate_email
 from django.db import transaction
 from rest_framework import serializers
 from rest_framework_simplejwt.tokens import RefreshToken, TokenError
 from .models import Engenheiro, Empresa
 
 Usuario = get_user_model()
+
+
+def _parse_and_validate_emails(raw_value):
+    """Normaliza e valida uma lista de e-mails adicionais (aceita list, JSON string ou string separada por vírgula)."""
+    if raw_value is None or raw_value == '':
+        return []
+    if isinstance(raw_value, str):
+        stripped = raw_value.strip()
+        if not stripped:
+            return []
+        if stripped.startswith('['):
+            try:
+                parsed = json.loads(stripped)
+            except (ValueError, TypeError):
+                raise serializers.ValidationError('Formato inválido para lista de e-mails adicionais.')
+        else:
+            parsed = [p.strip() for p in re.split(r'[,;\n]+', stripped) if p.strip()]
+    elif isinstance(raw_value, (list, tuple)):
+        parsed = list(raw_value)
+    else:
+        raise serializers.ValidationError('E-mails adicionais devem ser informados como uma lista.')
+
+    limpos = []
+    vistos = set()
+    for item in parsed:
+        email = str(item or '').strip()
+        if not email:
+            continue
+        try:
+            validate_email(email)
+        except DjangoValidationError:
+            raise serializers.ValidationError(f'E-mail adicional inválido: {email}')
+        if email.lower() not in vistos:
+            vistos.add(email.lower())
+            limpos.append(email)
+    return limpos
+
+
+def _validate_logo_file(file_obj):
+    if not file_obj:
+        return file_obj
+    max_mb = getattr(settings, 'MAX_UPLOAD_SIZE_MB', 50)
+    if file_obj.size > max_mb * 1024 * 1024:
+        raise serializers.ValidationError(f'A logo excede o tamanho máximo de {max_mb}MB.')
+    ext = os.path.splitext(getattr(file_obj, 'name', '') or '')[1].lower()
+    allowed_exts = {'.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg'}
+    content_type = getattr(file_obj, 'content_type', '') or ''
+    if ext not in allowed_exts and not content_type.startswith('image/'):
+        raise serializers.ValidationError('Envie uma imagem válida para a logo (PNG, JPG, WEBP, GIF ou SVG).')
+    return file_obj
 
 
 def to_title_case(name: str) -> str:
@@ -34,6 +89,8 @@ class UsuarioSerializer(serializers.ModelSerializer):
     engenheiro_id = serializers.SerializerMethodField()
     cnpj = serializers.SerializerMethodField()
     razao_social = serializers.SerializerMethodField()
+    logo_url = serializers.SerializerMethodField()
+    emails_adicionais = serializers.SerializerMethodField()
 
     class Meta:
         model = Usuario
@@ -49,6 +106,8 @@ class UsuarioSerializer(serializers.ModelSerializer):
             'engenheiro_id',
             'cnpj',
             'razao_social',
+            'logo_url',
+            'emails_adicionais',
             'notif_medicao_retornada',
             'notif_medicao_aprovada',
             'notif_nova_vistoria',
@@ -72,20 +131,47 @@ class UsuarioSerializer(serializers.ModelSerializer):
             return obj.engenheiro.id
         return None
 
+    def _get_empresa_obj(self, obj):
+        if obj.tipo != 'empresa':
+            return None
+        try:
+            return obj.empresa
+        except AttributeError:
+            return None
+
     def get_cnpj(self, obj):
-        if obj.tipo == 'empresa' and hasattr(obj, 'empresa'):
-            return obj.empresa.cnpj
-        return None
+        emp = self._get_empresa_obj(obj)
+        return emp.cnpj if emp else None
 
     def get_razao_social(self, obj):
-        if obj.tipo == 'empresa' and hasattr(obj, 'empresa'):
-            return obj.empresa.razao_social
+        emp = self._get_empresa_obj(obj)
+        return emp.razao_social if emp else None
+
+    def get_logo_url(self, obj):
+        emp = self._get_empresa_obj(obj)
+        if emp and emp.logo:
+            try:
+                request = self.context.get('request')
+                if request:
+                    return request.build_absolute_uri(emp.logo.url)
+                return emp.logo.url
+            except Exception:
+                return None
         return None
+
+    def get_emails_adicionais(self, obj):
+        emp = self._get_empresa_obj(obj)
+        if emp and isinstance(emp.emails_adicionais, list):
+            return emp.emails_adicionais
+        return []
 
 
 class UsuarioMeUpdateSerializer(serializers.ModelSerializer):
     senha_atual = serializers.CharField(write_only=True, required=False, allow_blank=True)
     nova_senha = serializers.CharField(write_only=True, required=False, allow_blank=True, min_length=6)
+    logo = serializers.FileField(write_only=True, required=False, allow_null=True)
+    remover_logo = serializers.BooleanField(write_only=True, required=False, default=False)
+    emails_adicionais = serializers.JSONField(write_only=True, required=False)
 
     class Meta:
         model = Usuario
@@ -94,6 +180,9 @@ class UsuarioMeUpdateSerializer(serializers.ModelSerializer):
             'email',
             'senha_atual',
             'nova_senha',
+            'logo',
+            'remover_logo',
+            'emails_adicionais',
             'notif_medicao_retornada',
             'notif_medicao_aprovada',
             'notif_nova_vistoria',
@@ -103,6 +192,12 @@ class UsuarioMeUpdateSerializer(serializers.ModelSerializer):
             'notif_nova_medicao',
             'notif_novo_diario',
         ]
+
+    def validate_logo(self, value):
+        return _validate_logo_file(value)
+
+    def validate_emails_adicionais(self, value):
+        return _parse_and_validate_emails(value)
 
     def validate(self, attrs):
         nova_senha = attrs.get('nova_senha')
@@ -119,11 +214,34 @@ class UsuarioMeUpdateSerializer(serializers.ModelSerializer):
     def update(self, instance, validated_data):
         senha_atual = validated_data.pop('senha_atual', None)
         nova_senha = validated_data.pop('nova_senha', None)
+        logo = validated_data.pop('logo', None)
+        remover_logo = validated_data.pop('remover_logo', False)
+        has_emails_adicionais = 'emails_adicionais' in validated_data
+        emails_adicionais = validated_data.pop('emails_adicionais', None)
 
         if nova_senha:
             instance.set_password(nova_senha)
 
-        return super().update(instance, validated_data)
+        user = super().update(instance, validated_data)
+
+        empresa = getattr(user, 'empresa_perfil', None)
+        if empresa:
+            update_fields = []
+            if remover_logo:
+                empresa.logo = None
+                update_fields.append('logo')
+            elif logo is not None:
+                empresa.logo = logo
+                update_fields.append('logo')
+
+            if has_emails_adicionais:
+                empresa.emails_adicionais = emails_adicionais or []
+                update_fields.append('emails_adicionais')
+
+            if update_fields:
+                empresa.save(update_fields=update_fields + ['atualizado_em'])
+
+        return user
 
 
 class CustomTokenObtainPairSerializer(serializers.Serializer):
@@ -154,7 +272,7 @@ class CustomTokenObtainPairSerializer(serializers.Serializer):
         return {
             'access': str(refresh.access_token),
             'refresh': str(refresh),
-            'user': UsuarioSerializer(user).data
+            'user': UsuarioSerializer(user, context={'request': request}).data
         }
 
 
@@ -299,6 +417,10 @@ class EmpresaSerializer(serializers.ModelSerializer):
     ativo = serializers.BooleanField(source='usuario.ativo', required=False, default=True)
     senha = serializers.CharField(write_only=True, required=False, allow_blank=True, min_length=6)
     usuario_id = serializers.IntegerField(source='usuario.id', read_only=True)
+    logo = serializers.FileField(required=False, allow_null=True)
+    logo_url = serializers.SerializerMethodField()
+    remover_logo = serializers.BooleanField(write_only=True, required=False, default=False)
+    emails_adicionais = serializers.JSONField(required=False, default=list)
 
     class Meta:
         model = Empresa
@@ -309,12 +431,33 @@ class EmpresaSerializer(serializers.ModelSerializer):
             'razao_social',
             'nome',
             'email',
+            'emails_adicionais',
+            'logo',
+            'logo_url',
+            'remover_logo',
             'ativo',
             'senha',
             'criado_em',
             'atualizado_em',
         ]
-        read_only_fields = ['id', 'usuario_id', 'criado_em', 'atualizado_em']
+        read_only_fields = ['id', 'usuario_id', 'logo_url', 'criado_em', 'atualizado_em']
+
+    def get_logo_url(self, obj):
+        if obj.logo:
+            try:
+                request = self.context.get('request')
+                if request:
+                    return request.build_absolute_uri(obj.logo.url)
+                return obj.logo.url
+            except Exception:
+                return None
+        return None
+
+    def validate_logo(self, value):
+        return _validate_logo_file(value)
+
+    def validate_emails_adicionais(self, value):
+        return _parse_and_validate_emails(value)
 
     def validate_cnpj(self, value):
         cnpj_clean = re.sub(r'\D', '', str(value))
@@ -354,6 +497,7 @@ class EmpresaSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         usuario_data = validated_data.pop('usuario', {})
         senha = validated_data.pop('senha', None)
+        validated_data.pop('remover_logo', None)
         cnpj = validated_data['cnpj']
         razao_social = validated_data.get('razao_social', '')
 
@@ -381,7 +525,7 @@ class EmpresaSerializer(serializers.ModelSerializer):
             empresa = Empresa.objects.create(usuario=usuario, **validated_data)
 
             # Disparar e-mail de boas-vindas se houver e-mail cadastrado
-            if usuario.email:
+            if empresa.get_emails_notificacao():
                 try:
                     from apps.notificacoes.tasks import enviar_email_boas_vindas_empresa
                     enviar_email_boas_vindas_empresa.delay(empresa.id, senha_usada)
@@ -393,6 +537,7 @@ class EmpresaSerializer(serializers.ModelSerializer):
     def update(self, instance, validated_data):
         usuario_data = validated_data.pop('usuario', {})
         senha = validated_data.pop('senha', None)
+        remover_logo = validated_data.pop('remover_logo', False)
         cnpj = validated_data.get('cnpj', instance.cnpj)
 
         with transaction.atomic():
@@ -412,6 +557,12 @@ class EmpresaSerializer(serializers.ModelSerializer):
             instance.cnpj = cnpj
             if 'razao_social' in validated_data:
                 instance.razao_social = validated_data['razao_social']
+            if 'emails_adicionais' in validated_data:
+                instance.emails_adicionais = validated_data['emails_adicionais']
+            if remover_logo:
+                instance.logo = None
+            elif 'logo' in validated_data and validated_data['logo'] is not None:
+                instance.logo = validated_data['logo']
             instance.save()
             return instance
 

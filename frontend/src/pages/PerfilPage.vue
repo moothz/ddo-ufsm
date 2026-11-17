@@ -74,6 +74,114 @@
           </q-card-section>
         </q-card>
 
+        <!-- Identidade Visual (Logo) e E-mails Adicionais da Empresa -->
+        <q-card v-if="authStore.isEmpresa" class="shadow-1 card-rounded q-mb-lg">
+          <q-card-section>
+            <div class="text-subtitle1 text-weight-bold text-primary row items-center q-gutter-sm">
+              <q-icon name="image" size="22px" />
+              <span>Identidade Visual e E-mails da Empresa</span>
+            </div>
+            <div class="text-caption text-grey-6">
+              A logo cadastrada será exibida nos PDFs de Medições e Diários de Obra; os e-mails adicionais também receberão notificações.
+            </div>
+          </q-card-section>
+
+          <q-separator />
+
+          <q-card-section class="q-gutter-md">
+            <!-- Preview e Upload de Logo -->
+            <div class="row items-center q-gutter-md">
+              <div
+                class="flex flex-center bg-grey-2 rounded-borders q-pa-xs"
+                style="width: 110px; height: 70px; border: 1px dashed #bdbdbd; overflow: hidden;"
+              >
+                <img
+                  v-if="logoPreviewAtual"
+                  :src="logoPreviewAtual"
+                  alt="Logo da Empresa"
+                  style="max-width: 100%; max-height: 100%; object-fit: contain;"
+                />
+                <q-icon v-else name="business" size="32px" color="grey-5" />
+              </div>
+              <div class="col">
+                <q-file
+                  v-model="logoArquivo"
+                  label="Logo da Empresa (PNG, JPG, SVG)"
+                  outlined
+                  dense
+                  clearable
+                  accept="image/*"
+                  @update:model-value="onSelecionarLogo"
+                >
+                  <template v-slot:prepend><q-icon name="upload" /></template>
+                </q-file>
+                <q-btn
+                  v-if="logoPreviewAtual"
+                  flat
+                  dense
+                  size="sm"
+                  color="negative"
+                  icon="delete"
+                  label="Remover logo atual"
+                  no-caps
+                  class="q-mt-xs"
+                  @click="removerLogoAtual"
+                />
+              </div>
+            </div>
+
+            <q-separator />
+
+            <!-- E-mails Adicionais para Notificações -->
+            <div>
+              <div class="text-caption text-weight-bold text-grey-8 q-mb-xs">
+                E-mails Adicionais para Notificações
+              </div>
+              <div class="row q-col-gutter-sm items-start">
+                <div class="col">
+                  <q-input
+                    v-model="novoEmailAdicional"
+                    type="email"
+                    outlined
+                    dense
+                    placeholder="Ex: engenharia@empresa.com.br"
+                    @keyup.enter.prevent="adicionarEmailAdicional"
+                  >
+                    <template v-slot:prepend><q-icon name="alternate_email" /></template>
+                  </q-input>
+                </div>
+                <div class="col-auto">
+                  <q-btn
+                    color="secondary"
+                    icon="add"
+                    label="Adicionar"
+                    unelevated
+                    no-caps
+                    @click="adicionarEmailAdicional"
+                  />
+                </div>
+              </div>
+              <div v-if="form.emails_adicionais.length > 0" class="row q-gutter-xs q-mt-sm">
+                <q-chip
+                  v-for="(em, idx) in form.emails_adicionais"
+                  :key="em"
+                  removable
+                  dense
+                  color="blue-1"
+                  text-color="primary"
+                  icon="email"
+                  @remove="removerEmailAdicional(idx)"
+                >
+                  {{ em }}
+                </q-chip>
+              </div>
+              <div v-else class="text-caption text-grey-6 q-mt-xs">
+                Nenhum e-mail adicional cadastrado além do e-mail principal.
+              </div>
+            </div>
+          </q-card-section>
+        </q-card>
+
         <q-card class="shadow-1 card-rounded">
           <q-card-section>
             <div class="text-subtitle1 text-weight-bold text-primary row items-center q-gutter-sm">
@@ -246,10 +354,16 @@ import { useQuasar } from 'quasar'
 const $q = useQuasar()
 const authStore = useAuthStore()
 const saving = ref(false)
+const logoArquivo = ref(null)
+const logoPreviewUrl = ref('')
+const logoUrlAtual = ref('')
+const removerLogoFlag = ref(false)
+const novoEmailAdicional = ref('')
 
 const form = reactive({
   nome: '',
   email: '',
+  emails_adicionais: [],
   senha_atual: '',
   nova_senha: '',
   confirmar_senha: '',
@@ -262,6 +376,52 @@ const form = reactive({
   notif_nova_medicao: true,
   notif_novo_diario: true,
 })
+
+const logoPreviewAtual = computed(() => {
+  if (removerLogoFlag.value) return ''
+  if (logoPreviewUrl.value) return logoPreviewUrl.value
+  return logoUrlAtual.value || ''
+})
+
+function onSelecionarLogo(file) {
+  if (logoPreviewUrl.value) {
+    URL.revokeObjectURL(logoPreviewUrl.value)
+    logoPreviewUrl.value = ''
+  }
+  if (file) {
+    removerLogoFlag.value = false
+    logoPreviewUrl.value = URL.createObjectURL(file)
+  }
+}
+
+function removerLogoAtual() {
+  logoArquivo.value = null
+  if (logoPreviewUrl.value) {
+    URL.revokeObjectURL(logoPreviewUrl.value)
+    logoPreviewUrl.value = ''
+  }
+  logoUrlAtual.value = ''
+  removerLogoFlag.value = true
+}
+
+function adicionarEmailAdicional() {
+  const email = novoEmailAdicional.value.trim()
+  if (!email) return
+  if (!/.+@.+\..+/.test(email)) {
+    $q.notify({ type: 'warning', message: 'Informe um endereço de e-mail válido.' })
+    return
+  }
+  if (form.emails_adicionais.some(e => e.toLowerCase() === email.toLowerCase())) {
+    $q.notify({ type: 'info', message: 'Este e-mail já foi adicionado.' })
+    return
+  }
+  form.emails_adicionais.push(email)
+  novoEmailAdicional.value = ''
+}
+
+function removerEmailAdicional(idx) {
+  form.emails_adicionais.splice(idx, 1)
+}
 
 const tipoLabel = computed(() => {
   if (authStore.isProinfra) return 'PROINFRA (Administrador)'
@@ -281,6 +441,9 @@ function popularFormulario(user) {
   if (!user) return
   form.nome = user.nome || ''
   form.email = user.email || ''
+  form.emails_adicionais = Array.isArray(user.emails_adicionais) ? [...user.emails_adicionais] : []
+  logoUrlAtual.value = user.logo_url || ''
+  removerLogoFlag.value = false
   form.senha_atual = ''
   form.nova_senha = ''
   form.confirmar_senha = ''
@@ -325,29 +488,60 @@ async function salvarPerfil() {
 
   saving.value = true
   try {
-    const payload = {
-      nome: form.nome,
-      email: form.email,
-      notif_medicao_retornada: form.notif_medicao_retornada,
-      notif_medicao_aprovada: form.notif_medicao_aprovada,
-      notif_nova_vistoria: form.notif_nova_vistoria,
-      notif_diario_visto: form.notif_diario_visto,
-      notif_diario_comentado: form.notif_diario_comentado,
-      notif_alerta_diario: form.notif_alerta_diario,
-      notif_nova_medicao: form.notif_nova_medicao,
-      notif_novo_diario: form.notif_novo_diario,
+    let payload
+    if (authStore.isEmpresa && (logoArquivo.value || removerLogoFlag.value)) {
+      payload = new FormData()
+      payload.append('nome', form.nome)
+      payload.append('email', form.email || '')
+      payload.append('emails_adicionais', JSON.stringify(form.emails_adicionais || []))
+      payload.append('notif_medicao_retornada', form.notif_medicao_retornada)
+      payload.append('notif_medicao_aprovada', form.notif_medicao_aprovada)
+      payload.append('notif_nova_vistoria', form.notif_nova_vistoria)
+      payload.append('notif_diario_visto', form.notif_diario_visto)
+      payload.append('notif_diario_comentado', form.notif_diario_comentado)
+      payload.append('notif_alerta_diario', form.notif_alerta_diario)
+      payload.append('notif_nova_medicao', form.notif_nova_medicao)
+      payload.append('notif_novo_diario', form.notif_novo_diario)
+      if (form.nova_senha) {
+        payload.append('senha_atual', form.senha_atual)
+        payload.append('nova_senha', form.nova_senha)
+      }
+      if (removerLogoFlag.value) {
+        payload.append('remover_logo', 'true')
+      } else if (logoArquivo.value) {
+        payload.append('logo', logoArquivo.value)
+      }
+    } else {
+      payload = {
+        nome: form.nome,
+        email: form.email,
+        notif_medicao_retornada: form.notif_medicao_retornada,
+        notif_medicao_aprovada: form.notif_medicao_aprovada,
+        notif_nova_vistoria: form.notif_nova_vistoria,
+        notif_diario_visto: form.notif_diario_visto,
+        notif_diario_comentado: form.notif_diario_comentado,
+        notif_alerta_diario: form.notif_alerta_diario,
+        notif_nova_medicao: form.notif_nova_medicao,
+        notif_novo_diario: form.notif_novo_diario,
+      }
+
+      if (authStore.isEmpresa) {
+        payload.emails_adicionais = form.emails_adicionais
+      }
+
+      if (form.nova_senha) {
+        payload.senha_atual = form.senha_atual
+        payload.nova_senha = form.nova_senha
+      }
     }
 
-    if (form.nova_senha) {
-      payload.senha_atual = form.senha_atual
-      payload.nova_senha = form.nova_senha
+    const updatedUser = await authStore.updateProfile(payload)
+    logoArquivo.value = null
+    if (logoPreviewUrl.value) {
+      URL.revokeObjectURL(logoPreviewUrl.value)
+      logoPreviewUrl.value = ''
     }
-
-    await authStore.updateProfile(payload)
-
-    form.senha_atual = ''
-    form.nova_senha = ''
-    form.confirmar_senha = ''
+    popularFormulario(updatedUser)
 
     $q.notify({
       type: 'positive',

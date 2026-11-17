@@ -95,3 +95,39 @@ class RelatoriosPDFTests(APITestCase):
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertEqual(res['Content-Type'], 'application/pdf')
         self.assertTrue(res.content.startswith(b'%PDF'))
+
+    def test_logo_empresa_nos_relatorios_diario_e_medicoes(self):
+        from apps.diarios.models import Diario
+        from apps.medicoes.models import Medicao
+        from apps.relatorios.utils import obter_imagem_base64
+
+        self.empresa.logo = SimpleUploadedFile(
+            'logo_empresa.jpg',
+            _criar_imagem_bytes(300, 120, color=(200, 50, 50)),
+            content_type='image/jpeg',
+        )
+        self.empresa.save()
+
+        logo_b64 = obter_imagem_base64(self.empresa.logo)
+        self.assertTrue(logo_b64.startswith('data:image/'))
+
+        html_base = render_to_string('relatorios/base_relatorio.html', {
+            'obra': self.obra,
+            'logo_ufsm_base64': obter_brasao_ufsm_base64(),
+            'logo_empresa_base64': logo_b64,
+            'data_emissao': '17/11/2026',
+        })
+        self.assertIn('alt="Logo da Empresa"', html_base)
+
+        Diario.objects.create(obra=self.obra, empresa=self.empresa, descricao='Diário com logo')
+        Medicao.objects.create(obra=self.obra, empresa=self.empresa)
+
+        self.client.force_authenticate(user=self.eng_user)
+        res_diario = self.client.get(f'/api/v1/obras/{self.obra.id}/relatorios/diario-obras/')
+        self.assertEqual(res_diario.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_diario['Content-Type'], 'application/pdf')
+
+        res_med = self.client.get(f'/api/v1/obras/{self.obra.id}/relatorios/medicoes/')
+        self.assertEqual(res_med.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_med['Content-Type'], 'application/pdf')
+

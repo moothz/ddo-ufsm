@@ -15,6 +15,11 @@ export default {
     return api.get('/api/auth/me/')
   },
   updateMe(data) {
+    if (data instanceof FormData) {
+      return api.patch('/api/auth/me/', data, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+    }
     return api.patch('/api/auth/me/', data)
   },
 
@@ -47,9 +52,19 @@ export default {
     return api.get(`/api/v1/empresas/${id}/`)
   },
   createEmpresa(data) {
+    if (data instanceof FormData) {
+      return api.post('/api/v1/empresas/', data, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+    }
     return api.post('/api/v1/empresas/', data)
   },
   updateEmpresa(id, data) {
+    if (data instanceof FormData) {
+      return api.patch(`/api/v1/empresas/${id}/`, data, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+    }
     return api.patch(`/api/v1/empresas/${id}/`, data)
   },
   deleteEmpresa(id) {
@@ -400,6 +415,9 @@ export default {
   },
   updateConfiguracoes(data) {
     return api.patch('/api/v1/configuracoes/', data)
+  },
+  testarEmailConfiguracoes(email) {
+    return api.post('/api/v1/configuracoes/testar-email/', { email })
   },
 
   // Equipe / Membros da Empresa (CPF)

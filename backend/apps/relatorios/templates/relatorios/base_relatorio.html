@@ -193,6 +193,11 @@
           <div class="header-subtitle">Pró-Reitoria de Infraestrutura — PROINFRA</div>
           <div class="header-subtitle text-muted">Sistema Diário de Obras (DDO-UFSM)</div>
         </td>
+        {% if logo_empresa_base64 %}
+        <td style="width: 115px; text-align: center; padding: 0 8px;">
+          <img src="{{ logo_empresa_base64 }}" alt="Logo da Empresa" style="max-width: 105px; max-height: 56px; width: auto; height: auto; object-fit: contain; display: block; margin: 0 auto;" />
+        </td>
+        {% endif %}
         <td style="text-align: right; font-size: 8pt; color: #555;">
           <div><strong>Emissão:</strong> {{ data_emissao }}</div>
           <div><strong>Sistema:</strong> DDO-PROINFRA</div>

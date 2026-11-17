@@ -125,7 +125,70 @@
       </div>
 
       <!-- Coluna Direita: Guia Técnico de Configuração SMTP no .env -->
-      <div class="col-12 col-md-5">
+      <div class="col-12 col-md-5 q-gutter-y-lg">
+        <!-- Testar Envio SMTP -->
+        <q-card class="card-rounded shadow-1">
+          <q-card-section>
+            <div class="text-subtitle1 text-weight-bold text-primary row items-center q-gutter-sm">
+              <q-icon name="send" size="22px" />
+              <span>Testar Disparo de E-mail</span>
+            </div>
+            <div class="text-caption text-grey-6">
+              Envie um e-mail de teste para validar a configuração SMTP e o worker Celery.
+            </div>
+          </q-card-section>
+          <q-separator />
+          <q-card-section class="q-gutter-sm">
+            <q-banner
+              v-if="diagnosticoSmtp.loaded && !diagnosticoSmtp.smtp_senha_configurada"
+              class="bg-warning text-dark card-rounded"
+              dense
+            >
+              <template v-slot:avatar><q-icon name="warning" color="dark" /></template>
+              <div class="text-caption">
+                <strong>EMAIL_HOST_PASSWORD</strong> não está configurada no <code>.env</code>. Backend atual: <code>{{ diagnosticoSmtp.email_backend }}</code>.
+              </div>
+            </q-banner>
+
+            <q-input
+              v-model="emailTeste"
+              type="email"
+              outlined
+              dense
+              label="E-mail de destino para teste *"
+              placeholder="seuemail@ufsm.br"
+            >
+              <template v-slot:prepend><q-icon name="mail" /></template>
+            </q-input>
+
+            <div class="row justify-end">
+              <q-btn
+                color="secondary"
+                icon="send"
+                label="Enviar E-mail de Teste"
+                unelevated
+                no-caps
+                :loading="testandoEmail"
+                :disable="!emailTeste"
+                @click="enviarEmailTeste"
+              />
+            </div>
+
+            <div v-if="resultadoTesteEmail" class="q-mt-sm">
+              <q-banner
+                :class="resultadoTesteEmail.ok ? 'bg-positive text-white' : 'bg-negative text-white'"
+                class="card-rounded"
+                dense
+              >
+                <div class="text-caption">{{ resultadoTesteEmail.mensagem }}</div>
+                <div v-if="resultadoTesteEmail.celery_ativo !== undefined" class="text-caption q-mt-xs">
+                  Worker Celery: <strong>{{ resultadoTesteEmail.celery_ativo ? 'Ativo' : 'Inativo / Sem resposta' }}</strong>
+                </div>
+              </q-banner>
+            </div>
+          </q-card-section>
+        </q-card>
+
         <q-card class="card-rounded shadow-1 bg-blue-1 text-primary">
           <q-card-section>
             <div class="text-subtitle1 text-weight-bold row items-center q-gutter-sm">
@@ -163,6 +226,14 @@ import apiService from 'src/services/api'
 const $q = useQuasar()
 const loading = ref(false)
 const salvando = ref(false)
+const emailTeste = ref('')
+const testandoEmail = ref(false)
+const resultadoTesteEmail = ref(null)
+const diagnosticoSmtp = reactive({
+  loaded: false,
+  email_backend: '',
+  smtp_senha_configurada: false,
+})
 
 const form = reactive({
   email_notificacoes_ativas: true,
@@ -177,10 +248,37 @@ async function carregarConfiguracoes() {
   try {
     const res = await apiService.getConfiguracoes()
     Object.assign(form, res.data)
+    diagnosticoSmtp.email_backend = res.data.email_backend || ''
+    diagnosticoSmtp.smtp_senha_configurada = !!res.data.smtp_senha_configurada
+    diagnosticoSmtp.loaded = true
   } catch (e) {
     $q.notify({ type: 'negative', message: 'Erro ao carregar configurações do sistema.' })
   } finally {
     loading.value = false
+  }
+}
+
+async function enviarEmailTeste() {
+  if (!emailTeste.value) return
+  testandoEmail.value = true
+  resultadoTesteEmail.value = null
+  try {
+    const res = await apiService.testarEmailConfiguracoes(emailTeste.value)
+    resultadoTesteEmail.value = {
+      ok: true,
+      mensagem: res.data.mensagem,
+      celery_ativo: res.data.celery_ativo,
+    }
+    $q.notify({ type: 'positive', message: 'Teste de e-mail executado!' })
+  } catch (e) {
+    resultadoTesteEmail.value = {
+      ok: false,
+      mensagem: e.response?.data?.detail || 'Falha ao enviar e-mail de teste.',
+      celery_ativo: e.response?.data?.celery_ativo,
+    }
+    $q.notify({ type: 'negative', message: resultadoTesteEmail.value.mensagem })
+  } finally {
+    testandoEmail.value = false
   }
 }
 

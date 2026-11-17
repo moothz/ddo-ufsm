@@ -462,3 +462,50 @@ class AccountsOrphanAndCascadeTests(APITestCase):
         self.assertIn('email', response.data)
 
 
+class EmpresaLogoEMultiplosEmailsTests(APITestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.emp_user = Usuario.objects.create_user(
+            username='44333222000155',
+            password='EmpPassword123!',
+            email='principal@empresa.com',
+            nome='Construtora Logo',
+            tipo='empresa',
+        )
+        self.empresa = Empresa.objects.create(
+            usuario=self.emp_user,
+            cnpj='44333222000155',
+            razao_social='Construtora Logo LTDA',
+        )
+
+    def test_empresa_atualiza_logo_e_emails_adicionais_no_perfil(self):
+        import io
+        from PIL import Image
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        buf = io.BytesIO()
+        Image.new('RGB', (120, 60), (20, 60, 120)).save(buf, format='PNG')
+        buf.seek(0)
+        logo_file = SimpleUploadedFile('logo.png', buf.read(), content_type='image/png')
+
+        self.client.force_authenticate(user=self.emp_user)
+        res = self.client.patch(
+            '/api/auth/me/',
+            {
+                'logo': logo_file,
+                'emails_adicionais': '["engenharia@empresa.com", "financeiro@empresa.com"]',
+            },
+            format='multipart',
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertIsNotNone(res.data['logo_url'])
+        self.assertEqual(res.data['emails_adicionais'], ['engenharia@empresa.com', 'financeiro@empresa.com'])
+
+        self.empresa.refresh_from_db()
+        self.assertEqual(
+            self.empresa.get_emails_notificacao(),
+            ['principal@empresa.com', 'engenharia@empresa.com', 'financeiro@empresa.com'],
+        )
+
+
+

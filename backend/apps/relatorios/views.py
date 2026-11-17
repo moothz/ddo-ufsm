@@ -74,6 +74,7 @@ class RelatorioDiarioObraView(APIView):
 
         hoje_formatado = datetime.date.today().strftime('%d/%m/%Y')
         nome_arquivo = f"diario_obras_{obra.id_obra.replace('/', '_')}.pdf"
+        logo_empresa_base64 = obter_imagem_base64(obra.empresa.logo) if obra.empresa and obra.empresa.logo else ''
 
         contexto = {
             'obra': obra,
@@ -81,6 +82,7 @@ class RelatorioDiarioObraView(APIView):
             'data_inicio_filtro': data_inicio_str,
             'data_fim_filtro': data_fim_str,
             'data_emissao': hoje_formatado,
+            'logo_empresa_base64': logo_empresa_base64,
         }
 
         return gerar_pdf('relatorios/diario_obras.html', contexto, nome_arquivo, request=request, download=download)
@@ -240,6 +242,8 @@ class RelatorioMedicoesView(APIView):
         else:
             nome_arquivo = f"resumo_medicoes_{obra.id_obra.replace('/', '_')}.pdf"
 
+        logo_empresa_base64 = obter_imagem_base64(obra.empresa.logo) if obra.empresa and obra.empresa.logo else ''
+
         contexto = {
             'obra': obra,
             'orcamento': orcamento,
@@ -254,6 +258,7 @@ class RelatorioMedicoesView(APIView):
             'itens_detalhe': itens_detalhe,
             'data_emissao': hoje_formatado,
             'filtro_ativo': bool(medicao_id or medicoes_ids_str),
+            'logo_empresa_base64': logo_empresa_base64,
         }
 
         return gerar_pdf('relatorios/medicao_resumo.html', contexto, nome_arquivo, request=request, download=download)

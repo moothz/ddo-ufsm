@@ -1,9 +1,14 @@
+from django.conf import settings
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.mail import send_mail
+from django.core.validators import validate_email
 from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
-
-from .models import Notificacao
-from .serializers import NotificacaoSerializer
+from rest_framework.views import APIView
+from apps.accounts.permissions import IsProinfra
+from .models import Notificacao, ConfiguracaoSistema
+from .serializers import NotificacaoSerializer, ConfiguracaoSistemaSerializer
 
 
 class NotificacaoViewSet(viewsets.ReadOnlyModelViewSet):
@@ -48,12 +53,6 @@ class NotificacaoViewSet(viewsets.ReadOnlyModelViewSet):
         })
 
 
-from rest_framework.views import APIView
-from apps.accounts.permissions import IsProinfra
-from .models import ConfiguracaoSistema
-from .serializers import ConfiguracaoSistemaSerializer
-
-
 class ConfiguracaoSistemaView(APIView):
     """
     Obtém e atualiza as configurações gerais do sistema (disparos de e-mail e limiares).
@@ -64,11 +63,87 @@ class ConfiguracaoSistemaView(APIView):
     def get(self, request):
         config = ConfiguracaoSistema.get_solo()
         serializer = ConfiguracaoSistemaSerializer(config)
-        return Response(serializer.data)
+        data = dict(serializer.data)
+        data['email_backend'] = getattr(settings, 'EMAIL_BACKEND', '')
+        data['smtp_senha_configurada'] = bool(getattr(settings, 'EMAIL_HOST_PASSWORD', ''))
+        return Response(data)
 
     def patch(self, request):
         config = ConfiguracaoSistema.get_solo()
         serializer = ConfiguracaoSistemaSerializer(config, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()
-        return Response(serializer.data)
+        data = dict(serializer.data)
+        data['email_backend'] = getattr(settings, 'EMAIL_BACKEND', '')
+        data['smtp_senha_configurada'] = bool(getattr(settings, 'EMAIL_HOST_PASSWORD', ''))
+        return Response(data)
+
+
+class TestarEnvioEmailView(APIView):
+    """
+    Permite ao administrador PROINFRA testar o disparo de e-mail SMTP imediatamente.
+    """
+    permission_classes = [permissions.IsAuthenticated, IsProinfra]
+
+    def post(self, request):
+        destino = str(request.data.get('email') or request.user.email or '').strip()
+        if not destino:
+            return Response(
+                {'detail': 'Informe um endereço de e-mail válido para o teste.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            validate_email(destino)
+        except DjangoValidationError:
+            return Response(
+                {'detail': f'Endereço de e-mail inválido: {destino}'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        config = ConfiguracaoSistema.get_solo()
+        remetente = config.copa_email_remetente or getattr(settings, 'DEFAULT_FROM_EMAIL', 'copaproinfra@ufsm.br')
+        backend_usado = getattr(settings, 'EMAIL_BACKEND', '')
+        senha_configurada = bool(getattr(settings, 'EMAIL_HOST_PASSWORD', ''))
+
+        celery_ativo = False
+        try:
+            from config.celery import app as celery_app
+            pings = celery_app.control.ping(timeout=1.0)
+            celery_ativo = bool(pings)
+        except Exception:
+            celery_ativo = False
+
+        try:
+            send_mail(
+                subject='[DDO PROINFRA UFSM] Teste de Notificação por E-mail',
+                message=(
+                    'Este é um e-mail de teste enviado pelo Sistema de Diário de Obras da PROINFRA/UFSM.\n'
+                    f'Backend utilizado: {backend_usado}\n'
+                    f'Worker Celery ativo: {"Sim" if celery_ativo else "Não"}'
+                ),
+                from_email=remetente,
+                recipient_list=[destino],
+                fail_silently=False,
+            )
+        except Exception as exc:
+            return Response(
+                {
+                    'detail': f'Falha ao enviar e-mail de teste: {exc}',
+                    'email_backend': backend_usado,
+                    'smtp_senha_configurada': senha_configurada,
+                    'celery_ativo': celery_ativo,
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        aviso_dev = ''
+        if 'console' in backend_usado.lower() or not senha_configurada:
+            aviso_dev = ' (Atenção: EMAIL_HOST_PASSWORD não está configurada no .env; e-mails estão em modo console/teste).'
+
+        return Response({
+            'status': 'success',
+            'mensagem': f'E-mail de teste processado para {destino}{aviso_dev}',
+            'email_backend': backend_usado,
+            'smtp_senha_configurada': senha_configurada,
+            'celery_ativo': celery_ativo,
+        })

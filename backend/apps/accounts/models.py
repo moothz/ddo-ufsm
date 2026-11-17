@@ -158,6 +158,11 @@ class Engenheiro(models.Model):
         return f"{self.usuario.nome} - SIAPE: {self.siape}"
 
 
+def empresa_logo_upload_path(instance, filename):
+    cnpj = instance.cnpj or instance.id or 'geral'
+    return f"empresas/{cnpj}/logo/{filename}"
+
+
 class Empresa(models.Model):
     usuario = models.OneToOneField(
         Usuario,
@@ -176,6 +181,18 @@ class Empresa(models.Model):
         blank=True,
         verbose_name='Razão Social'
     )
+    logo = models.FileField(
+        upload_to=empresa_logo_upload_path,
+        null=True,
+        blank=True,
+        verbose_name='Logo da Empresa'
+    )
+    emails_adicionais = models.JSONField(
+        default=list,
+        blank=True,
+        verbose_name='E-mails Adicionais para Notificações',
+        help_text='Lista de e-mails adicionais da empresa que recebem notificações'
+    )
     criado_em = models.DateTimeField(auto_now_add=True)
     atualizado_em = models.DateTimeField(auto_now=True)
 
@@ -186,3 +203,20 @@ class Empresa(models.Model):
 
     def __str__(self):
         return f"{self.razao_social or self.usuario.nome} - CNPJ: {self.cnpj}"
+
+    def get_emails_notificacao(self):
+        """Retorna lista deduplicada com o e-mail principal da empresa e seus e-mails adicionais."""
+        emails = []
+        vistos = set()
+        if self.usuario and self.usuario.email:
+            email_principal = str(self.usuario.email).strip()
+            if email_principal and email_principal.lower() not in vistos:
+                vistos.add(email_principal.lower())
+                emails.append(email_principal)
+        if isinstance(self.emails_adicionais, list):
+            for item in self.emails_adicionais:
+                email_extra = str(item or '').strip()
+                if email_extra and '@' in email_extra and email_extra.lower() not in vistos:
+                    vistos.add(email_extra.lower())
+                    emails.append(email_extra)
+        return emails

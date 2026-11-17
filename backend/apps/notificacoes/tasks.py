@@ -8,9 +8,24 @@ from django.utils.html import strip_tags
 logger = logging.getLogger(__name__)
 
 
+def obter_emails_usuario(usuario):
+    """
+    Retorna a lista deduplicada de e-mails de destino de um usuário.
+    Para perfis principais de empresa, inclui também os e-mails adicionais cadastrados.
+    """
+    if not usuario:
+        return []
+    if hasattr(usuario, 'empresa_perfil') and usuario.empresa_perfil:
+        return usuario.empresa_perfil.get_emails_notificacao()
+    if usuario.email:
+        email = str(usuario.email).strip()
+        return [email] if email else []
+    return []
+
+
 @shared_task
 def enviar_email_notificacao(usuario_id, assunto, template_name, contexto):
-    """Envia email assíncrono para o usuário com template HTML formatado."""
+    """Envia email assíncrono para o usuário (e e-mails adicionais da empresa) com template HTML formatado."""
     from apps.accounts.models import Usuario
     from apps.notificacoes.models import ConfiguracaoSistema
 
@@ -20,8 +35,9 @@ def enviar_email_notificacao(usuario_id, assunto, template_name, contexto):
             logger.info("Envio de e-mails globalmente desativado nas configurações do sistema.")
             return
 
-        usuario = Usuario.objects.get(id=usuario_id)
-        if not usuario.email:
+        usuario = Usuario.objects.select_related('empresa_perfil').get(id=usuario_id)
+        destinatarios = obter_emails_usuario(usuario)
+        if not destinatarios:
             logger.info(f"Usuário {usuario_id} não possui e-mail cadastrado.")
             return
 
@@ -47,18 +63,18 @@ def enviar_email_notificacao(usuario_id, assunto, template_name, contexto):
             subject=f"[DDO PROINFRA UFSM] {assunto}",
             message=plain_message,
             from_email=remetente,
-            recipient_list=[usuario.email],
+            recipient_list=destinatarios,
             html_message=html_message,
             fail_silently=False,
         )
-        logger.info(f"E-mail de notificação enviado para {usuario.email}.")
+        logger.info(f"E-mail de notificação enviado para {', '.join(destinatarios)}.")
     except Exception as exc:
         logger.error(f"Falha ao enviar e-mail para usuário {usuario_id}: {exc}")
 
 
 @shared_task
 def enviar_email_boas_vindas_empresa(empresa_id, senha):
-    """Envia e-mail de boas-vindas com credenciais para a empresa cadastrada."""
+    """Envia e-mail de boas-vindas com credenciais para todos os e-mails cadastrados na empresa."""
     from apps.accounts.models import Empresa
     from apps.notificacoes.models import ConfiguracaoSistema
 
@@ -70,7 +86,8 @@ def enviar_email_boas_vindas_empresa(empresa_id, senha):
 
         empresa = Empresa.objects.select_related('usuario').get(id=empresa_id)
         usuario = empresa.usuario
-        if not usuario.email:
+        destinatarios = empresa.get_emails_notificacao()
+        if not destinatarios:
             return
 
         remetente = config.copa_email_remetente or getattr(settings, 'DEFAULT_FROM_EMAIL', 'copaproinfra@ufsm.br')
@@ -91,10 +108,10 @@ def enviar_email_boas_vindas_empresa(empresa_id, senha):
             subject=f"[DDO PROINFRA UFSM] {assunto}",
             message=mensagem,
             from_email=remetente,
-            recipient_list=[usuario.email],
+            recipient_list=destinatarios,
             fail_silently=False,
         )
-        logger.info(f"E-mail de boas-vindas enviado para {usuario.email}.")
+        logger.info(f"E-mail de boas-vindas enviado para {', '.join(destinatarios)}.")
     except Exception as exc:
         logger.error(f"Falha ao enviar e-mail de boas-vindas para empresa {empresa_id}: {exc}")
 
@@ -102,12 +119,15 @@ def enviar_email_boas_vindas_empresa(empresa_id, senha):
 @shared_task
 def verificar_diarios_atrasados():
     """Tarefa diária agendada via Celery Beat para verificar obras sem diário."""
-    import datetime
     from django.utils import timezone
     from apps.obras.models import Obra
     from apps.diarios.models import Diario
     from apps.accounts.models import Usuario
+    from apps.notificacoes.models import ConfiguracaoSistema
     from apps.notificacoes.services import criar_notificacao
+
+    config = ConfiguracaoSistema.get_solo()
+    enviar_email = bool(config.email_notificacoes_ativas and config.email_alerta_diarios_ativo)
 
     hoje = timezone.now().date()
     obras_ativas = Obra.objects.filter(status=Obra.STATUS_ATIVA).select_related('empresa__usuario').prefetch_related('engenheiros__usuario')
@@ -135,7 +155,8 @@ def verificar_diarios_atrasados():
                     tipo='alerta_diario',
                     titulo=titulo,
                     mensagem=mensagem,
-                    link=f"/empresa/obras/{obra.id}/diarios"
+                    link=f"/empresa/obras/{obra.id}/diarios",
+                    enviar_email=enviar_email,
                 )
 
             # Notificar engenheiros vinculados
@@ -146,7 +167,8 @@ def verificar_diarios_atrasados():
                         tipo='alerta_diario',
                         titulo=titulo,
                         mensagem=mensagem,
-                        link=f"/engenheiro/obras/{obra.id}/diarios"
+                        link=f"/engenheiro/obras/{obra.id}/diarios",
+                        enviar_email=enviar_email,
                     )
 
             # Notificar PROINFRA superadmins
@@ -156,5 +178,6 @@ def verificar_diarios_atrasados():
                     tipo='alerta_diario',
                     titulo=titulo,
                     mensagem=mensagem,
-                    link=f"/admin/obras/{obra.id}/diarios"
+                    link=f"/admin/obras/{obra.id}/diarios",
+                    enviar_email=enviar_email,
                 )

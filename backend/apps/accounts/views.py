@@ -3,6 +3,7 @@ from rest_framework import viewsets, permissions, status, filters
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.decorators import action
+from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from rest_framework_simplejwt.tokens import RefreshToken
 
@@ -44,16 +45,17 @@ class MeView(APIView):
     Endpoint para obter e atualizar os dados e preferências do usuário autenticado.
     """
     permission_classes = [permissions.IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def get(self, request, *args, **kwargs):
-        serializer = UsuarioSerializer(request.user)
+        serializer = UsuarioSerializer(request.user, context={'request': request})
         return Response(serializer.data)
 
     def patch(self, request, *args, **kwargs):
         serializer = UsuarioMeUpdateSerializer(request.user, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()
-        return Response(UsuarioSerializer(request.user).data)
+        return Response(UsuarioSerializer(request.user, context={'request': request}).data)
 
 
 from rest_framework.pagination import PageNumberPagination
@@ -97,7 +99,7 @@ class EngenheiroViewSet(viewsets.ModelViewSet):
         refresh['nome'] = usuario.nome
         refresh['siape'] = engenheiro.siape
 
-        user_data = UsuarioSerializer(usuario).data
+        user_data = UsuarioSerializer(usuario, context={'request': request}).data
 
         return Response({
             'access': str(refresh.access_token),
@@ -135,6 +137,7 @@ class EmpresaViewSet(viewsets.ModelViewSet):
     queryset = Empresa.objects.select_related('usuario').all()
     serializer_class = EmpresaSerializer
     permission_classes = [permissions.IsAuthenticated, IsProinfra]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
     pagination_class = StandardResultsSetPagination
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     search_fields = ['cnpj', 'razao_social', 'usuario__nome', 'usuario__email']
@@ -154,7 +157,7 @@ class EmpresaViewSet(viewsets.ModelViewSet):
         refresh['nome'] = usuario.nome
         refresh['cnpj'] = empresa.cnpj
 
-        user_data = UsuarioSerializer(usuario).data
+        user_data = UsuarioSerializer(usuario, context={'request': request}).data
 
         return Response({
             'access': str(refresh.access_token),

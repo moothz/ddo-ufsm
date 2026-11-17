@@ -55,6 +55,17 @@
           </q-td>
         </template>
 
+        <!-- Coluna Email -->
+        <template v-slot:body-cell-email="props">
+          <q-td :props="props">
+            <div>{{ props.row.email || '-' }}</div>
+            <div v-if="props.row.emails_adicionais?.length" class="text-caption text-primary">
+              +{{ props.row.emails_adicionais.length }} e-mail(s) adicional(is)
+              <q-tooltip>{{ props.row.emails_adicionais.join(', ') }}</q-tooltip>
+            </div>
+          </q-td>
+        </template>
+
         <!-- Status Ativo -->
         <template v-slot:body-cell-ativo="props">
           <q-td :props="props" class="text-center">

@@ -69,7 +69,7 @@
               <q-input
                 v-model="form.email"
                 type="email"
-                label="E-mail de Contato"
+                label="E-mail de Contato Principal"
                 outlined
                 dense
                 lazy-rules
@@ -78,6 +78,93 @@
               >
                 <template v-slot:prepend><q-icon name="email" /></template>
               </q-input>
+
+              <!-- E-mails Adicionais para Notificações -->
+              <div>
+                <div class="text-caption text-weight-bold text-grey-8 q-mb-xs">
+                  E-mails Adicionais para Notificações
+                </div>
+                <div class="row q-col-gutter-sm items-start">
+                  <div class="col">
+                    <q-input
+                      v-model="novoEmailAdicional"
+                      type="email"
+                      outlined
+                      dense
+                      placeholder="Ex: obras@empresa.com.br"
+                      @keyup.enter.prevent="adicionarEmailAdicional"
+                    >
+                      <template v-slot:prepend><q-icon name="alternate_email" /></template>
+                    </q-input>
+                  </div>
+                  <div class="col-auto">
+                    <q-btn
+                      color="secondary"
+                      icon="add"
+                      label="Adicionar"
+                      unelevated
+                      no-caps
+                      @click="adicionarEmailAdicional"
+                    />
+                  </div>
+                </div>
+                <div v-if="form.emails_adicionais.length > 0" class="row q-gutter-xs q-mt-xs">
+                  <q-chip
+                    v-for="(em, idx) in form.emails_adicionais"
+                    :key="em"
+                    removable
+                    dense
+                    color="blue-1"
+                    text-color="primary"
+                    icon="email"
+                    @remove="removerEmailAdicional(idx)"
+                  >
+                    {{ em }}
+                  </q-chip>
+                </div>
+              </div>
+
+              <!-- Logo da Empresa -->
+              <div class="row items-center q-gutter-md q-pa-sm bg-grey-1 rounded-borders">
+                <div
+                  class="flex flex-center bg-white rounded-borders q-pa-xs"
+                  style="width: 96px; height: 62px; border: 1px dashed #bdbdbd; overflow: hidden;"
+                >
+                  <img
+                    v-if="logoPreviewAtual"
+                    :src="logoPreviewAtual"
+                    alt="Logo da Empresa"
+                    style="max-width: 100%; max-height: 100%; object-fit: contain;"
+                  />
+                  <q-icon v-else name="business" size="28px" color="grey-5" />
+                </div>
+                <div class="col">
+                  <q-file
+                    v-model="logoArquivo"
+                    label="Logo da Empresa (opcional)"
+                    outlined
+                    dense
+                    clearable
+                    accept="image/*"
+                    class="bg-white"
+                    @update:model-value="onSelecionarLogo"
+                  >
+                    <template v-slot:prepend><q-icon name="image" /></template>
+                  </q-file>
+                  <q-btn
+                    v-if="logoPreviewAtual"
+                    flat
+                    dense
+                    size="sm"
+                    color="negative"
+                    icon="delete"
+                    label="Remover logo"
+                    no-caps
+                    class="q-mt-xs"
+                    @click="removerLogoAtual"
+                  />
+                </div>
+              </div>
 
               <q-input
                 v-model="form.senha"
@@ -129,15 +216,67 @@ const router = useRouter()
 
 const isEdit = computed(() => !!route.params.id)
 const saving = ref(false)
+const novoEmailAdicional = ref('')
+const logoArquivo = ref(null)
+const logoPreviewUrl = ref('')
+const logoUrlAtual = ref('')
+const removerLogoFlag = ref(false)
 
 const form = reactive({
   nome: '',
   razao_social: '',
   cnpj: '',
   email: '',
+  emails_adicionais: [],
   senha: '',
   ativo: true,
 })
+
+const logoPreviewAtual = computed(() => {
+  if (removerLogoFlag.value) return ''
+  if (logoPreviewUrl.value) return logoPreviewUrl.value
+  return logoUrlAtual.value || ''
+})
+
+function onSelecionarLogo(file) {
+  if (logoPreviewUrl.value) {
+    URL.revokeObjectURL(logoPreviewUrl.value)
+    logoPreviewUrl.value = ''
+  }
+  if (file) {
+    removerLogoFlag.value = false
+    logoPreviewUrl.value = URL.createObjectURL(file)
+  }
+}
+
+function removerLogoAtual() {
+  logoArquivo.value = null
+  if (logoPreviewUrl.value) {
+    URL.revokeObjectURL(logoPreviewUrl.value)
+    logoPreviewUrl.value = ''
+  }
+  logoUrlAtual.value = ''
+  removerLogoFlag.value = true
+}
+
+function adicionarEmailAdicional() {
+  const email = novoEmailAdicional.value.trim()
+  if (!email) return
+  if (!/.+@.+\..+/.test(email)) {
+    $q.notify({ type: 'warning', message: 'Informe um endereço de e-mail válido.' })
+    return
+  }
+  if (form.emails_adicionais.some(e => e.toLowerCase() === email.toLowerCase())) {
+    $q.notify({ type: 'info', message: 'Este e-mail já foi adicionado.' })
+    return
+  }
+  form.emails_adicionais.push(email)
+  novoEmailAdicional.value = ''
+}
+
+function removerEmailAdicional(idx) {
+  form.emails_adicionais.splice(idx, 1)
+}
 
 async function carregarEmpresa() {
   if (!isEdit.value) return
@@ -148,6 +287,9 @@ async function carregarEmpresa() {
     form.razao_social = emp.razao_social || ''
     form.cnpj = emp.cnpj || ''
     form.email = emp.email || ''
+    form.emails_adicionais = Array.isArray(emp.emails_adicionais) ? [...emp.emails_adicionais] : []
+    logoUrlAtual.value = emp.logo_url || ''
+    removerLogoFlag.value = false
     form.senha = ''
     form.ativo = emp.ativo ?? true
   } catch (e) {
@@ -158,16 +300,36 @@ async function carregarEmpresa() {
 async function salvarEmpresa() {
   saving.value = true
   try {
-    const payload = {
-      nome: form.nome,
-      razao_social: form.razao_social,
-      cnpj: form.cnpj,
-      email: form.email || null,
-      ativo: form.ativo,
-    }
+    let payload
+    if (logoArquivo.value || removerLogoFlag.value) {
+      payload = new FormData()
+      payload.append('nome', form.nome)
+      payload.append('razao_social', form.razao_social)
+      payload.append('cnpj', form.cnpj)
+      payload.append('email', form.email || '')
+      payload.append('emails_adicionais', JSON.stringify(form.emails_adicionais || []))
+      payload.append('ativo', form.ativo)
+      if (form.senha) {
+        payload.append('senha', form.senha)
+      }
+      if (removerLogoFlag.value) {
+        payload.append('remover_logo', 'true')
+      } else if (logoArquivo.value) {
+        payload.append('logo', logoArquivo.value)
+      }
+    } else {
+      payload = {
+        nome: form.nome,
+        razao_social: form.razao_social,
+        cnpj: form.cnpj,
+        email: form.email || null,
+        emails_adicionais: form.emails_adicionais || [],
+        ativo: form.ativo,
+      }
 
-    if (form.senha) {
-      payload.senha = form.senha
+      if (form.senha) {
+        payload.senha = form.senha
+      }
     }
 
     if (isEdit.value) {
