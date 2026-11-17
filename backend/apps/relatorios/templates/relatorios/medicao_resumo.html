@@ -1,9 +1,9 @@
 {% extends "relatorios/base_relatorio.html" %}
 {% load relatorio_tags %}
 
-{% block title %}Resumo de Medições — Obra {{ obra.id_obra }}{% endblock %}
+{% block title %}Resumo de Medições ({{ titulo_planilha|default:"Contrato" }}) — Obra {{ obra.id_obra }}{% endblock %}
 
-{% block doc_title %}Extrato e Detalhamento de Medições — PROINFRA UFSM{% endblock %}
+{% block doc_title %}Extrato de Medições — {{ titulo_planilha|default:"Orçamento Original" }}{% endblock %}
 
 {% block extra_style %}
 <style>
@@ -38,9 +38,9 @@
   <div class="card-info" style="margin-bottom: 15px;">
     <table style="width: 100%; font-size: 8.5pt;">
       <tr>
-        <td class="label">Valor Total do Contrato:</td>
+        <td class="label">{% if eh_aditivo %}Valor Total da Planilha ({{ titulo_planilha }}):{% else %}Valor Total do Contrato:{% endif %}</td>
         <td class="value text-bold">R$ {{ valor_total_orcamento|moeda_br }}</td>
-        <td class="label">Total Aprovado Geral:</td>
+        <td class="label">Total Aprovado ({% if eh_aditivo %}{{ titulo_planilha }}{% else %}Geral{% endif %}):</td>
         <td class="value text-bold" style="color: #198754;">R$ {{ total_aprovado|moeda_br }} ({{ percentual_executado }}%)</td>
       </tr>
       <tr>

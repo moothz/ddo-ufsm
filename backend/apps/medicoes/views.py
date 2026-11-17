@@ -1,3 +1,4 @@
+from decimal import Decimal
 from django.conf import settings
 from django.utils import timezone
 from rest_framework import viewsets, permissions, status, serializers
@@ -32,14 +33,15 @@ class MedicaoViewSet(viewsets.ModelViewSet):
         user = self.request.user
         queryset = Medicao.objects.select_related(
             'obra',
-            'obra__orcamento',
+            'orcamento',
+            'medicao_referencia',
             'empresa__usuario',
             'aprovada_por__usuario',
             'vistoria_pre_medicao__engenheiro__usuario'
         ).prefetch_related(
             'itens__item_orcamento__orcamento',
             'documentos',
-            'obra__orcamento__itens',
+            'obra__orcamentos__itens',
             'obra__engenheiros__usuario',
             'vistoria_pre_medicao__pareceres__engenheiro__usuario'
         ).all()
@@ -58,6 +60,16 @@ class MedicaoViewSet(viewsets.ModelViewSet):
             else:
                 queryset = queryset.filter(obra__id_obra=obra_param)
 
+        # Filtro por tipo de medição (contrato, aditivo, reajuste)
+        tipo_param = self.request.query_params.get('tipo_medicao')
+        if tipo_param:
+            queryset = queryset.filter(tipo_medicao=tipo_param)
+
+        # Filtro por planilha orçamentária
+        orcamento_param = self.request.query_params.get('orcamento') or self.request.query_params.get('orcamento_id')
+        if orcamento_param and str(orcamento_param).isdigit():
+            queryset = queryset.filter(orcamento_id=int(orcamento_param))
+
         # Filtro por status
         status_param = self.request.query_params.get('status')
         if status_param:
@@ -73,6 +85,8 @@ class MedicaoViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         user = self.request.user
         obra = serializer.validated_data.get('obra')
+        tipo_medicao = serializer.validated_data.get('tipo_medicao', Medicao.TIPO_CONTRATO)
+        medicao_referencia = serializer.validated_data.get('medicao_referencia')
 
         if user.tipo == 'empresa':
             if not hasattr(user, 'empresa') or obra.empresa_id != user.empresa.id:
@@ -86,30 +100,32 @@ class MedicaoViewSet(viewsets.ModelViewSet):
         data_inicio = serializer.validated_data.get('data_inicio')
         data_fim = serializer.validated_data.get('data_fim')
 
-        if not data_inicio or not data_fim:
-            raise serializers.ValidationError({
-                'erro': 'Informe as datas de início e fim do período para cadastrar a medição.'
-            })
+        exige_diario = not (tipo_medicao == Medicao.TIPO_REAJUSTE and medicao_referencia is not None)
+        if exige_diario:
+            if not data_inicio or not data_fim:
+                raise serializers.ValidationError({
+                    'erro': 'Informe as datas de início e fim do período para cadastrar a medição.'
+                })
 
-        if data_inicio > data_fim:
-            raise serializers.ValidationError({
-                'erro': 'A data de início do período não pode ser posterior à data de término.'
-            })
+            if data_inicio > data_fim:
+                raise serializers.ValidationError({
+                    'erro': 'A data de início do período não pode ser posterior à data de término.'
+                })
 
-        from apps.diarios.models import Diario
+            from apps.diarios.models import Diario
 
-        tem_diario = Diario.objects.filter(
-            obra=obra,
-            data_publicacao__date__gte=data_inicio,
-            data_publicacao__date__lte=data_fim
-        ).exists()
+            tem_diario = Diario.objects.filter(
+                obra=obra,
+                data_publicacao__date__gte=data_inicio,
+                data_publicacao__date__lte=data_fim
+            ).exists()
 
-        if not tem_diario:
-            dt_ini = data_inicio.strftime('%d/%m/%Y')
-            dt_fim = data_fim.strftime('%d/%m/%Y')
-            raise serializers.ValidationError({
-                'erro': f'Não é possível iniciar a medição: nenhum diário de obra foi localizado no período de {dt_ini} a {dt_fim}. Cadastre os diários de obra antes de lançar a medição.'
-            })
+            if not tem_diario:
+                dt_ini = data_inicio.strftime('%d/%m/%Y')
+                dt_fim = data_fim.strftime('%d/%m/%Y')
+                raise serializers.ValidationError({
+                    'erro': f'Não é possível iniciar a medição: nenhum diário de obra foi localizado no período de {dt_ini} a {dt_fim}. Cadastre os diários de obra antes de lançar a medição.'
+                })
 
         serializer.save(empresa=empresa, status=Medicao.STATUS_RASCUNHO)
 
@@ -160,7 +176,10 @@ class MedicaoViewSet(viewsets.ModelViewSet):
         if medicao.status == Medicao.STATUS_APROVADA:
             return Response({'erro': 'Medição já se encontra aprovada.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        if not medicao.itens.exists():
+        if medicao.tipo_medicao == Medicao.TIPO_REAJUSTE:
+            if Decimal(str(medicao.valor_total or '0.00')) <= Decimal('0.00'):
+                return Response({'erro': 'Informe um valor de reajuste válido maior que zero.'}, status=status.HTTP_400_BAD_REQUEST)
+        elif not medicao.itens.exists():
             return Response({'erro': 'A medição precisa conter ao menos um item com quantidade informada.'}, status=status.HTTP_400_BAD_REQUEST)
 
         medicao.status = Medicao.STATUS_SUBMETIDA
@@ -203,24 +222,31 @@ class MedicaoViewSet(viewsets.ModelViewSet):
             return Response({'erro': 'Esta medição já foi aprovada.'}, status=status.HTTP_400_BAD_REQUEST)
 
         vistoria = medicao.vistoria_pre_medicao
-        if not vistoria:
-            return Response(
-                {'erro': 'É obrigatório vincular uma Vistoria Pré-Medição concluída pelos fiscais antes de aprovar esta medição.'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
+        if medicao.tipo_medicao == Medicao.TIPO_REAJUSTE and not vistoria:
+            if not medicao.medicao_referencia or medicao.medicao_referencia.status != Medicao.STATUS_APROVADA:
+                return Response(
+                    {'erro': 'Para aprovar uma medição de reajuste, vincule uma medição base já aprovada ou uma Vistoria Pré-Medição concluída.'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+        else:
+            if not vistoria:
+                return Response(
+                    {'erro': 'É obrigatório vincular uma Vistoria Pré-Medição concluída pelos fiscais antes de aprovar esta medição.'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
 
-        if vistoria.tipo != Vistoria.TIPO_PRE_MEDICAO:
-            return Response(
-                {'erro': 'A vistoria vinculada deve ser do tipo Pré-Medição.'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
+            if vistoria.tipo != Vistoria.TIPO_PRE_MEDICAO:
+                return Response(
+                    {'erro': 'A vistoria vinculada deve ser do tipo Pré-Medição.'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
 
-        vistoria.atualizar_status_conclusao()
-        if vistoria.status != Vistoria.STATUS_CONCLUIDA:
-            return Response(
-                {'erro': 'A Vistoria Pré-Medição vinculada ainda aguarda o parecer técnico de todos os fiscais da obra.'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
+            vistoria.atualizar_status_conclusao()
+            if vistoria.status != Vistoria.STATUS_CONCLUIDA:
+                return Response(
+                    {'erro': 'A Vistoria Pré-Medição vinculada ainda aguarda o parecer técnico de todos os fiscais da obra.'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
 
         medicao.status = Medicao.STATUS_APROVADA
         medicao.aprovada_por = aprovador

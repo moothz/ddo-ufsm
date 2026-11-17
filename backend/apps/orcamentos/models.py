@@ -9,11 +9,35 @@ def orcamento_upload_path(instance, filename):
 
 
 class Orcamento(models.Model):
-    obra = models.OneToOneField(
+    TIPO_ORIGINAL = 'original'
+    TIPO_ADITIVO = 'aditivo'
+    TIPO_CHOICES = [
+        (TIPO_ORIGINAL, 'Orçamento Original'),
+        (TIPO_ADITIVO, 'Termo Aditivo'),
+    ]
+
+    obra = models.ForeignKey(
         'obras.Obra',
         on_delete=models.CASCADE,
-        related_name='orcamento',
+        related_name='orcamentos',
         verbose_name='Obra'
+    )
+    tipo = models.CharField(
+        max_length=20,
+        choices=TIPO_CHOICES,
+        default=TIPO_ORIGINAL,
+        verbose_name='Tipo de Planilha'
+    )
+    numero_aditivo = models.IntegerField(
+        default=0,
+        verbose_name='Número do Aditivo',
+        help_text='0 para Orçamento Original; 1, 2, 3... para Termos Aditivos'
+    )
+    titulo = models.CharField(
+        max_length=150,
+        blank=True,
+        default='',
+        verbose_name='Título da Planilha'
     )
     arquivo_original = models.FileField(
         upload_to=orcamento_upload_path,
@@ -34,16 +58,32 @@ class Orcamento(models.Model):
         verbose_name='Data Base do Reajuste',
         help_text='A partir de quando se aplica o reajuste'
     )
+    reajuste_valor_previsto = models.DecimalField(
+        max_digits=15,
+        decimal_places=2,
+        default=Decimal('0.00'),
+        verbose_name='Valor Previsto de Reajuste (R$)',
+        help_text='Saldo inicial previsto em contrato para pagamento de reajustes'
+    )
     importado_em = models.DateTimeField(auto_now_add=True)
     atualizado_em = models.DateTimeField(auto_now=True)
 
     class Meta:
         verbose_name = 'Orçamento'
         verbose_name_plural = 'Orçamentos'
-        ordering = ['-importado_em']
+        ordering = ['numero_aditivo', 'id']
+        unique_together = ('obra', 'tipo', 'numero_aditivo')
+
+    @property
+    def titulo_exibicao(self):
+        if self.titulo:
+            return self.titulo
+        if self.tipo == self.TIPO_ADITIVO:
+            return f"Aditivo {self.numero_aditivo:02d}"
+        return "Orçamento Original"
 
     def __str__(self):
-        return f"Orçamento da Obra {self.obra.id_obra}"
+        return f"{self.titulo_exibicao} - Obra {self.obra.id_obra}"
 
     @property
     def reajuste_ativo(self):
@@ -153,11 +193,10 @@ class ItemOrcamento(models.Model):
     @property
     def valor_unitario_reajustado(self):
         """
-        Calcula dinamicamente o valor unitário com reajuste quando aplicável.
-        Nunca altera o valor base no banco de dados.
+        Mantém o valor unitário original da planilha sem incidência direta do reajuste.
+        O reajuste contratual é apurado em planilha/demonstrativo separado.
         """
-        fator = self.orcamento.fator_reajuste
-        return round(self.valor_unitario * fator, 4)
+        return self.valor_unitario
 
     @property
     def valor_total_base(self):

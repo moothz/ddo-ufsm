@@ -7,32 +7,28 @@ from apps.vistorias.models import Vistoria
 from .models import Medicao
 
 
-def obter_valor_total_obra(obra):
+def obter_valor_total_obra(obra, orcamento=None):
     """
-    Retorna o valor total de referência da obra (soma dos itens folha do
-    orçamento com reajuste aplicável, ou valor_contrato como fallback).
+    Retorna o valor total de referência da planilha informada (ou soma das
+    planilhas original e aditivas da obra, sem incidência de reajuste), usando
+    valor_contrato como fallback.
     """
     total = Decimal('0.00')
-    try:
-        orcamento = obra.orcamento
-    except Exception:
-        orcamento = None
+    orcamentos_alvo = [orcamento] if orcamento is not None else list(obra.orcamentos.prefetch_related('itens').all())
 
-    if orcamento:
-        fator = orcamento.fator_reajuste
-        itens = list(orcamento.itens.all())
+    for orc in orcamentos_alvo:
+        if not orc:
+            continue
+        itens = list(orc.itens.all())
         folhas = [i for i in itens if not i.eh_item_pai]
         if folhas:
-            total = sum(
-                (round(i.quantidade_contratada * round(i.valor_unitario * fator, 4), 4) for i in folhas),
-                Decimal('0.00')
-            )
+            total += sum((i.valor_total_base for i in folhas), Decimal('0.00'))
         else:
             raizes = [i for i in itens if i.item_pai_id is None]
             if raizes:
-                total = sum((i.valor_total_reajustado for i in raizes), Decimal('0.00'))
+                total += sum((i.valor_total_base for i in raizes), Decimal('0.00'))
 
-    if total <= Decimal('0.00'):
+    if total <= Decimal('0.00') and orcamento is None:
         total = obra.valor_contrato or Decimal('0.00')
 
     return total

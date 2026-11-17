@@ -7,6 +7,8 @@ from rest_framework.response import Response
 from rest_framework.exceptions import PermissionDenied
 
 from apps.obras.models import Obra
+from apps.orcamentos.models import Orcamento
+from apps.orcamentos.services import build_reajuste_demonstrativo
 from apps.vistorias.models import Vistoria
 from apps.diarios.models import Diario
 from apps.medicoes.models import Medicao, ItemMedicao
@@ -133,10 +135,52 @@ class RelatorioVistoriaView(APIView):
         return gerar_pdf('relatorios/vistoria.html', contexto, nome_arquivo, request=request, download=download)
 
 
+def _resolve_orcamento_relatorio(obra, orcamento_id=None):
+    if orcamento_id:
+        return get_object_or_404(Orcamento, pk=orcamento_id, obra=obra)
+    return getattr(obra, 'orcamento', None)
+
+
+def _render_reajuste_pdf(obra, request, medicao_destaque=None, download=False):
+    demo = build_reajuste_demonstrativo(obra, medicao_destaque=medicao_destaque)
+    hoje_formatado = datetime.date.today().strftime('%d/%m/%Y')
+    logo_empresa_base64 = obter_imagem_base64(obra.empresa.logo) if obra.empresa and obra.empresa.logo else ''
+    linha_destaque = next((l for l in demo['linhas'] if l['destacada']), None)
+
+    sufixo = f"_medicao_{medicao_destaque.numero}" if medicao_destaque else ""
+    nome_arquivo = f"reajuste{sufixo}_{obra.id_obra.replace('/', '_')}.pdf"
+    contexto = {
+        'obra': obra,
+        'demo': demo,
+        'linha_destaque': linha_destaque,
+        'medicao_destaque': medicao_destaque,
+        'data_emissao': hoje_formatado,
+        'logo_empresa_base64': logo_empresa_base64,
+    }
+    return gerar_pdf('relatorios/reajuste_demonstrativo.html', contexto, nome_arquivo, request=request, download=download)
+
+
+class RelatorioReajusteDemonstrativoView(APIView):
+    """Gera o PDF separado do Demonstrativo de Reajustes Contratuais da obra."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, id):
+        obra = get_object_or_404(Obra.objects.select_related('empresa__usuario'), pk=id)
+        verificar_acesso_obra(request.user, obra)
+        download = request.query_params.get('download', 'false').lower() == 'true'
+        medicao_id = request.query_params.get('medicao_id')
+
+        medicao_destaque = None
+        if medicao_id:
+            medicao_destaque = get_object_or_404(Medicao, pk=medicao_id, obra=obra, tipo_medicao=Medicao.TIPO_REAJUSTE)
+
+        return _render_reajuste_pdf(obra, request, medicao_destaque=medicao_destaque, download=download)
+
+
 class RelatorioMedicoesView(APIView):
     """
     Gera o PDF consolidado com o extrato e histórico das medições de uma obra,
-    suportando seleção de medições específicas e detalhamento completo com itens do orçamento.
+    separando Medição de Contrato, Medição de Aditivo e Demonstrativo de Reajuste.
     """
     permission_classes = [permissions.IsAuthenticated]
 
@@ -147,18 +191,58 @@ class RelatorioMedicoesView(APIView):
 
         medicao_id = request.query_params.get('medicao_id')
         medicoes_ids_str = request.query_params.get('medicoes_ids')
+        tipo_param = request.query_params.get('tipo_medicao')
+        orcamento_id_param = request.query_params.get('orcamento_id')
 
-        todas_medicoes_qs = obra.medicoes.select_related('aprovada_por__usuario', 'empresa__usuario').prefetch_related('itens__item_orcamento__orcamento').all().order_by('numero')
+        base_qs = list(
+            obra.medicoes.select_related(
+                'aprovada_por__usuario', 'empresa__usuario', 'orcamento', 'medicao_referencia'
+            ).prefetch_related('itens__item_orcamento__orcamento').all().order_by('numero', 'id')
+        )
 
         if medicao_id:
-            medicoes_list = [m for m in todas_medicoes_qs if str(m.id) == str(medicao_id)]
+            medicoes_list = [m for m in base_qs if str(m.id) == str(medicao_id)]
         elif medicoes_ids_str:
             ids_set = set([i.strip() for i in medicoes_ids_str.split(',') if i.strip()])
-            medicoes_list = [m for m in todas_medicoes_qs if str(m.id) in ids_set]
+            medicoes_list = [m for m in base_qs if str(m.id) in ids_set]
         else:
-            medicoes_list = list(todas_medicoes_qs)
+            medicoes_list = list(base_qs)
+            if tipo_param:
+                medicoes_list = [m for m in medicoes_list if m.tipo_medicao == tipo_param]
+            if orcamento_id_param and str(orcamento_id_param).isdigit():
+                medicoes_list = [m for m in medicoes_list if m.orcamento_id == int(orcamento_id_param)]
 
-        # Calcula acumulado sequencial geral para exibição
+        # Se todas as medições selecionadas (ou o filtro explícito) forem de reajuste, gera PDF do Demonstrativo em separado
+        if tipo_param == Medicao.TIPO_REAJUSTE or (
+            medicoes_list and all(m.tipo_medicao == Medicao.TIPO_REAJUSTE for m in medicoes_list)
+        ):
+            med_dest = medicoes_list[0] if len(medicoes_list) == 1 else None
+            return _render_reajuste_pdf(obra, request, medicao_destaque=med_dest, download=download)
+
+        # Resolve planilha orçamentária correspondente (Original ou Termo Aditivo específico)
+        if orcamento_id_param:
+            orcamento = _resolve_orcamento_relatorio(obra, orcamento_id=orcamento_id_param)
+        elif medicoes_list and any(m.orcamento_id for m in medicoes_list):
+            first_orc = next((m.orcamento for m in medicoes_list if m.orcamento_id), None)
+            orcamento = first_orc
+        else:
+            orcamento = getattr(obra, 'orcamento', None)
+
+        # Escopo de acumulado consistente com a planilha selecionada
+        if orcamento and orcamento.tipo == Orcamento.TIPO_ADITIVO:
+            todas_medicoes_qs = [
+                m for m in base_qs
+                if m.tipo_medicao == Medicao.TIPO_ADITIVO and m.orcamento_id == orcamento.id
+            ]
+        elif tipo_param in [Medicao.TIPO_CONTRATO, Medicao.TIPO_ADITIVO]:
+            todas_medicoes_qs = [m for m in base_qs if m.tipo_medicao == tipo_param]
+        else:
+            todas_medicoes_qs = [m for m in base_qs if m.tipo_medicao == Medicao.TIPO_CONTRATO]
+
+        if not medicoes_ids_str and not medicao_id:
+            medicoes_list = [m for m in medicoes_list if m.tipo_medicao != Medicao.TIPO_REAJUSTE]
+
+        # Calcula acumulado sequencial para exibição
         acumulado_geral = Decimal('0.00')
         acumulado_por_id = {}
         total_aprovado = Decimal('0.00')
@@ -172,12 +256,11 @@ class RelatorioMedicoesView(APIView):
         for m in medicoes_list:
             m.valor_acumulado = acumulado_por_id.get(m.id, Decimal('0.00'))
 
-        valor_total_orcamento = obra.valor_contrato
-        orcamento = getattr(obra, 'orcamento', None)
+        valor_total_orcamento = Decimal('0.00') if (orcamento and orcamento.tipo == Orcamento.TIPO_ADITIVO) else obra.valor_contrato
         if orcamento:
             itens_folha = orcamento.itens.filter(eh_item_pai=False)
             if itens_folha.exists():
-                valor_total_orcamento = sum((i.valor_total_reajustado for i in itens_folha), Decimal('0.00'))
+                valor_total_orcamento = sum((i.valor_total_base for i in itens_folha), Decimal('0.00'))
 
         percentual_executado = float(round((total_aprovado / valor_total_orcamento) * Decimal('100.0'), 2)) if valor_total_orcamento > Decimal('0.00') else 0.0
         saldo_restante = max(Decimal('0.00'), valor_total_orcamento - total_aprovado)
@@ -199,7 +282,6 @@ class RelatorioMedicoesView(APIView):
                 s = format(d.normalize(), 'f')
                 return s if s not in ('-0', '') else '0'
 
-            # Passo 1: Calcula valores para todos os itens folha
             for item in itens_qs:
                 if not item.eh_item_pai:
                     ims_selecionadas = [im for im in item.itens_medicao.all() if im.medicao_id in medicoes_filtradas_ids]
@@ -209,7 +291,7 @@ class RelatorioMedicoesView(APIView):
                     ims_aprovadas = [im for im in item.itens_medicao.all() if im.medicao.status == 'aprovada']
                     qtd_acumulada = sum((im.quantidade for im in ims_aprovadas), Decimal('0.0000'))
 
-                    v_unit = item.valor_unitario_reajustado
+                    v_unit = item.valor_unitario
                     v_total_nesta = round(qtd_nesta * v_unit, 2)
                     saldo_qtd = max(Decimal('0.0000'), item.quantidade_contratada - qtd_acumulada)
                     pct_nesta = (qtd_nesta / item.quantidade_contratada * Decimal('100')) if item.quantidade_contratada > Decimal('0') else Decimal('0')
@@ -222,7 +304,6 @@ class RelatorioMedicoesView(APIView):
                     item.qtd_acumulada = float(qtd_acumulada)
                     item.saldo_qtd = float(saldo_qtd)
 
-            # Passo 2: Calcula subtotais medidos nos itens pai / subtítulos a partir das folhas descendentes
             folhas_list = [it for it in itens_qs if not it.eh_item_pai]
             for item in itens_qs:
                 if item.eh_item_pai:
@@ -237,18 +318,25 @@ class RelatorioMedicoesView(APIView):
                 itens_detalhe.append(item)
 
         hoje_formatado = datetime.date.today().strftime('%d/%m/%Y')
+        titulo_planilha = orcamento.titulo_exibicao if orcamento else 'Orçamento Original'
+        eh_aditivo = bool(orcamento and orcamento.tipo == Orcamento.TIPO_ADITIVO)
+
         if len(medicoes_list) == 1:
-            nome_arquivo = f"medicao_{medicoes_list[0].numero}_{obra.id_obra.replace('/', '_')}.pdf"
+            prefix = f"aditivo_{orcamento.numero_aditivo}_medicao_" if eh_aditivo else "medicao_"
+            nome_arquivo = f"{prefix}{medicoes_list[0].numero}_{obra.id_obra.replace('/', '_')}.pdf"
         else:
-            nome_arquivo = f"resumo_medicoes_{obra.id_obra.replace('/', '_')}.pdf"
+            prefix = f"resumo_aditivo_{orcamento.numero_aditivo}_" if eh_aditivo else "resumo_medicoes_"
+            nome_arquivo = f"{prefix}{obra.id_obra.replace('/', '_')}.pdf"
 
         logo_empresa_base64 = obter_imagem_base64(obra.empresa.logo) if obra.empresa and obra.empresa.logo else ''
 
         contexto = {
             'obra': obra,
             'orcamento': orcamento,
+            'titulo_planilha': titulo_planilha,
+            'eh_aditivo': eh_aditivo,
             'medicoes': medicoes_list,
-            'todas_medicoes_count': todas_medicoes_qs.count(),
+            'todas_medicoes_count': len(todas_medicoes_qs),
             'total_selecionado': float(total_selecionado),
             'percentual_selecionado': percentual_selecionado,
             'total_aprovado': float(total_aprovado),
@@ -257,7 +345,7 @@ class RelatorioMedicoesView(APIView):
             'saldo_restante': float(saldo_restante),
             'itens_detalhe': itens_detalhe,
             'data_emissao': hoje_formatado,
-            'filtro_ativo': bool(medicao_id or medicoes_ids_str),
+            'filtro_ativo': bool(medicao_id or medicoes_ids_str or tipo_param or orcamento_id_param),
             'logo_empresa_base64': logo_empresa_base64,
         }
 
@@ -266,8 +354,8 @@ class RelatorioMedicoesView(APIView):
 
 class RelatorioOrcamentoAcumuladoView(APIView):
     """
-    Gera o PDF hierárquico consolidado do Orçamento com valores unitários reajustados,
-    quantidades medidas acumuladas e saldo restante.
+    Gera o PDF hierárquico consolidado do Orçamento (Original ou Termo Aditivo)
+    com quantidades medidas acumuladas e saldo restante.
     """
     permission_classes = [permissions.IsAuthenticated]
 
@@ -275,8 +363,9 @@ class RelatorioOrcamentoAcumuladoView(APIView):
         obra = get_object_or_404(Obra.objects.select_related('empresa__usuario'), pk=id)
         verificar_acesso_obra(request.user, obra)
         download = request.query_params.get('download', 'false').lower() == 'true'
+        orcamento_id = request.query_params.get('orcamento_id')
 
-        orcamento = getattr(obra, 'orcamento', None)
+        orcamento = _resolve_orcamento_relatorio(obra, orcamento_id=orcamento_id)
         itens_orcamento = []
         total_contratado = Decimal('0.00')
         total_medido = Decimal('0.00')
@@ -284,13 +373,12 @@ class RelatorioOrcamentoAcumuladoView(APIView):
         if orcamento:
             itens_qs = list(orcamento.itens.select_related('orcamento').prefetch_related('itens_medicao__medicao').all().order_by('ordem', 'id'))
 
-            # Passo 1: Pré-calcula medições aprovadas nos itens folha
             for item in itens_qs:
                 if not item.eh_item_pai:
                     itens_medicao_aprovadas = [im for im in item.itens_medicao.all() if im.medicao.status == 'aprovada']
                     qtd_medida = sum((im.quantidade for im in itens_medicao_aprovadas), Decimal('0.0000'))
-                    v_unit = item.valor_unitario_reajustado
-                    v_total_item = item.valor_total_reajustado
+                    v_unit = item.valor_unitario
+                    v_total_item = item.valor_total_base
                     v_medido = round(qtd_medida * v_unit, 4)
                     saldo_qtd = max(Decimal('0.0000'), item.quantidade_contratada - qtd_medida)
                     perc_exec = float(round((v_medido / v_total_item) * Decimal('100.0'), 2)) if v_total_item > 0 else 0.0
@@ -304,13 +392,12 @@ class RelatorioOrcamentoAcumuladoView(APIView):
                     item.saldo_qtd = float(saldo_qtd)
                     item.percentual_executado = perc_exec
 
-            # Passo 2: Calcula subtotais medidos e % executado dos itens pai e subtítulos
             folhas_list = [it for it in itens_qs if not it.eh_item_pai]
             for item in itens_qs:
                 if item.eh_item_pai:
                     prefixo = f"{item.codigo}."
                     v_medido_pai = sum((f._v_medido_dec for f in folhas_list if f.codigo.startswith(prefixo)), Decimal('0.0000'))
-                    v_total_pai = item.valor_total_reajustado
+                    v_total_pai = item.valor_total_base
                     perc_pai = float(round((v_medido_pai / v_total_pai) * Decimal('100.0'), 2)) if v_total_pai > 0 else 0.0
                     item.qtd_medida = 0.0
                     item.valor_medido = float(v_medido_pai)
@@ -321,16 +408,25 @@ class RelatorioOrcamentoAcumuladoView(APIView):
 
         percentual_geral = float(round((total_medido / total_contratado) * Decimal('100.0'), 2)) if total_contratado > 0 else 0.0
         hoje_formatado = datetime.date.today().strftime('%d/%m/%Y')
-        nome_arquivo = f"orcamento_{obra.id_obra.replace('/', '_')}.pdf"
+        titulo_planilha = orcamento.titulo_exibicao if orcamento else 'Orçamento Original'
+        eh_aditivo = bool(orcamento and orcamento.tipo == Orcamento.TIPO_ADITIVO)
+        sufixo = f"aditivo_{orcamento.numero_aditivo}_" if eh_aditivo else ""
+        nome_arquivo = f"orcamento_{sufixo}{obra.id_obra.replace('/', '_')}.pdf"
+        logo_empresa_base64 = obter_imagem_base64(obra.empresa.logo) if obra.empresa and obra.empresa.logo else ''
+
+        total_contratado_final = total_contratado if (total_contratado > 0 or eh_aditivo) else obra.valor_contrato
 
         contexto = {
             'obra': obra,
             'orcamento': orcamento,
+            'titulo_planilha': titulo_planilha,
+            'eh_aditivo': eh_aditivo,
             'itens_orcamento': itens_orcamento,
-            'total_contratado': float(total_contratado if total_contratado > 0 else obra.valor_contrato),
+            'total_contratado': float(total_contratado_final),
             'total_medido': float(total_medido),
             'percentual_geral': percentual_geral,
             'data_emissao': hoje_formatado,
+            'logo_empresa_base64': logo_empresa_base64,
         }
 
         return gerar_pdf('relatorios/orcamento_acumulado.html', contexto, nome_arquivo, request=request, download=download)

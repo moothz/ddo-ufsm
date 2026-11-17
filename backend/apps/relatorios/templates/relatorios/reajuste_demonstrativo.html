@@ -1,0 +1,121 @@
+{% extends "relatorios/base_relatorio.html" %}
+{% load relatorio_tags %}
+
+{% block title %}Demonstrativo de Reajustes — Obra {{ obra.id_obra }}{% endblock %}
+
+{% block doc_title %}Demonstrativo de Reajustes Contratuais — PROINFRA UFSM{% endblock %}
+
+{% block extra_style %}
+<style>
+  @page {
+    size: A4 landscape;
+    margin: 15mm 12mm 15mm 12mm;
+  }
+  .tr-destaque-reajuste {
+    background-color: #fff9c4 !important;
+    font-weight: bold;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+  <!-- Resumo de Parâmetros de Reajuste -->
+  <div class="card-info" style="margin-bottom: 15px;">
+    <table style="width: 100%; font-size: 8.5pt;">
+      <tr>
+        <td class="label">Percentual de Reajuste:</td>
+        <td class="value text-bold">{{ demo.reajuste_percentual_exibicao|floatformat:2 }}%</td>
+        <td class="label">Data-Base:</td>
+        <td class="value text-bold">{% if demo.reajuste_data_base %}{{ demo.reajuste_data_base|date:"d/m/Y" }}{% else %}Não definida{% endif %}</td>
+      </tr>
+      <tr>
+        <td class="label">Saldo Previsto para Reajuste:</td>
+        <td class="value text-bold">R$ {{ demo.reajuste_valor_previsto|moeda_br }}</td>
+        <td class="label">Total Acumulado em Reajustes:</td>
+        <td class="value text-bold" style="color: #21376b;">R$ {{ demo.total_reajustes_geral|moeda_br }}</td>
+      </tr>
+      <tr>
+        <td class="label">Total de Reajustes Aprovados:</td>
+        <td class="value text-bold" style="color: #198754;">R$ {{ demo.total_reajustes_aprovados|moeda_br }}</td>
+        <td class="label">Saldo de Reajuste Disponível:</td>
+        <td class="value text-bold" style="color: #dc3545;">R$ {{ demo.saldo_reajuste|moeda_br }}</td>
+      </tr>
+    </table>
+  </div>
+
+  <div class="secao-titulo">Demonstrativo Sequencial de Medições de Reajuste</div>
+
+  {% if demo.linhas %}
+  <table class="relatorio-tabela">
+    <thead>
+      <tr>
+        <th style="width: 9%;" class="text-center">Data</th>
+        <th style="width: 7%;" class="text-center">Nº Reaj.</th>
+        <th style="width: 19%;">Descrição / Referência</th>
+        <th style="width: 13%;" class="text-right">Total da Medição Base (R$)</th>
+        <th style="width: 8%;" class="text-right">Reajuste (%)</th>
+        <th style="width: 12%;" class="text-right">Nota de Reajuste (R$)</th>
+        <th style="width: 11%;" class="text-right">Anteriores (R$)</th>
+        <th style="width: 11%;" class="text-right">Acumulado Total (R$)</th>
+        <th style="width: 10%;" class="text-right">Saldo (R$)</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for linha in demo.linhas %}
+      <tr class="{% if linha.destacada %}tr-destaque-reajuste{% endif %}">
+        <td class="text-center">{{ linha.data|date:"d/m/Y" }}</td>
+        <td class="text-center text-bold">#{{ linha.numero }}</td>
+        <td>
+          {{ linha.descricao }}
+          <div style="font-size: 7pt; color: #555; font-weight: normal;">Status: {{ linha.status_display }}</div>
+        </td>
+        <td class="text-right">R$ {{ linha.total_medicao_base|moeda_br }}</td>
+        <td class="text-right">{{ linha.reajuste_percentual_exibicao|floatformat:2 }}%</td>
+        <td class="text-right text-bold" style="color: #198754;">R$ {{ linha.valor_reajuste|moeda_br }}</td>
+        <td class="text-right">R$ {{ linha.medicoes_anteriores|moeda_br }}</td>
+        <td class="text-right text-bold" style="color: #21376b;">R$ {{ linha.acumulado_total|moeda_br }}</td>
+        <td class="text-right">R$ {{ linha.saldo|moeda_br }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot>
+      {% if linha_destaque %}
+      <tr style="background-color: #21376b; color: #ffffff; font-weight: bold; font-size: 9pt;">
+        <td colspan="5" class="text-right">Total da Nota de Reajuste Referente à {{ linha_destaque.descricao }}:</td>
+        <td class="text-right" style="color: #fff9c4;">R$ {{ linha_destaque.valor_reajuste|moeda_br }}</td>
+        <td colspan="3" class="text-right">Saldo Restante: R$ {{ linha_destaque.saldo|moeda_br }}</td>
+      </tr>
+      {% else %}
+      <tr style="background-color: #21376b; color: #ffffff; font-weight: bold; font-size: 9pt;">
+        <td colspan="5" class="text-right">Totais Consolidados de Reajuste:</td>
+        <td class="text-right" style="color: #fff9c4;">R$ {{ demo.total_reajustes_geral|moeda_br }}</td>
+        <td colspan="3" class="text-right">Saldo Atual: R$ {{ demo.saldo_reajuste|moeda_br }}</td>
+      </tr>
+      {% endif %}
+    </tfoot>
+  </table>
+  {% else %}
+    <div class="card-info text-center" style="padding: 15px;">
+      Nenhuma medição de reajuste registrada até o momento.
+    </div>
+  {% endif %}
+
+  <!-- Assinaturas -->
+  <div style="margin-top: 40px; text-align: center; page-break-inside: avoid;">
+    <table style="width: 100%; font-size: 8.5pt;">
+      <tr>
+        <td style="width: 45%;">
+          __________________________________________________<br>
+          <strong>Representante da Empresa Contratada</strong><br>
+          {{ obra.empresa.razao_social|default:obra.empresa.usuario.nome }}
+        </td>
+        <td style="width: 10%;"></td>
+        <td style="width: 45%;">
+          __________________________________________________<br>
+          <strong>Fiscal da UFSM</strong><br>
+          PROINFRA / UFSM
+        </td>
+      </tr>
+    </table>
+  </div>
+{% endblock %}

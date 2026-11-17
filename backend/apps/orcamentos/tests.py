@@ -219,19 +219,25 @@ class OrcamentoAPITests(APITestCase):
         self.assertEqual(item_12.valor_unitario, Decimal('1000.0000'))
         self.assertEqual(item_12.valor_unitario_reajustado, Decimal('1000.0000'))
 
-        # Aplica reajuste de 10% com data-base anterior a hoje
+        # Configura reajuste de 10% (em separado, sem alterar preços unitários da planilha inicial)
         ontem = datetime.date.today() - datetime.timedelta(days=1)
         response_reajuste = self.client.patch(f'/api/v1/obras/{self.obra.id}/orcamento/reajuste/', {
             'reajuste_percentual': '0.1000',
-            'reajuste_data_base': str(ontem)
+            'reajuste_data_base': str(ontem),
+            'reajuste_valor_previsto': '5000.00',
         })
         self.assertEqual(response_reajuste.status_code, status.HTTP_200_OK)
 
         item_12.refresh_from_db()
-        # O valor base NUNCA é alterado no banco
+        # Regra UFSM: reajuste NÃO incide sobre a planilha inicialmente importada
         self.assertEqual(item_12.valor_unitario, Decimal('1000.0000'))
-        # O valor reajustado é calculado dinamicamente: 1000 * 1.10 = 1100
-        self.assertEqual(item_12.valor_unitario_reajustado, Decimal('1100.0000'))
+        self.assertEqual(item_12.valor_unitario_reajustado, Decimal('1000.0000'))
+
+        # Demonstrativo em separado retorna os parâmetros configurados
+        res_demo = self.client.get(f'/api/v1/obras/{self.obra.id}/orcamento/reajuste-demonstrativo/')
+        self.assertEqual(res_demo.status_code, status.HTTP_200_OK)
+        self.assertEqual(Decimal(str(res_demo.data['reajuste_percentual'])), Decimal('0.1000'))
+        self.assertEqual(Decimal(str(res_demo.data['reajuste_valor_previsto'])), Decimal('5000.00'))
 
     def test_resumo_orcamento(self):
         self.client.force_authenticate(user=self.eng_user)
@@ -437,4 +443,44 @@ class OrcamentoAPITests(APITestCase):
         item_15_1_resumo = next(i for i in res_resumo_all.data if i['codigo'] == '15.1')
         self.assertTrue(item_15_1_resumo['eh_item_pai'])
         self.assertEqual(Decimal(str(item_15_1_resumo['valor_total_reajustado'])), Decimal('3854.4000'))
+
+    def test_aditivos_em_separado_e_sync_numero_aditivos(self):
+        self.client.force_authenticate(user=self.proinfra)
+
+        # Atualizar obra com numero_aditivos = 2 deve gerar Aditivo 01 e Aditivo 02 automaticamente
+        self.obra.numero_aditivos = 2
+        self.obra.save()
+        aditivos = Orcamento.objects.filter(obra=self.obra, tipo=Orcamento.TIPO_ADITIVO).order_by('numero_aditivo')
+        self.assertEqual(aditivos.count(), 2)
+        self.assertEqual(aditivos[0].titulo_exibicao, 'Aditivo 01')
+        self.assertEqual(aditivos[1].titulo_exibicao, 'Aditivo 02')
+
+        # Importa planilha Original e depois planilha específica no Aditivo 01
+        excel_orig = _create_sample_excel_bytes()
+        res_orig = self.client.post(f'/api/v1/obras/{self.obra.id}/orcamento/importar/', {
+            'arquivo': SimpleUploadedFile('orig.xlsx', excel_orig, content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        }, format='multipart')
+        self.assertEqual(res_orig.status_code, status.HTTP_201_CREATED)
+
+        excel_ad1 = _create_sample_excel_bytes()
+        res_ad1 = self.client.post(f'/api/v1/obras/{self.obra.id}/orcamento/importar/', {
+            'orcamento_id': aditivos[0].id,
+            'arquivo': SimpleUploadedFile('aditivo_01.xlsx', excel_ad1, content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        }, format='multipart')
+        self.assertEqual(res_ad1.status_code, status.HTTP_201_CREATED)
+
+        # Lista completa retorna Original + Aditivo 01 + Aditivo 02 em separado
+        res_lista = self.client.get(f'/api/v1/obras/{self.obra.id}/orcamentos/')
+        self.assertEqual(res_lista.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(res_lista.data), 3)
+        self.assertEqual(res_lista.data[0]['tipo'], 'original')
+        self.assertEqual(res_lista.data[1]['tipo'], 'aditivo')
+        self.assertEqual(res_lista.data[1]['numero_aditivo'], 1)
+
+        # Excluir Aditivo 02 sincroniza numero_aditivos para 1
+        res_del = self.client.delete(f'/api/v1/orcamentos/{aditivos[1].id}/')
+        self.assertEqual(res_del.status_code, status.HTTP_204_NO_CONTENT)
+        self.obra.refresh_from_db()
+        self.assertEqual(self.obra.numero_aditivos, 1)
+
 

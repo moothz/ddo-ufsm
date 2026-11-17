@@ -1,8 +1,8 @@
 {% extends "relatorios/base_relatorio.html" %}
 
-{% block title %}Orçamento Físico-Financeiro Acumulado — Obra {{ obra.id_obra }}{% endblock %}
+{% block title %}{{ titulo_planilha|default:"Orçamento Físico-Financeiro Acumulado" }} — Obra {{ obra.id_obra }}{% endblock %}
 
-{% block doc_title %}Orçamento Físico-Financeiro Consolidado — PROINFRA{% endblock %}
+{% block doc_title %}{{ titulo_planilha|default:"Orçamento Físico-Financeiro Consolidado" }} — PROINFRA{% endblock %}
 
 {% block extra_style %}
 <style>
@@ -27,10 +27,9 @@
 {% endblock %}
 
 {% block content %}
-  {% if orcamento and orcamento.reajuste_percentual > 0 %}
-  <div class="reajuste-box">
-    <strong>Informação de Reajuste Contratual:</strong> 
-    Reajuste aplicado de <strong>{{ orcamento.reajuste_percentual|floatformat:2 }}%</strong> a partir da data base <strong>{{ orcamento.reajuste_data_base|date:"d/m/Y" }}</strong>. Os valores unitários e totais exibidos já refletem a correção contratual.
+  {% if eh_aditivo %}
+  <div class="reajuste-box" style="background-color: #e8f4fd; border-color: #b6daff;">
+    <strong>Termo Aditivo Financeiro:</strong> {{ titulo_planilha }} (Planilha em separado do Orçamento Original).
   </div>
   {% endif %}
 

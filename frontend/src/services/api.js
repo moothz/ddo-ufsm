@@ -109,12 +109,24 @@ export default {
     return api.get('/api/v1/obras/dashboard-geral/')
   },
 
-  // Orçamentos
-  getOrcamento(obraId) {
-    return api.get(`/api/v1/obras/${obraId}/orcamento/`)
+  // Orçamentos, Aditivos e Reajustes
+  getOrcamentos(obraId) {
+    return api.get(`/api/v1/obras/${obraId}/orcamentos/`)
   },
-  deleteOrcamento(obraId) {
-    return api.delete(`/api/v1/obras/${obraId}/orcamento/`)
+  createAditivoOrcamento(obraId, data) {
+    return api.post(`/api/v1/obras/${obraId}/orcamentos/`, data)
+  },
+  updateOrcamentoById(orcamentoId, data) {
+    return api.patch(`/api/v1/orcamentos/${orcamentoId}/`, data)
+  },
+  deleteOrcamentoById(orcamentoId) {
+    return api.delete(`/api/v1/orcamentos/${orcamentoId}/`)
+  },
+  getOrcamento(obraId, params) {
+    return api.get(`/api/v1/obras/${obraId}/orcamento/`, { params })
+  },
+  deleteOrcamento(obraId, params) {
+    return api.delete(`/api/v1/obras/${obraId}/orcamento/`, { params })
   },
   importarOrcamento(obraId, formData, params) {
     return api.post(`/api/v1/obras/${obraId}/orcamento/importar/`, formData, {
@@ -124,6 +136,9 @@ export default {
   },
   configurarReajusteOrcamento(obraId, data) {
     return api.patch(`/api/v1/obras/${obraId}/orcamento/reajuste/`, data)
+  },
+  getReajusteDemonstrativo(obraId) {
+    return api.get(`/api/v1/obras/${obraId}/orcamento/reajuste-demonstrativo/`)
   },
   getOrcamentoResumo(obraId, params) {
     return api.get(`/api/v1/obras/${obraId}/orcamento/resumo/`, { params })
@@ -389,6 +404,12 @@ export default {
   },
   getRelatorioOrcamento(obraId, params) {
     return api.get(`/api/v1/obras/${obraId}/relatorios/orcamento/`, {
+      params,
+      responseType: 'blob',
+    })
+  },
+  getRelatorioReajuste(obraId, params) {
+    return api.get(`/api/v1/obras/${obraId}/relatorios/reajuste/`, {
       params,
       responseType: 'blob',
     })

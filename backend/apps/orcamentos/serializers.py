@@ -68,6 +68,8 @@ class OrcamentoSerializer(serializers.ModelSerializer):
     itens = ItemOrcamentoSerializer(many=True, read_only=True)
     obra_id_obra = serializers.CharField(source='obra.id_obra', read_only=True)
     obra_nome = serializers.CharField(source='obra.nome', read_only=True)
+    tipo_display = serializers.CharField(source='get_tipo_display', read_only=True)
+    titulo_exibicao = serializers.CharField(read_only=True)
     reajuste_ativo = serializers.BooleanField(read_only=True)
     valor_total_base = serializers.SerializerMethodField()
     valor_total_reajustado = serializers.SerializerMethodField()
@@ -81,8 +83,14 @@ class OrcamentoSerializer(serializers.ModelSerializer):
             'obra',
             'obra_id_obra',
             'obra_nome',
+            'tipo',
+            'tipo_display',
+            'numero_aditivo',
+            'titulo',
+            'titulo_exibicao',
             'reajuste_percentual',
             'reajuste_data_base',
+            'reajuste_valor_previsto',
             'reajuste_ativo',
             'arquivo_original',
             'arquivo_original_url',
@@ -124,7 +132,13 @@ class OrcamentoSerializer(serializers.ModelSerializer):
 
 class OrcamentoReajusteSerializer(serializers.Serializer):
     reajuste_percentual = serializers.DecimalField(max_digits=6, decimal_places=4, required=True)
-    reajuste_data_base = serializers.DateField(required=True)
+    reajuste_data_base = serializers.DateField(required=False, allow_null=True)
+    reajuste_valor_previsto = serializers.DecimalField(
+        max_digits=15,
+        decimal_places=2,
+        required=False,
+        min_value=Decimal('0.00')
+    )
 
     def validate_reajuste_percentual(self, value):
         if value < 0:

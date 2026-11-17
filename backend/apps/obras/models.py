@@ -186,6 +186,27 @@ class Obra(models.Model):
             self.id_obra = f"{max_num + 1:03d}/{ano}"
 
         super().save(*args, **kwargs)
+        if self.numero_aditivos and self.numero_aditivos > 0:
+            self.sync_aditivos_orcamentos()
+
+    @property
+    def orcamento(self):
+        return (
+            self.orcamentos.filter(tipo='original').order_by('id').first()
+            or self.orcamentos.order_by('numero_aditivo', 'id').first()
+        )
+
+    def sync_aditivos_orcamentos(self):
+        """Garante que existam planilhas de aditivo correspondentes a numero_aditivos."""
+        from apps.orcamentos.models import Orcamento
+        qtd = max(0, int(self.numero_aditivos or 0))
+        for i in range(1, qtd + 1):
+            Orcamento.objects.get_or_create(
+                obra=self,
+                tipo=Orcamento.TIPO_ADITIVO,
+                numero_aditivo=i,
+                defaults={'titulo': f'Aditivo {i:02d}'},
+            )
 
 
 def documento_obra_upload_path(instance, filename):

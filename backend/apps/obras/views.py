@@ -170,16 +170,17 @@ class ObraViewSet(viewsets.ModelViewSet):
             'retornada': sum(1 for m in medicoes_qs if m.status == 'retornada'),
         }
 
-        # Cálculo do valor do orçamento
+        # Cálculo do valor do orçamento (planilha original + aditivos contratados)
         valor_total_orcamento = Decimal('0.00')
-        if hasattr(obra, 'orcamento') and obra.orcamento:
-            itens_folha = obra.orcamento.itens.filter(eh_item_pai=False)
-            if itens_folha.exists():
-                valor_total_orcamento = sum((i.valor_total_reajustado for i in itens_folha), Decimal('0.00'))
+        orcamentos_obra = list(obra.orcamentos.prefetch_related('itens').all()) if hasattr(obra, 'orcamentos') else []
+        for orc in orcamentos_obra:
+            itens_folha = [i for i in orc.itens.all() if not i.eh_item_pai]
+            if itens_folha:
+                valor_total_orcamento += sum((i.valor_total_base for i in itens_folha), Decimal('0.00'))
             else:
-                itens_raiz = obra.orcamento.itens.filter(item_pai=None)
-                if itens_raiz.exists():
-                    valor_total_orcamento = sum((i.valor_total_reajustado for i in itens_raiz), Decimal('0.00'))
+                itens_raiz = [i for i in orc.itens.all() if i.item_pai_id is None]
+                if itens_raiz:
+                    valor_total_orcamento += sum((i.valor_total_base for i in itens_raiz), Decimal('0.00'))
 
         if valor_total_orcamento <= Decimal('0.00'):
             valor_total_orcamento = obra.valor_contrato
@@ -198,6 +199,7 @@ class ObraViewSet(viewsets.ModelViewSet):
             medicoes_por_numero.append({
                 'id': m.id,
                 'numero': m.numero,
+                'tipo_medicao': getattr(m, 'tipo_medicao', 'contrato'),
                 'status': m.status,
                 'data_criacao': m.data_criacao,
                 'data_aprovacao': m.data_aprovacao,

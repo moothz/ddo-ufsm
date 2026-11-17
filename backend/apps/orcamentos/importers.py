@@ -143,6 +143,7 @@ class OrcamentoImporter:
 
         col_unit_bdi_start = None
         col_total_group_start = None
+        found_item_header = False
 
         for c in range(1, max_c):
             h_text = str(self.ws.cell(row=header_row, column=c).value or '').strip().lower()
@@ -150,7 +151,8 @@ class OrcamentoImporter:
                 continue
             if h_text == 'item':
                 col_map['item'] = c
-            elif 'código' in h_text or 'codigo' in h_text:
+                found_item_header = True
+            elif 'código' in h_text or 'codigo' in h_text or h_text in ['cód.', 'cod.', 'cód', 'cod']:
                 col_map['codigo'] = c
             elif 'banco' in h_text:
                 col_map['banco'] = c
@@ -160,7 +162,7 @@ class OrcamentoImporter:
                 col_map['unidade'] = c
             elif 'quant' in h_text or 'qtd' in h_text:
                 col_map['qtd'] = c
-            elif 'valor unit' in h_text or 'p. unit' in h_text or 'preço unit' in h_text or 'preco unit' in h_text:
+            elif h_text == 'com bdi' or 'valor unit' in h_text or 'p. unit' in h_text or 'preço unit' in h_text or 'preco unit' in h_text:
                 if 'bdi' in h_text:
                     col_unit_bdi_start = c
                 else:
@@ -168,31 +170,42 @@ class OrcamentoImporter:
             elif h_text == 'total' or h_text.startswith('valor total'):
                 col_total_group_start = c
 
+        # Planilhas tipo Aditivo UFSM usam coluna 'CÓD.' como código hierárquico do item (1, 1.1)
+        if not found_item_header and col_map['codigo'] is not None and col_map['codigo'] < (col_map['descricao'] or 99):
+            col_map['item'] = col_map['codigo']
+            col_map['codigo'] = None
+
         if has_sub_header:
-            sub_row = header_row + 1
+            sub_rows = [header_row + 1]
+            second_sub = ' '.join([str(self.ws.cell(row=header_row + 2, column=cc).value or '').lower() for cc in range(1, max_c)])
+            if 'm. o' in second_sub or 'mat.' in second_sub:
+                sub_rows.append(header_row + 2)
+
             # Define até onde vai o grupo de Valor Unitário (antes do grupo Total da linha)
             unit_group_start = col_unit_bdi_start or col_map['unit_sem_bdi'] or (col_map['qtd'] + 1)
             unit_group_end = (col_total_group_start - 1) if col_total_group_start else min(unit_group_start + 3, max_c - 1)
 
-            # Se unit_sem_bdi tinha subcabeçalho M.O./MAT./Total e não havia col_unit_bdi_start explícito
-            sub_at_sem_bdi = str(self.ws.cell(row=sub_row, column=unit_group_start).value or '').strip().lower()
-            if col_map['unit_sem_bdi'] == unit_group_start and ('m. o' in sub_at_sem_bdi or 'mo' in sub_at_sem_bdi):
-                col_map['unit_sem_bdi'] = None
+            for sub_row in sub_rows:
+                # Se unit_sem_bdi tinha subcabeçalho M.O./MAT./Total e não havia col_unit_bdi_start explícito
+                sub_at_sem_bdi = str(self.ws.cell(row=sub_row, column=unit_group_start).value or '').strip().lower()
+                if col_map['unit_sem_bdi'] == unit_group_start and ('m. o' in sub_at_sem_bdi or 'mo' in sub_at_sem_bdi):
+                    col_map['unit_sem_bdi'] = None
 
-            for c in range(unit_group_start, unit_group_end + 1):
-                s_text = str(self.ws.cell(row=sub_row, column=c).value or '').strip().lower()
-                if 'm. o' in s_text or s_text in ['mo', 'm.o.', 'm.o']:
-                    col_map['unit_mo'] = c
-                elif 'mat' in s_text:
-                    col_map['unit_mat'] = c
-                elif 'total' in s_text:
-                    col_map['unit_com_bdi'] = c
+                for c in range(unit_group_start, min(unit_group_end + 1, max_c)):
+                    s_text = str(self.ws.cell(row=sub_row, column=c).value or '').strip().lower()
+                    if 'm. o' in s_text or s_text in ['mo', 'm.o.', 'm.o']:
+                        col_map['unit_mo'] = c
+                    elif 'mat' in s_text:
+                        col_map['unit_mat'] = c
+                    elif 'total' in s_text:
+                        col_map['unit_com_bdi'] = c
 
             if col_total_group_start:
-                for c in range(col_total_group_start, min(col_total_group_start + 4, max_c)):
-                    s_text = str(self.ws.cell(row=sub_row, column=c).value or '').strip().lower()
-                    if 'total' in s_text:
-                        col_map['total_linha'] = c
+                for sub_row in sub_rows:
+                    for c in range(col_total_group_start, min(col_total_group_start + 4, max_c)):
+                        s_text = str(self.ws.cell(row=sub_row, column=c).value or '').strip().lower()
+                        if 'total' in s_text:
+                            col_map['total_linha'] = c
                 if not col_map['total_linha']:
                     col_map['total_linha'] = col_total_group_start
         else:
@@ -228,12 +241,21 @@ class OrcamentoImporter:
                 header_row = r
                 break
 
-        # Verifica se a linha seguinte é um subcabeçalho ('M. O.', 'MAT.', 'Total')
+        # Verifica se a(s) linha(s) seguinte(s) são subcabeçalhos ('M. O.', 'MAT.', 'Total', 'Preço unitário')
         start_row = header_row + 1
         next_row_text = ' '.join([str(self.ws.cell(row=start_row, column=c).value or '').lower() for c in range(1, 14)])
-        has_sub_header = ('m. o.' in next_row_text or 'mat.' in next_row_text or 'total' in next_row_text)
+        has_sub_header = (
+            'm. o.' in next_row_text
+            or 'mat.' in next_row_text
+            or 'total' in next_row_text
+            or 'preço unit' in next_row_text
+            or 'preco unit' in next_row_text
+        )
         if has_sub_header:
             start_row += 1
+            second_row_text = ' '.join([str(self.ws.cell(row=start_row, column=c).value or '').lower() for c in range(1, 14)])
+            if 'm. o.' in second_row_text or 'mat.' in second_row_text:
+                start_row += 1
 
         col_map = self._mapear_colunas(header_row, has_sub_header)
 
@@ -250,6 +272,7 @@ class OrcamentoImporter:
                 'total sem bdi',
                 'total do bdi',
                 'total geral',
+                'total aditivo',
                 'composição do bdi',
                 'composicao do bdi',
                 'composição da taxa de benefícios',
@@ -347,23 +370,81 @@ class OrcamentoImporter:
         }
 
     @transaction.atomic
-    def importar(self, obra, arquivo_nome='orcamento.xlsx', substituir=False):
+    def importar(
+        self,
+        obra,
+        arquivo_nome='orcamento.xlsx',
+        substituir=False,
+        orcamento_id=None,
+        tipo=None,
+        numero_aditivo=0,
+        titulo='',
+    ):
         """
-        Executa o parsing e persiste o Orçamento e todos os ItemOrcamento no banco de dados.
+        Executa o parsing e persiste o Orçamento (Original ou Aditivo) e todos os ItemOrcamento.
         """
-        orcamento_existente = Orcamento.objects.filter(obra=obra).first()
+        from apps.obras.models import Obra as ObraModel
+
+        if orcamento_id:
+            orcamento_existente = Orcamento.objects.filter(pk=orcamento_id, obra=obra).first()
+            if not orcamento_existente:
+                raise ValueError("Planilha orçamentária não encontrada para esta obra.")
+            tipo = orcamento_existente.tipo
+            numero_aditivo = orcamento_existente.numero_aditivo
+        elif tipo == Orcamento.TIPO_ADITIVO:
+            num_ad = int(numero_aditivo or 0)
+            if num_ad > 0:
+                orcamento_existente = Orcamento.objects.filter(
+                    obra=obra,
+                    tipo=Orcamento.TIPO_ADITIVO,
+                    numero_aditivo=num_ad,
+                ).first()
+            else:
+                ultimo_ad = Orcamento.objects.filter(
+                    obra=obra,
+                    tipo=Orcamento.TIPO_ADITIVO,
+                ).order_by('-numero_aditivo').first()
+                numero_aditivo = (ultimo_ad.numero_aditivo + 1) if ultimo_ad else 1
+                orcamento_existente = None
+        else:
+            tipo = Orcamento.TIPO_ORIGINAL
+            numero_aditivo = 0
+            orcamento_existente = Orcamento.objects.filter(obra=obra, tipo=Orcamento.TIPO_ORIGINAL).first()
+
         if orcamento_existente:
-            if not substituir:
-                raise ValueError("Esta obra já possui um orçamento cadastrado. Confirme a substituição.")
-            if obra.medicoes.filter(status='aprovada').exists():
-                raise ValueError("Não é possível substituir a planilha orçamentária pois existem medições aprovadas vinculadas a esta obra.")
+            if orcamento_existente.itens.exists() and not substituir:
+                if orcamento_existente.tipo == Orcamento.TIPO_ORIGINAL:
+                    raise ValueError("Esta obra já possui um orçamento cadastrado. Confirme a substituição.")
+                raise ValueError("Esta planilha de aditivo já possui itens cadastrados. Confirme a substituição.")
+
+            med_aprovada = orcamento_existente.medicoes.filter(status='aprovada').exists()
+            if orcamento_existente.tipo == Orcamento.TIPO_ORIGINAL:
+                med_aprovada = med_aprovada or obra.medicoes.filter(
+                    tipo_medicao='contrato',
+                    orcamento__isnull=True,
+                    status='aprovada',
+                ).exists()
+            if med_aprovada:
+                raise ValueError("Não é possível substituir a planilha orçamentária pois existem medições aprovadas vinculadas a ela.")
+
             from apps.medicoes.models import ItemMedicao
             ItemMedicao.objects.filter(item_orcamento__orcamento=orcamento_existente).delete()
-            # Exclui itens antigos
             orcamento_existente.itens.all().delete()
             orcamento = orcamento_existente
+            if titulo:
+                orcamento.titulo = titulo
         else:
-            orcamento = Orcamento.objects.create(obra=obra)
+            num_ad = int(numero_aditivo or 0)
+            titulo_final = titulo or (f"Aditivo {num_ad:02d}" if tipo == Orcamento.TIPO_ADITIVO else "Orçamento Original")
+            orcamento = Orcamento.objects.create(
+                obra=obra,
+                tipo=tipo or Orcamento.TIPO_ORIGINAL,
+                numero_aditivo=num_ad,
+                titulo=titulo_final,
+            )
+            if orcamento.tipo == Orcamento.TIPO_ADITIVO and num_ad > (obra.numero_aditivos or 0):
+                ObraModel.objects.filter(pk=obra.pk).update(numero_aditivos=num_ad)
+                obra.numero_aditivos = num_ad
 
         parse_result = self.parse()
         itens_data = parse_result['itens']

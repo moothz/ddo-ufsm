@@ -17,6 +17,7 @@ from .serializers import (
     OrcamentoResumoItemSerializer,
 )
 from .importers import OrcamentoImporter
+from .services import build_reajuste_demonstrativo
 
 
 def _can_edit_orcamento(user, obra):
@@ -37,6 +38,112 @@ def _can_view_orcamento(user, obra):
     return False
 
 
+def _resolve_orcamento(obra, orcamento_id=None):
+    if orcamento_id:
+        return get_object_or_404(Orcamento, pk=orcamento_id, obra=obra)
+    return getattr(obra, 'orcamento', None)
+
+
+def _delete_orcamento(obra, orcamento):
+    """Exclui uma planilha (original ou aditivo) validando ausência de medições aprovadas."""
+    med_aprovada = orcamento.medicoes.filter(status='aprovada').exists()
+    if orcamento.tipo == Orcamento.TIPO_ORIGINAL:
+        med_aprovada = med_aprovada or obra.medicoes.filter(
+            tipo_medicao='contrato',
+            orcamento__isnull=True,
+            status='aprovada',
+        ).exists()
+
+    if med_aprovada:
+        return Response(
+            {'detail': 'Não é possível excluir a planilha orçamentária pois existem medições aprovadas vinculadas a ela.'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    was_aditivo = orcamento.tipo == Orcamento.TIPO_ADITIVO
+    with transaction.atomic():
+        from apps.medicoes.models import ItemMedicao
+        ItemMedicao.objects.filter(item_orcamento__orcamento=orcamento).delete()
+        orcamento.medicoes.update(orcamento=None)
+        orcamento.delete()
+        if was_aditivo:
+            total_aditivos = obra.orcamentos.filter(tipo=Orcamento.TIPO_ADITIVO).count()
+            Obra.objects.filter(pk=obra.pk).update(numero_aditivos=total_aditivos)
+
+    return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ObraOrcamentosListCreateView(APIView):
+    """Lista todas as planilhas (Original + Aditivos) ou cria um novo Termo Aditivo para a obra."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, obra_id):
+        obra = get_object_or_404(Obra, pk=obra_id)
+        if not _can_view_orcamento(request.user, obra):
+            return Response({'detail': 'Você não tem permissão para visualizar os orçamentos.'}, status=status.HTTP_403_FORBIDDEN)
+
+        orcamentos = obra.orcamentos.prefetch_related('itens__item_pai').order_by('numero_aditivo', 'id')
+        serializer = OrcamentoSerializer(orcamentos, many=True, context={'request': request})
+        return Response(serializer.data)
+
+    def post(self, request, obra_id):
+        obra = get_object_or_404(Obra, pk=obra_id)
+        if not _can_edit_orcamento(request.user, obra):
+            return Response(
+                {'detail': 'Apenas administradores PROINFRA ou engenheiros fiscais vinculados podem adicionar aditivos.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        ultimo_aditivo = obra.orcamentos.filter(tipo=Orcamento.TIPO_ADITIVO).order_by('-numero_aditivo').first()
+        proximo_num = (ultimo_aditivo.numero_aditivo + 1) if ultimo_aditivo else 1
+        titulo = str(request.data.get('titulo') or '').strip() or f"Aditivo {proximo_num:02d}"
+
+        orcamento = Orcamento.objects.create(
+            obra=obra,
+            tipo=Orcamento.TIPO_ADITIVO,
+            numero_aditivo=proximo_num,
+            titulo=titulo,
+        )
+        total_aditivos = obra.orcamentos.filter(tipo=Orcamento.TIPO_ADITIVO).count()
+        if total_aditivos > (obra.numero_aditivos or 0):
+            Obra.objects.filter(pk=obra.pk).update(numero_aditivos=total_aditivos)
+
+        serializer = OrcamentoSerializer(orcamento, context={'request': request})
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+
+class OrcamentoDetailView(APIView):
+    """Consulta, atualiza título/reajuste ou exclui uma planilha orçamentária específica."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, orcamento_id):
+        orcamento = get_object_or_404(Orcamento.objects.select_related('obra'), pk=orcamento_id)
+        if not _can_view_orcamento(request.user, orcamento.obra):
+            return Response({'detail': 'Permissão negada.'}, status=status.HTTP_403_FORBIDDEN)
+        serializer = OrcamentoSerializer(orcamento, context={'request': request})
+        return Response(serializer.data)
+
+    def patch(self, request, orcamento_id):
+        orcamento = get_object_or_404(Orcamento.objects.select_related('obra'), pk=orcamento_id)
+        if not _can_edit_orcamento(request.user, orcamento.obra):
+            return Response({'detail': 'Permissão negada para alterar esta planilha.'}, status=status.HTTP_403_FORBIDDEN)
+
+        if 'titulo' in request.data:
+            orcamento.titulo = str(request.data.get('titulo') or '').strip()
+        orcamento.save()
+        serializer = OrcamentoSerializer(orcamento, context={'request': request})
+        return Response(serializer.data)
+
+    def delete(self, request, orcamento_id):
+        orcamento = get_object_or_404(Orcamento.objects.select_related('obra'), pk=orcamento_id)
+        if not _can_edit_orcamento(request.user, orcamento.obra):
+            return Response(
+                {'detail': 'Apenas administradores PROINFRA ou engenheiros fiscais vinculados podem excluir esta planilha.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+        return _delete_orcamento(orcamento.obra, orcamento)
+
+
 class ObraOrcamentoView(APIView):
     permission_classes = [permissions.IsAuthenticated]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
@@ -46,7 +153,8 @@ class ObraOrcamentoView(APIView):
         if not _can_view_orcamento(request.user, obra):
             return Response({'detail': 'Você não tem permissão para visualizar este orçamento.'}, status=status.HTTP_403_FORBIDDEN)
 
-        orcamento = getattr(obra, 'orcamento', None)
+        orcamento_id = request.query_params.get('orcamento_id')
+        orcamento = _resolve_orcamento(obra, orcamento_id=orcamento_id)
         if not orcamento:
             return Response({'detail': 'Nenhum orçamento cadastrado para esta obra.'}, status=status.HTTP_404_NOT_FOUND)
 
@@ -61,22 +169,12 @@ class ObraOrcamentoView(APIView):
                 status=status.HTTP_403_FORBIDDEN
             )
 
-        orcamento = getattr(obra, 'orcamento', None)
+        orcamento_id = request.query_params.get('orcamento_id')
+        orcamento = _resolve_orcamento(obra, orcamento_id=orcamento_id)
         if not orcamento:
             return Response({'detail': 'Nenhum orçamento cadastrado para esta obra.'}, status=status.HTTP_404_NOT_FOUND)
 
-        if obra.medicoes.filter(status='aprovada').exists():
-            return Response(
-                {'detail': 'Não é possível excluir a planilha orçamentária pois existem medições aprovadas vinculadas a esta obra.'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
-        with transaction.atomic():
-            from apps.medicoes.models import ItemMedicao
-            ItemMedicao.objects.filter(item_orcamento__orcamento=orcamento).delete()
-            orcamento.delete()
-
-        return Response(status=status.HTTP_204_NO_CONTENT)
+        return _delete_orcamento(obra, orcamento)
 
 
 class ObraOrcamentoImportarView(APIView):
@@ -95,9 +193,22 @@ class ObraOrcamentoImportarView(APIView):
         substituir_raw = request.data.get('substituir', request.query_params.get('substituir', 'false'))
         substituir = str(substituir_raw).lower() in ['true', '1', 't', 'yes']
 
+        orcamento_id = request.data.get('orcamento_id') or request.query_params.get('orcamento_id') or None
+        tipo = request.data.get('tipo') or request.query_params.get('tipo') or None
+        numero_aditivo = request.data.get('numero_aditivo') or request.query_params.get('numero_aditivo') or 0
+        titulo = str(request.data.get('titulo') or '').strip()
+
         try:
             importer = OrcamentoImporter(arquivo)
-            relatorio = importer.importar(obra, arquivo_nome=arquivo.name, substituir=substituir)
+            relatorio = importer.importar(
+                obra,
+                arquivo_nome=arquivo.name,
+                substituir=substituir,
+                orcamento_id=orcamento_id,
+                tipo=tipo,
+                numero_aditivo=int(numero_aditivo or 0),
+                titulo=titulo,
+            )
             return Response({
                 'status': 'success',
                 'mensagem': f"Orçamento importado com sucesso! {relatorio['itens_importados']} itens processados.",
@@ -119,16 +230,36 @@ class ObraOrcamentoReajusteView(APIView):
 
         orcamento = getattr(obra, 'orcamento', None)
         if not orcamento:
-            return Response({'detail': 'Nenhum orçamento cadastrado para esta obra.'}, status=status.HTTP_404_NOT_FOUND)
+            orcamento = Orcamento.objects.create(
+                obra=obra,
+                tipo=Orcamento.TIPO_ORIGINAL,
+                numero_aditivo=0,
+                titulo='Orçamento Original',
+            )
 
         serializer = OrcamentoReajusteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
         orcamento.reajuste_percentual = serializer.validated_data['reajuste_percentual']
-        orcamento.reajuste_data_base = serializer.validated_data['reajuste_data_base']
+        if 'reajuste_data_base' in serializer.validated_data:
+            orcamento.reajuste_data_base = serializer.validated_data['reajuste_data_base']
+        if 'reajuste_valor_previsto' in serializer.validated_data:
+            orcamento.reajuste_valor_previsto = serializer.validated_data['reajuste_valor_previsto']
         orcamento.save()
 
         return Response(OrcamentoSerializer(orcamento, context={'request': request}).data)
+
+
+class ObraReajusteDemonstrativoView(APIView):
+    """Retorna a planilha/demonstrativo de reajustes em separado do orçamento base."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, obra_id):
+        obra = get_object_or_404(Obra, pk=obra_id)
+        if not _can_view_orcamento(request.user, obra):
+            return Response({'detail': 'Permissão negada.'}, status=status.HTTP_403_FORBIDDEN)
+
+        return Response(build_reajuste_demonstrativo(obra))
 
 
 class ObraOrcamentoResumoView(APIView):
@@ -139,7 +270,8 @@ class ObraOrcamentoResumoView(APIView):
         if not _can_view_orcamento(request.user, obra):
             return Response({'detail': 'Permissão negada.'}, status=status.HTTP_403_FORBIDDEN)
 
-        orcamento = getattr(obra, 'orcamento', None)
+        orcamento_id = request.query_params.get('orcamento_id')
+        orcamento = _resolve_orcamento(obra, orcamento_id=orcamento_id)
         if not orcamento:
             return Response({'detail': 'Nenhum orçamento cadastrado.'}, status=status.HTTP_404_NOT_FOUND)
 

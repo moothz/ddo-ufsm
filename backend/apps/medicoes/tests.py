@@ -256,3 +256,102 @@ class MedicaoPeriodoETestesRelatorio(TestCase):
         res_mult = self.client.get(f'/api/v1/obras/{self.obra.id}/relatorios/medicoes/?medicoes_ids={med1.id},{med2.id}')
         self.assertEqual(res_mult.status_code, status.HTTP_200_OK)
         self.assertEqual(res_mult['Content-Type'], 'application/pdf')
+
+    def test_medicoes_separadas_contrato_aditivo_e_reajuste(self):
+        # Configura reajuste separado na planilha original (4.31%, previsto R$ 5000.00)
+        self.orcamento.reajuste_percentual = Decimal('0.0431')
+        self.orcamento.reajuste_valor_previsto = Decimal('5000.00')
+        self.orcamento.save()
+
+        # Cria planilha de Aditivo 01 em separado
+        aditivo1 = Orcamento.objects.create(
+            obra=self.obra,
+            tipo=Orcamento.TIPO_ADITIVO,
+            numero_aditivo=1,
+            titulo='Aditivo 01',
+        )
+        item_ad1 = ItemOrcamento.objects.create(
+            orcamento=aditivo1,
+            codigo='1.1',
+            descricao='Serviço Extra Aditivo 01',
+            unidade='m2',
+            quantidade_contratada=Decimal('10.0000'),
+            valor_unitario=Decimal('200.0000'),
+            eh_item_pai=False,
+            ordem=1,
+        )
+
+        # Medição de contrato aprovada (#1, R$ 1000.00 = 20 * 50)
+        med_contrato = Medicao.objects.create(
+            obra=self.obra,
+            empresa=self.empresa,
+            tipo_medicao=Medicao.TIPO_CONTRATO,
+            orcamento=self.orcamento,
+            data_inicio=datetime.date(2026, 5, 1),
+            data_fim=datetime.date(2026, 5, 31),
+            status=Medicao.STATUS_APROVADA,
+        )
+        ItemMedicao.objects.create(medicao=med_contrato, item_orcamento=self.item_orc, quantidade=Decimal('20.0000'))
+
+        # 1. Empresa não pode misturar item do orçamento original em medição de aditivo
+        self.client.force_authenticate(user=self.user_empresa)
+        res_err = self.client.post('/api/v1/medicoes/', {
+            'obra': self.obra.id,
+            'tipo_medicao': 'aditivo',
+            'orcamento': aditivo1.id,
+            'data_inicio': '2026-05-01',
+            'data_fim': '2026-05-31',
+            'itens_dados': [{'item_orcamento': self.item_orc.id, 'quantidade': '1.0000'}],
+        }, format='json')
+        self.assertEqual(res_err.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # 2. Empresa cria Medição do Aditivo 01 -> recebe sequencial #1 próprio do Aditivo 01
+        res_ad = self.client.post('/api/v1/medicoes/', {
+            'obra': self.obra.id,
+            'tipo_medicao': 'aditivo',
+            'orcamento': aditivo1.id,
+            'data_inicio': '2026-05-01',
+            'data_fim': '2026-05-31',
+            'itens_dados': [{'item_orcamento': item_ad1.id, 'quantidade': '3.0000'}],
+        }, format='json')
+        self.assertEqual(res_ad.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(res_ad.data['numero'], 1)
+        self.assertEqual(res_ad.data['tipo_medicao'], 'aditivo')
+        self.assertEqual(Decimal(res_ad.data['valor_total']), Decimal('600.00'))
+
+        # 3. Empresa cria Medição de Reajuste referenciando a Medição do Contrato #1 -> calcula 4.31% de 1000 = 43.10
+        res_reaj = self.client.post('/api/v1/medicoes/', {
+            'obra': self.obra.id,
+            'tipo_medicao': 'reajuste',
+            'medicao_referencia': med_contrato.id,
+        }, format='json')
+        self.assertEqual(res_reaj.status_code, status.HTTP_201_CREATED)
+        reaj_id = res_reaj.data['id']
+        self.assertEqual(res_reaj.data['numero'], 1)
+        self.assertEqual(Decimal(res_reaj.data['valor_total']), Decimal('43.10'))
+
+        # Submissão e aprovação da Medição de Reajuste vinculada à medição base já aprovada
+        res_sub_r = self.client.post(f'/api/v1/medicoes/{reaj_id}/submeter/')
+        self.assertEqual(res_sub_r.status_code, status.HTTP_200_OK)
+
+        self.client.force_authenticate(user=self.user_eng)
+        res_apr_r = self.client.post(f'/api/v1/medicoes/{reaj_id}/aprovar/')
+        self.assertEqual(res_apr_r.status_code, status.HTTP_200_OK)
+
+        # Verifica Demonstrativo de Reajustes e todos os PDFs separados
+        res_demo = self.client.get(f'/api/v1/obras/{self.obra.id}/orcamento/reajuste-demonstrativo/')
+        self.assertEqual(res_demo.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(res_demo.data['linhas']), 1)
+        self.assertEqual(Decimal(str(res_demo.data['linhas'][0]['valor_reajuste'])), Decimal('43.10'))
+        self.assertEqual(Decimal(str(res_demo.data['saldo_reajuste'])), Decimal('4956.90'))
+
+        for pdf_url in [
+            f'/api/v1/obras/{self.obra.id}/relatorios/orcamento/?orcamento_id={aditivo1.id}',
+            f'/api/v1/obras/{self.obra.id}/relatorios/medicoes/?medicao_id={res_ad.data["id"]}',
+            f'/api/v1/obras/{self.obra.id}/relatorios/medicoes/?medicao_id={reaj_id}',
+            f'/api/v1/obras/{self.obra.id}/relatorios/reajuste/?medicao_id={reaj_id}',
+        ]:
+            r_pdf = self.client.get(pdf_url)
+            self.assertEqual(r_pdf.status_code, status.HTTP_200_OK, msg=pdf_url)
+            self.assertEqual(r_pdf['Content-Type'], 'application/pdf')
+

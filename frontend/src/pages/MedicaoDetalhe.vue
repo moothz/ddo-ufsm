@@ -9,6 +9,13 @@
             <h1 class="text-h5 text-weight-bold text-primary q-ma-none">
               Medição #{{ medicao.numero }}
             </h1>
+            <q-badge
+              :color="medicao.tipo_medicao === 'aditivo' ? 'secondary' : (medicao.tipo_medicao === 'reajuste' ? 'amber-8' : 'primary')"
+              :text-color="medicao.tipo_medicao === 'reajuste' ? 'dark' : 'white'"
+              class="text-weight-bold"
+            >
+              {{ medicao.orcamento_titulo || (medicao.tipo_medicao === 'reajuste' ? 'Reajuste Contratual' : 'Orçamento Original') }}
+            </q-badge>
             <q-chip
               :color="getStatusColor(medicao.status)"
               text-color="white"
@@ -312,10 +319,18 @@
       <div class="col-12 col-sm-6 col-md-3">
         <q-card class="card-rounded shadow-1 bg-secondary text-white">
           <q-card-section>
-            <div class="text-caption text-blue-1">Itens Medidos / Total</div>
-            <div class="text-h6 text-weight-bold">
-              {{ itensMedidosCount }} de {{ totalItensOrcamento }} itens
-            </div>
+            <template v-if="medicao.tipo_medicao === 'reajuste'">
+              <div class="text-caption text-blue-1">Índice Aplicado</div>
+              <div class="text-h6 text-weight-bold">
+                {{ ((Number(medicao.reajuste_percentual_aplicado) || 0) * 100).toFixed(2) }}%
+              </div>
+            </template>
+            <template v-else>
+              <div class="text-caption text-blue-1">Itens Medidos / Total</div>
+              <div class="text-h6 text-weight-bold">
+                {{ itensMedidosCount }} de {{ totalItensOrcamento }} itens
+              </div>
+            </template>
           </q-card-section>
         </q-card>
       </div>
@@ -345,12 +360,48 @@
       </div>
     </div>
 
+    <!-- Detalhamento de Reajuste Contratual (quando tipo_medicao === 'reajuste') -->
+    <q-card v-if="medicao.tipo_medicao === 'reajuste'" class="card-rounded shadow-1 q-mb-lg">
+      <q-card-section class="bg-amber-1 row items-center justify-between">
+        <div class="text-subtitle1 text-weight-bold text-primary row items-center q-gutter-sm">
+          <q-icon name="trending_up" color="amber-10" size="22px" />
+          <span>Detalhamento da Nota de Reajuste Contratual (Planilha Separada)</span>
+        </div>
+        <q-badge color="amber-8" text-color="dark" class="text-weight-bold">Reajuste Contratual</q-badge>
+      </q-card-section>
+      <q-separator />
+      <q-card-section>
+        <div class="row q-col-gutter-md">
+          <div class="col-12 col-sm-6 col-md-3">
+            <div class="text-caption text-grey-7">Referência / Descrição</div>
+            <div class="text-subtitle2 text-weight-bold text-primary">
+              {{ medicao.descricao_referencia || (medicao.medicao_referencia_numero ? `Medição #${medicao.medicao_referencia_numero}` : 'Reajuste avulso') }}
+            </div>
+          </div>
+          <div class="col-12 col-sm-6 col-md-3">
+            <div class="text-caption text-grey-7">Valor Base da Medição</div>
+            <div class="text-subtitle2 text-weight-bold">{{ formatMoeda(medicao.valor_base_referencia) }}</div>
+          </div>
+          <div class="col-12 col-sm-6 col-md-3">
+            <div class="text-caption text-grey-7">Percentual de Reajuste</div>
+            <div class="text-subtitle2 text-weight-bold">
+              {{ ((Number(medicao.reajuste_percentual_aplicado) || 0) * 100).toFixed(2) }}%
+            </div>
+          </div>
+          <div class="col-12 col-sm-6 col-md-3">
+            <div class="text-caption text-grey-7">Valor da Nota de Reajuste</div>
+            <div class="text-subtitle2 text-weight-bold text-accent">{{ formatMoeda(medicao.valor_total) }}</div>
+          </div>
+        </div>
+      </q-card-section>
+    </q-card>
+
     <!-- Tabela com Todas as Linhas do Orçamento (Realçando as Medidas nesta Medição) -->
-    <q-card class="card-rounded shadow-1 q-mb-lg">
+    <q-card v-else class="card-rounded shadow-1 q-mb-lg">
       <q-card-section class="row items-center justify-between">
         <div class="text-subtitle1 text-weight-bold text-primary row items-center q-gutter-sm">
           <q-icon name="format_list_numbered" size="22px" />
-          <span>Planilha Orçamentária Completa da Medição</span>
+          <span>Planilha: {{ medicao.orcamento_titulo || 'Orçamento Original' }}</span>
         </div>
         <div class="row items-center q-gutter-sm">
           <q-badge color="amber-3" text-color="dark" class="text-weight-bold q-pa-xs">
@@ -696,10 +747,19 @@ function formatQtdLimpa(val) {
 }
 
 async function carregarPlanilhaCompleta(medicaoData) {
+  if (medicaoData.tipo_medicao === 'reajuste') {
+    todasLinhasPlanilha.value = []
+    loadingOrcamento.value = false
+    return
+  }
   loadingOrcamento.value = true
   try {
     const targetObraId = medicaoData.obra || obraId.value
-    const res = await apiService.getOrcamentoResumo(targetObraId, { incluir_pais: true })
+    const params = { incluir_pais: true }
+    if (medicaoData.orcamento) {
+      params.orcamento_id = medicaoData.orcamento
+    }
+    const res = await apiService.getOrcamentoResumo(targetObraId, params)
     const itensOrc = Array.isArray(res.data) ? res.data : (res.data?.itens || [])
 
     const itensMedicaoMap = {}

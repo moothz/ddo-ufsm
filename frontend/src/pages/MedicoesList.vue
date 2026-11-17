@@ -14,6 +14,15 @@
 
       <div class="row items-center q-gutter-sm">
         <q-btn
+          outline
+          color="secondary"
+          icon="trending_up"
+          label="PDF Reajuste"
+          no-caps
+          :loading="exportandoReajustePdf"
+          @click="exportarPdfReajuste"
+        />
+        <q-btn
           color="secondary"
           icon="picture_as_pdf"
           label="Exportar PDF"
@@ -21,20 +30,45 @@
           no-caps
           @click="abrirModalExportar"
         />
-        <q-btn
+        <q-btn-dropdown
           v-if="authStore.isEmpresa"
+          split
           color="primary"
           icon="add"
           label="Nova Medição"
           unelevated
           no-caps
-          :to="`/empresa/obras/${obraId}/medicoes/nova`"
-        />
+          :to="novaMedicaoRoute"
+        >
+          <q-list>
+            <q-item clickable v-close-popup :to="`/empresa/obras/${obraId}/medicoes/nova?tipo=contrato`">
+              <q-item-section avatar><q-icon name="engineering" color="primary" /></q-item-section>
+              <q-item-section>
+                <q-item-label>Medição da Obra (Contrato)</q-item-label>
+                <q-item-label caption>Itens do orçamento original</q-item-label>
+              </q-item-section>
+            </q-item>
+            <q-item clickable v-close-popup :to="`/empresa/obras/${obraId}/medicoes/nova?tipo=aditivo`">
+              <q-item-section avatar><q-icon name="post_add" color="secondary" /></q-item-section>
+              <q-item-section>
+                <q-item-label>Medição de Aditivo</q-item-label>
+                <q-item-label caption>Itens de uma planilha aditiva</q-item-label>
+              </q-item-section>
+            </q-item>
+            <q-item clickable v-close-popup :to="`/empresa/obras/${obraId}/medicoes/nova?tipo=reajuste`">
+              <q-item-section avatar><q-icon name="trending_up" color="amber-10" /></q-item-section>
+              <q-item-section>
+                <q-item-label>Medição de Reajuste Contratual</q-item-label>
+                <q-item-label caption>Nota separada sobre medição base</q-item-label>
+              </q-item-section>
+            </q-item>
+          </q-list>
+        </q-btn-dropdown>
         <q-btn
           outline
           color="primary"
           icon="request_quote"
-          label="Ver Orçamento"
+          label="Ver Orçamentos"
           no-caps
           :to="getRotaOrcamento()"
         />
@@ -62,6 +96,23 @@
     <q-card class="card-rounded shadow-1 q-mb-lg">
       <q-card-section class="q-py-sm">
         <div class="row q-col-gutter-md items-center">
+          <div class="col-12 col-sm-5 col-md-4">
+            <q-select
+              v-model="filtroTipo"
+              dense
+              outlined
+              :options="[
+                { label: 'Todos os Tipos', value: null },
+                { label: 'Medição da Obra (Contrato)', value: 'contrato' },
+                { label: 'Medição de Aditivo', value: 'aditivo' },
+                { label: 'Medição de Reajuste', value: 'reajuste' },
+              ]"
+              emit-value
+              map-options
+              label="Tipo de Medição"
+              @update:model-value="carregarMedicoes"
+            />
+          </div>
           <div class="col-12 col-sm-4 col-md-3">
             <q-select
               v-model="filtroStatus"
@@ -114,6 +165,22 @@
               <q-badge v-if="props.row.flag_retorno" color="negative" dense>
                 Retornada
               </q-badge>
+            </div>
+          </q-td>
+        </template>
+
+        <!-- Custom Slot: Tipo / Planilha -->
+        <template v-slot:body-cell-tipo_medicao="props">
+          <q-td :props="props">
+            <q-badge
+              :color="getTipoColor(props.row.tipo_medicao)"
+              :text-color="props.row.tipo_medicao === 'reajuste' ? 'dark' : 'white'"
+              class="text-weight-bold"
+            >
+              {{ getTipoLabel(props.row) }}
+            </q-badge>
+            <div v-if="props.row.descricao_referencia" class="text-caption text-grey-7 q-mt-xs">
+              {{ props.row.descricao_referencia }}
             </div>
           </q-td>
         </template>
@@ -336,13 +403,21 @@ const obra = ref(null)
 const medicoes = ref([])
 const loading = ref(false)
 const exportandoPdf = ref(false)
+const exportandoReajustePdf = ref(false)
 const filtroStatus = ref(null)
+const filtroTipo = ref(null)
+
+const novaMedicaoRoute = computed(() => {
+  const tipo = filtroTipo.value || 'contrato'
+  return `/empresa/obras/${obraId.value}/medicoes/nova?tipo=${tipo}`
+})
 
 const modalExportarAberto = ref(false)
 const medicoesSelecionadasIds = ref([])
 
 const colunas = [
   { name: 'numero', label: 'Nº Medição', field: 'numero', align: 'left', sortable: true },
+  { name: 'tipo_medicao', label: 'Tipo / Planilha', field: 'tipo_medicao', align: 'left', sortable: true },
   { name: 'periodo', label: 'Período', field: 'periodo', align: 'left' },
   { name: 'data_criacao', label: 'Data de Lançamento', field: 'data_criacao', align: 'left', sortable: true },
   { name: 'valor_total', label: 'Valor Total Medido', field: 'valor_total', align: 'right', sortable: true },
@@ -405,6 +480,28 @@ async function confirmarExportacaoPdf() {
   }
 }
 
+async function exportarPdfReajuste() {
+  if (!obraId.value) return
+  exportandoReajustePdf.value = true
+  try {
+    const res = await apiService.getRelatorioReajuste(obraId.value, { download: true })
+    const blob = new Blob([res.data], { type: 'application/pdf' })
+    const url = window.URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.setAttribute('download', `reajuste_${obra.value?.id_obra?.replace('/', '_') || obraId.value}.pdf`)
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.URL.revokeObjectURL(url)
+    $q.notify({ type: 'positive', message: 'Demonstrativo de reajustes exportado com sucesso!' })
+  } catch (e) {
+    $q.notify({ type: 'negative', message: 'Erro ao gerar PDF do reajuste.' })
+  } finally {
+    exportandoReajustePdf.value = false
+  }
+}
+
 async function exportarMedicaoUnica(medicao) {
   if (!obraId.value || !medicao) return
   try {
@@ -416,7 +513,10 @@ async function exportarMedicaoUnica(medicao) {
     const url = window.URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.setAttribute('download', `medicao_${medicao.numero}_${obra.value?.id_obra?.replace('/', '_') || obraId.value}.pdf`)
+    const prefix = medicao.tipo_medicao === 'reajuste'
+      ? 'reajuste_medicao_'
+      : (medicao.tipo_medicao === 'aditivo' ? 'aditivo_medicao_' : 'medicao_')
+    link.setAttribute('download', `${prefix}${medicao.numero}_${obra.value?.id_obra?.replace('/', '_') || obraId.value}.pdf`)
     document.body.appendChild(link)
     link.click()
     link.remove()
@@ -444,6 +544,7 @@ async function carregarMedicoes() {
   try {
     const params = { obra: obraId.value }
     if (filtroStatus.value) params.status = filtroStatus.value
+    if (filtroTipo.value) params.tipo_medicao = filtroTipo.value
 
     const res = await apiService.getMedicoes(params)
     medicoes.value = res.data.results || res.data || []
@@ -456,7 +557,24 @@ async function carregarMedicoes() {
 
 function limparFiltros() {
   filtroStatus.value = null
+  filtroTipo.value = null
   carregarMedicoes()
+}
+
+function getTipoColor(tipo) {
+  if (tipo === 'aditivo') return 'secondary'
+  if (tipo === 'reajuste') return 'amber-8'
+  return 'primary'
+}
+
+function getTipoLabel(row) {
+  if (row.tipo_medicao === 'aditivo') {
+    return row.orcamento_titulo || `Aditivo ${String(row.orcamento_numero_aditivo || 1).padStart(2, '0')}`
+  }
+  if (row.tipo_medicao === 'reajuste') {
+    return 'Reajuste Contratual'
+  }
+  return 'Contrato Original'
 }
 
 function getStatusColor(status) {

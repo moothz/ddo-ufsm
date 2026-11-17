@@ -21,6 +21,16 @@ class Medicao(models.Model):
         (STATUS_RETORNADA, 'Retornada'),
     ]
 
+    TIPO_CONTRATO = 'contrato'
+    TIPO_ADITIVO = 'aditivo'
+    TIPO_REAJUSTE = 'reajuste'
+
+    TIPO_CHOICES = [
+        (TIPO_CONTRATO, 'Medição da Obra (Contrato)'),
+        (TIPO_ADITIVO, 'Medição de Aditivo'),
+        (TIPO_REAJUSTE, 'Medição de Reajuste Contratual'),
+    ]
+
     obra = models.ForeignKey(
         'obras.Obra',
         on_delete=models.CASCADE,
@@ -33,9 +43,52 @@ class Medicao(models.Model):
         related_name='medicoes',
         verbose_name='Empresa'
     )
+    tipo_medicao = models.CharField(
+        max_length=20,
+        choices=TIPO_CHOICES,
+        default=TIPO_CONTRATO,
+        verbose_name='Tipo de Medição'
+    )
+    orcamento = models.ForeignKey(
+        'orcamentos.Orcamento',
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='medicoes',
+        verbose_name='Planilha Orçamentária'
+    )
+    medicao_referencia = models.ForeignKey(
+        'self',
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='reajustes_derivados',
+        verbose_name='Medição Base do Reajuste'
+    )
+    reajuste_percentual_aplicado = models.DecimalField(
+        max_digits=6,
+        decimal_places=4,
+        null=True,
+        blank=True,
+        verbose_name='Percentual de Reajuste Aplicado'
+    )
+    valor_reajuste = models.DecimalField(
+        max_digits=15,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        verbose_name='Valor da Nota de Reajuste (R$)'
+    )
+    descricao_referencia = models.CharField(
+        max_length=150,
+        blank=True,
+        default='',
+        verbose_name='Descrição / Referência',
+        help_text='Ex: MEDIÇÃO 18 ou Período de referência'
+    )
     numero = models.IntegerField(
         verbose_name='Número da Medição',
-        help_text='Sequencial automático por obra'
+        help_text='Sequencial automático por obra e tipo/planilha'
     )
     status = models.CharField(
         max_length=20,
@@ -98,16 +151,18 @@ class Medicao(models.Model):
     class Meta:
         verbose_name = 'Medição'
         verbose_name_plural = 'Medições'
-        ordering = ['obra', '-numero']
-        unique_together = ('obra', 'numero')
+        ordering = ['obra', '-numero', '-id']
 
     def __str__(self):
-        return f"Medição #{self.numero} - Obra {self.obra.id_obra} ({self.get_status_display()})"
+        return f"Medição #{self.numero} ({self.get_tipo_medicao_display()}) - Obra {self.obra.id_obra} ({self.get_status_display()})"
 
     def save(self, *args, **kwargs):
         if not self.numero:
             with transaction.atomic():
-                ultimo = Medicao.objects.filter(obra=self.obra).select_for_update().order_by('-numero').first()
+                qs = Medicao.objects.filter(obra=self.obra, tipo_medicao=self.tipo_medicao)
+                if self.tipo_medicao == self.TIPO_ADITIVO and self.orcamento_id:
+                    qs = qs.filter(orcamento_id=self.orcamento_id)
+                ultimo = qs.select_for_update().order_by('-numero').first()
                 self.numero = (ultimo.numero + 1) if ultimo and ultimo.numero else 1
                 super().save(*args, **kwargs)
         else:
@@ -116,9 +171,22 @@ class Medicao(models.Model):
     @property
     def valor_total(self):
         """
-        Calcula dinamicamente a soma dos valores medidos com reajuste aplicável.
-        Nunca persiste valor calculado no banco.
+        Calcula dinamicamente o total da medição:
+        - Contrato/Aditivo: soma dos itens medidos com os preços da respectiva planilha.
+        - Reajuste: valor da nota de reajuste sobre a medição base ou valor informado.
         """
+        if self.tipo_medicao == self.TIPO_REAJUSTE:
+            if self.valor_reajuste is not None:
+                return round(Decimal(self.valor_reajuste), 2)
+            if self.medicao_referencia_id and self.medicao_referencia:
+                pct = self.reajuste_percentual_aplicado
+                if pct is None and self.obra_id:
+                    orc_orig = getattr(self.obra, 'orcamento', None)
+                    pct = orc_orig.reajuste_percentual if orc_orig else Decimal('0.0000')
+                pct = pct or Decimal('0.0000')
+                return round(Decimal(str(self.medicao_referencia.valor_total)) * pct, 2)
+            return Decimal('0.00')
+
         total = Decimal('0.0000')
         for item in self.itens.select_related('item_orcamento__orcamento').all():
             total += item.valor_total
