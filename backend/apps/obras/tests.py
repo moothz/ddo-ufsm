@@ -495,6 +495,42 @@ class ObraAPITests(APITestCase):
         self.assertEqual(res_delete.status_code, status.HTTP_204_NO_CONTENT)
         self.assertFalse(Obra.objects.filter(id=self.obra1.id).exists())
 
+    def test_dashboard_cronograma_previsto_vs_executado_valores_corretos(self):
+        """Garante que o dashboard calcula corretamente a curva prevista do cronograma (dict em dados_mensais)."""
+        from apps.cronogramas.models import Cronograma, ItemCronograma
+
+        crono = Cronograma.objects.create(
+            obra=self.obra1,
+            totais_etapas={
+                'etapas': ['30 DIAS', '60 DIAS', '90 DIAS'],
+                'porcentagem': {'30 DIAS': 25.0, '60 DIAS': 45.0, '90 DIAS': 30.0},
+                'custo': {'30 DIAS': 250000.0, '60 DIAS': 450000.0, '90 DIAS': 300000.0},
+                'porcentagem_acumulada': {'30 DIAS': 25.0, '60 DIAS': 70.0, '90 DIAS': 100.0},
+                'custo_acumulado': {'30 DIAS': 250000.0, '60 DIAS': 700000.0, '90 DIAS': 1000000.0},
+            },
+        )
+        ItemCronograma.objects.create(
+            cronograma=crono,
+            codigo='1',
+            descricao='Serviços Gerais',
+            valor_total=Decimal('1000000.00'),
+            dados_mensais={
+                '30 DIAS': {'percentual': 25.0, 'valor': 250000.0},
+                '60 DIAS': {'percentual': 45.0, 'valor': 450000.0},
+                '90 DIAS': {'percentual': 30.0, 'valor': 300000.0},
+            },
+        )
+
+        self.client.force_authenticate(user=self.proinfra)
+        res = self.client.get(f'/api/v1/obras/{self.obra1.id}/dashboard/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        curva = res.data['cronograma_previsto_vs_executado']
+        self.assertEqual(len(curva), 3)
+        self.assertEqual([c['etapa'] for c in curva], ['30 DIAS', '60 DIAS', '90 DIAS'])
+        self.assertEqual([c['percentual_previsto'] for c in curva], [25.0, 45.0, 30.0])
+        self.assertEqual([c['percentual_previsto_acumulado'] for c in curva], [25.0, 70.0, 100.0])
+
+
 
 
 

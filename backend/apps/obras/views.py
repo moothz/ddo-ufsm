@@ -243,20 +243,64 @@ class ObraViewSet(viewsets.ModelViewSet):
         # Cronograma previsto vs executado
         cronograma_previsto_vs_executado = []
         if hasattr(obra, 'cronograma') and obra.cronograma:
-            itens_cronograma = obra.cronograma.itens.all().order_by('ordem', 'id')
-            etapas_map = {}
+            cronograma = obra.cronograma
+            totais = cronograma.totais_etapas or {}
+            etapas_ordem = list(totais.get('etapas') or [])
+            porcentagens_totais = totais.get('porcentagem') or {}
+            porc_acum_totais = totais.get('porcentagem_acumulada') or {}
+            custo_totais = totais.get('custo') or {}
+
+            itens_cronograma = list(cronograma.itens.all().order_by('ordem', 'id'))
+            valor_total_crono = sum((Decimal(str(it.valor_total or 0)) for it in itens_cronograma), Decimal('0.00'))
+
+            if not etapas_ordem:
+                vistos = set()
+                for item in itens_cronograma:
+                    if isinstance(item.dados_mensais, dict):
+                        for etapa_key in item.dados_mensais.keys():
+                            if etapa_key not in vistos:
+                                vistos.add(etapa_key)
+                                etapas_ordem.append(etapa_key)
+
+            etapas_valor_map = {}
+            etapas_perc_fallback = {}
             for item in itens_cronograma:
                 if isinstance(item.dados_mensais, dict):
-                    for etapa_key, perc_val in item.dados_mensais.items():
-                        try:
-                            val_num = float(perc_val)
-                        except (ValueError, TypeError):
-                            val_num = 0.0
-                        etapas_map[etapa_key] = etapas_map.get(etapa_key, 0.0) + val_num
+                    for etapa_key, cel in item.dados_mensais.items():
+                        if isinstance(cel, dict):
+                            try:
+                                val_etapa = float(cel.get('valor') or 0.0)
+                            except (ValueError, TypeError):
+                                val_etapa = 0.0
+                            try:
+                                perc_etapa = float(cel.get('percentual') or 0.0)
+                            except (ValueError, TypeError):
+                                perc_etapa = 0.0
+                        else:
+                            val_etapa = 0.0
+                            try:
+                                perc_etapa = float(cel)
+                            except (ValueError, TypeError):
+                                perc_etapa = 0.0
+                        etapas_valor_map[etapa_key] = etapas_valor_map.get(etapa_key, 0.0) + val_etapa
+                        etapas_perc_fallback[etapa_key] = etapas_perc_fallback.get(etapa_key, 0.0) + perc_etapa
 
             previsto_acum = 0.0
-            for etapa_nome, perc in etapas_map.items():
-                previsto_acum += perc
+            for etapa_nome in etapas_ordem:
+                if etapa_nome in porcentagens_totais and porcentagens_totais.get(etapa_nome) is not None:
+                    perc = float(porcentagens_totais.get(etapa_nome) or 0.0)
+                elif valor_total_crono > 0 and etapa_nome in custo_totais:
+                    perc = (float(custo_totais.get(etapa_nome) or 0.0) / float(valor_total_crono)) * 100.0
+                elif valor_total_crono > 0 and etapas_valor_map.get(etapa_nome, 0.0) > 0:
+                    perc = (etapas_valor_map.get(etapa_nome, 0.0) / float(valor_total_crono)) * 100.0
+                else:
+                    perc = etapas_perc_fallback.get(etapa_nome, 0.0)
+
+                if etapa_nome in porc_acum_totais and porc_acum_totais.get(etapa_nome) not in (None, ''):
+                    previsto_acum = float(porc_acum_totais[etapa_nome] or 0.0)
+                else:
+                    previsto_acum += perc
+
                 cronograma_previsto_vs_executado.append({
                     'etapa': etapa_nome,
                     'percentual_previsto': round(perc, 2),

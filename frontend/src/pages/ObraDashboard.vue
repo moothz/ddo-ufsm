@@ -573,29 +573,51 @@ const temDadosCronograma = computed(() => {
 
 const chartDataCronograma = computed(() => {
   const labels = dashboard.cronograma_previsto_vs_executado.map((c) => c.etapa)
-  const previsto = dashboard.cronograma_previsto_vs_executado.map((c) => c.percentual_previsto_acumulado)
-  const executado = dashboard.cronograma_previsto_vs_executado.map((c) => c.percentual_executado_acumulado)
+  const previsto = dashboard.cronograma_previsto_vs_executado.map((c) => Number(c.percentual_previsto_acumulado || 0))
+  const executado = dashboard.cronograma_previsto_vs_executado.map((c) => Number(c.percentual_executado_acumulado ?? 0))
+
+  const datasets = [
+    {
+      label: 'Previsto Acumulado (%)',
+      borderColor: '#21376b',
+      backgroundColor: 'rgba(33, 55, 107, 0.1)',
+      borderWidth: 2.5,
+      pointRadius: 3.5,
+      fill: true,
+      data: previsto,
+      tension: 0.25,
+    },
+  ]
+
+  const temExecutado = executado.some(v => v > 0)
+  if (temExecutado) {
+    datasets.push({
+      label: 'Executado Real (%)',
+      borderColor: '#198754',
+      backgroundColor: 'rgba(25, 135, 84, 0.15)',
+      borderWidth: 2.5,
+      borderDash: [5, 4],
+      pointRadius: 4,
+      fill: false,
+      data: executado,
+      tension: 0.2,
+    })
+  } else {
+    datasets.push({
+      label: 'Executado Real (%)',
+      borderColor: '#198754',
+      backgroundColor: 'rgba(25, 135, 84, 0.1)',
+      borderWidth: 2,
+      pointRadius: 3,
+      fill: false,
+      data: executado,
+      tension: 0.2,
+    })
+  }
 
   return {
     labels,
-    datasets: [
-      {
-        label: 'Previsto Acumulado (%)',
-        borderColor: '#21376b',
-        backgroundColor: 'rgba(33, 55, 107, 0.1)',
-        fill: true,
-        data: previsto,
-        tension: 0.3,
-      },
-      {
-        label: 'Executado Real (%)',
-        borderColor: '#198754',
-        backgroundColor: 'rgba(25, 135, 84, 0.1)',
-        fill: false,
-        data: executado,
-        tension: 0.3,
-      },
-    ],
+    datasets,
   }
 })
 
