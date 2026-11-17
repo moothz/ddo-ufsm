@@ -6,6 +6,7 @@ import posixpath
 import zipfile
 from decimal import Decimal
 from django.core.files.base import ContentFile
+from django.db import transaction
 from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
@@ -72,6 +73,46 @@ class ObraViewSet(viewsets.ModelViewSet):
         elif self.action in ['create', 'update', 'partial_update']:
             return ObraCreateUpdateSerializer
         return ObraSerializer
+
+    @transaction.atomic
+    def perform_destroy(self, instance):
+        """
+        Remove em cascata segura todos os registros vinculados à obra antes de excluí-la,
+        evitando ProtectedError em relações como ItemMedicao->ItemOrcamento e Medicao->Vistoria.
+        """
+        from apps.medicoes.models import ItemMedicao, DocumentoMedicao, Medicao
+        from apps.vistorias.models import FotoVistoria, ParecerVistoria, Vistoria
+        from apps.diarios.models import ComentarioDiario, AnexoDiario, Diario
+        from apps.orcamentos.models import ItemOrcamento, Orcamento
+        from apps.cronogramas.models import ItemCronograma, Cronograma
+
+        ItemMedicao.objects.filter(medicao__obra=instance).delete()
+        DocumentoMedicao.objects.filter(medicao__obra=instance).delete()
+        Medicao.objects.filter(obra=instance).update(vistoria_pre_medicao=None)
+        Medicao.objects.filter(obra=instance).delete()
+
+        FotoVistoria.objects.filter(vistoria__obra=instance).delete()
+        ParecerVistoria.objects.filter(vistoria__obra=instance).delete()
+        Vistoria.objects.filter(obra=instance).delete()
+
+        ComentarioDiario.objects.filter(diario__obra=instance).delete()
+        AnexoDiario.objects.filter(diario__obra=instance).delete()
+        Diario.objects.filter(obra=instance).delete()
+
+        ItemOrcamento.objects.filter(orcamento__obra=instance).update(item_pai=None)
+        ItemOrcamento.objects.filter(orcamento__obra=instance).delete()
+        Orcamento.objects.filter(obra=instance).delete()
+
+        ItemCronograma.objects.filter(cronograma__obra=instance).delete()
+        Cronograma.objects.filter(obra=instance).delete()
+
+        DocumentoObra.objects.filter(obra=instance).delete()
+        PastaDocumento.objects.filter(obra=instance).update(pasta_pai=None)
+        PastaDocumento.objects.filter(obra=instance).delete()
+
+        instance.colaboradores_alocados.clear()
+        instance.engenheiros.clear()
+        instance.delete()
 
     @action(detail=True, methods=['post'], url_path='vincular-engenheiro', permission_classes=[permissions.IsAuthenticated, IsProinfra])
     def vincular_engenheiro(self, request, pk=None):

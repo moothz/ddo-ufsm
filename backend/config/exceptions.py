@@ -1,4 +1,5 @@
 from django.db import IntegrityError
+from django.db.models.deletion import ProtectedError
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import exception_handler
@@ -7,12 +8,20 @@ from rest_framework.views import exception_handler
 def custom_exception_handler(exc, context):
     """
     Handler global de exceções do Django REST Framework.
-    Trata erros de banco como IntegrityError, convertendo respostas 500 HTML
-    em respostas 400 Bad Request JSON claras.
+    Trata erros de banco como ProtectedError e IntegrityError, convertendo respostas
+    500 HTML em respostas 400 Bad Request JSON claras.
     """
     response = exception_handler(exc, context)
 
     if response is None:
+        if isinstance(exc, ProtectedError):
+            return Response(
+                {
+                    'detail': 'Não é possível excluir este registro porque existem outros dados vinculados a ele.'
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
         if isinstance(exc, IntegrityError):
             err_str = str(exc)
             if 'accounts_usuario_username_key' in err_str:

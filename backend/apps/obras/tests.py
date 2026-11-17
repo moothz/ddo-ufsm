@@ -427,5 +427,74 @@ class ObraAPITests(APITestCase):
             self.assertIn('Projetos/Estrutural/pilares.pdf', namelist)
             self.assertIn('memorial_descritivo.pdf', namelist)
 
+    def test_proinfra_can_delete_obra_with_linked_records(self):
+        """Garante exclusão de obra com orçamento, medição, vistoria, diário, cronograma e documentos."""
+        from apps.orcamentos.models import Orcamento, ItemOrcamento
+        from apps.vistorias.models import Vistoria, ParecerVistoria
+        from apps.diarios.models import Diario, ComentarioDiario
+        from apps.medicoes.models import Medicao, ItemMedicao
+        from apps.cronogramas.models import Cronograma, ItemCronograma
+
+        orc = Orcamento.objects.create(obra=self.obra1)
+        pai = ItemOrcamento.objects.create(
+            orcamento=orc, codigo='1', descricao='Macro', eh_item_pai=True, ordem=1
+        )
+        item = ItemOrcamento.objects.create(
+            orcamento=orc,
+            codigo='1.1',
+            descricao='Serviço',
+            unidade='m²',
+            quantidade_contratada=Decimal('10.0000'),
+            valor_unitario=Decimal('100.0000'),
+            eh_item_pai=False,
+            item_pai=pai,
+            ordem=2,
+        )
+        crono = Cronograma.objects.create(obra=self.obra1, totais_etapas={'etapas': ['30 DIAS']})
+        ItemCronograma.objects.create(cronograma=crono, codigo='1', descricao='Macro', valor_total=Decimal('1000.00'))
+
+        diario = Diario.objects.create(obra=self.obra1, empresa=self.empresa1, descricao='Diário teste')
+        ComentarioDiario.objects.create(diario=diario, engenheiro=self.engenheiro1, texto='Ok')
+
+        vistoria = Vistoria.objects.create(
+            obra=self.obra1,
+            engenheiro=self.engenheiro1,
+            tipo=Vistoria.TIPO_PRE_MEDICAO,
+            status=Vistoria.STATUS_CONCLUIDA,
+            descricao='Vistoria pré-medição'
+        )
+        ParecerVistoria.objects.create(vistoria=vistoria, engenheiro=self.engenheiro1, descricao='Aprovado')
+
+        medicao = Medicao.objects.create(
+            obra=self.obra1,
+            empresa=self.empresa1,
+            status=Medicao.STATUS_APROVADA,
+            vistoria_pre_medicao=vistoria,
+            aprovada_por=self.engenheiro1,
+        )
+        ItemMedicao.objects.create(medicao=medicao, item_orcamento=item, quantidade=Decimal('5.0000'))
+
+        pasta = PastaDocumento.objects.create(obra=self.obra1, nome='Pasta', criado_por=self.proinfra)
+        DocumentoObra.objects.create(
+            obra=self.obra1,
+            pasta=pasta,
+            titulo='Doc',
+            nome_arquivo='doc.pdf',
+            arquivo=SimpleUploadedFile('doc.pdf', b'%PDF-1.4'),
+            criado_por=self.proinfra,
+        )
+
+        # Engenheiro não pode excluir obra
+        self.client.force_authenticate(user=self.eng_user1)
+        res_forbidden = self.client.delete(f'/api/v1/obras/{self.obra1.id}/')
+        self.assertEqual(res_forbidden.status_code, status.HTTP_403_FORBIDDEN)
+
+        # PROINFRA exclui obra completa sem erro de integridade
+        self.client.force_authenticate(user=self.proinfra)
+        res_delete = self.client.delete(f'/api/v1/obras/{self.obra1.id}/')
+        self.assertEqual(res_delete.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(Obra.objects.filter(id=self.obra1.id).exists())
+
+
 
 
