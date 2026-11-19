@@ -41,6 +41,10 @@ class PublicoObraListView(APIView):
 
         resultado = []
         for obra in qs.order_by('-criado_em'):
+            vis_tabs = obra.get_visibilidade_tabs()
+            if not vis_tabs.get('dashboard', False):
+                continue
+
             medicoes_aprovadas = [m for m in obra.medicoes.all() if m.status == 'aprovada']
             total_aprovado = sum((Decimal(str(m.valor_total)) for m in medicoes_aprovadas), Decimal('0.00'))
             
@@ -52,23 +56,24 @@ class PublicoObraListView(APIView):
 
             perc_exec = float(round((total_aprovado / valor_orc) * Decimal('100.0'), 2)) if valor_orc > 0 else 0.0
 
-            # Foto destaque pública
+            # Foto destaque pública (somente se a aba galeria estiver pública)
             foto_destaque = None
-            primeira_foto_diario = AnexoDiario.objects.filter(
-                diario__obra=obra,
-                tipo='foto',
-                publico=True
-            ).order_by('-criado_em').first()
-
-            if primeira_foto_diario and primeira_foto_diario.arquivo:
-                foto_destaque = request.build_absolute_uri(primeira_foto_diario.arquivo.url) if request else primeira_foto_diario.arquivo.url
-            else:
-                primeira_foto_vistoria = FotoVistoria.objects.filter(
-                    vistoria__obra=obra,
+            if vis_tabs.get('galeria', False):
+                primeira_foto_diario = AnexoDiario.objects.filter(
+                    diario__obra=obra,
+                    tipo='foto',
                     publico=True
                 ).order_by('-criado_em').first()
-                if primeira_foto_vistoria and primeira_foto_vistoria.arquivo:
-                    foto_destaque = request.build_absolute_uri(primeira_foto_vistoria.arquivo.url) if request else primeira_foto_vistoria.arquivo.url
+
+                if primeira_foto_diario and primeira_foto_diario.arquivo:
+                    foto_destaque = request.build_absolute_uri(primeira_foto_diario.arquivo.url) if request else primeira_foto_diario.arquivo.url
+                else:
+                    primeira_foto_vistoria = FotoVistoria.objects.filter(
+                        vistoria__obra=obra,
+                        publico=True
+                    ).order_by('-criado_em').first()
+                    if primeira_foto_vistoria and primeira_foto_vistoria.arquivo:
+                        foto_destaque = request.build_absolute_uri(primeira_foto_vistoria.arquivo.url) if request else primeira_foto_vistoria.arquivo.url
 
             resultado.append({
                 'id': obra.id,
@@ -86,6 +91,7 @@ class PublicoObraListView(APIView):
                 'previsao_termino': obra.previsao_termino,
                 'percentual_executado': perc_exec,
                 'foto_destaque': foto_destaque,
+                'visibilidade_tabs': vis_tabs,
             })
 
         return Response(resultado)
@@ -102,6 +108,13 @@ class PublicoObraDetailView(APIView):
             Obra.objects.prefetch_related('medicoes', 'engenheiros__usuario').select_related('gestor_contrato__usuario'),
             pk=id
         )
+        vis_tabs = obra.get_visibilidade_tabs()
+        if not vis_tabs.get('dashboard', False):
+            return Response(
+                {'detail': 'Obra não disponível no painel público.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
         hoje = datetime.date.today()
 
         dias_de_obra = (hoje - obra.data_inicio).days if obra.data_inicio and hoje >= obra.data_inicio else 0
@@ -118,68 +131,72 @@ class PublicoObraDetailView(APIView):
 
         perc_exec = float(round((total_aprovado / valor_orc) * Decimal('100.0'), 2)) if valor_orc > 0 else 0.0
 
-        num_diarios = obra.diarios.count() if hasattr(obra, 'diarios') else 0
-        num_vistorias = obra.vistorias.count() if hasattr(obra, 'vistorias') else 0
+        num_diarios = obra.diarios.count() if vis_tabs.get('diarios', False) and hasattr(obra, 'diarios') else 0
+        num_vistorias = obra.vistorias.count() if vis_tabs.get('vistorias', False) and hasattr(obra, 'vistorias') else 0
 
-        engenheiros_vinculados = [
-            {
-                'id': eng.id,
-                'siape': eng.siape,
-                'nome': eng.usuario.nome if hasattr(eng, 'usuario') and eng.usuario else '',
-                'email': eng.usuario.email if hasattr(eng, 'usuario') and eng.usuario else '',
-                'cargo': eng.cargo or (eng.usuario.cargo if hasattr(eng, 'usuario') and eng.usuario else ''),
-            }
-            for eng in obra.engenheiros.all()
-            if hasattr(eng, 'usuario') and eng.usuario and eng.usuario.ativo
-        ]
-
+        engenheiros_vinculados = []
         gestor_detalhes = None
-        if obra.gestor_contrato and hasattr(obra.gestor_contrato, 'usuario') and obra.gestor_contrato.usuario:
-            gestor_detalhes = {
-                'id': obra.gestor_contrato.id,
-                'siape': obra.gestor_contrato.siape,
-                'nome': obra.gestor_contrato.usuario.nome,
-                'email': obra.gestor_contrato.usuario.email,
-                'cargo': obra.gestor_contrato.cargo or obra.gestor_contrato.usuario.cargo,
-            }
+        if vis_tabs.get('engenheiros', False):
+            engenheiros_vinculados = [
+                {
+                    'id': eng.id,
+                    'siape': eng.siape,
+                    'nome': eng.usuario.nome if hasattr(eng, 'usuario') and eng.usuario else '',
+                    'email': eng.usuario.email if hasattr(eng, 'usuario') and eng.usuario else '',
+                    'cargo': eng.cargo or (eng.usuario.cargo if hasattr(eng, 'usuario') and eng.usuario else ''),
+                }
+                for eng in obra.engenheiros.all()
+                if hasattr(eng, 'usuario') and eng.usuario and eng.usuario.ativo
+            ]
 
-        pastas_qs = PastaDocumento.objects.filter(obra=obra, publico=True).order_by('-eh_drive', 'nome', 'id')
-        pastas_publicas_ids = {p.id for p in pastas_qs}
+            if obra.gestor_contrato and hasattr(obra.gestor_contrato, 'usuario') and obra.gestor_contrato.usuario:
+                gestor_detalhes = {
+                    'id': obra.gestor_contrato.id,
+                    'siape': obra.gestor_contrato.siape,
+                    'nome': obra.gestor_contrato.usuario.nome,
+                    'email': obra.gestor_contrato.usuario.email,
+                    'cargo': obra.gestor_contrato.cargo or obra.gestor_contrato.usuario.cargo,
+                }
 
-        pastas_publicas = [
-            {
-                'id': p.id,
-                'nome': p.nome,
-                'pasta_pai': p.pasta_pai_id if p.pasta_pai_id in pastas_publicas_ids else None,
-                'eh_drive': p.eh_drive,
-                'link_drive': p.link_drive,
-                'criado_em': p.criado_em,
-            }
-            for p in pastas_qs
-        ]
-
-        docs_qs = DocumentoObra.objects.filter(obra=obra, publico=True).order_by('-criado_em')
+        pastas_publicas = []
         documentos_publicos = []
-        for doc in docs_qs:
-            url_arq = None
-            if doc.arquivo:
-                try:
-                    url_arq = request.build_absolute_uri(doc.arquivo.url) if request else doc.arquivo.url
-                except Exception:
-                    url_arq = None
-            documentos_publicos.append({
-                'id': doc.id,
-                'titulo': doc.titulo,
-                'nome_arquivo': doc.nome_arquivo or (os.path.basename(doc.arquivo.name) if doc.arquivo else doc.titulo),
-                'tipo': doc.tipo,
-                'tipo_display': doc.get_tipo_display(),
-                'pasta': doc.pasta_id if doc.pasta_id in pastas_publicas_ids else None,
-                'tamanho_bytes': doc.tamanho_bytes,
-                'versao': doc.versao,
-                'arquivo_url': url_arq,
-                'download_url': f"/api/v1/publico/obras/{obra.id}/documentos/{doc.id}/download/",
-                'criado_em': doc.criado_em,
-            })
+        if vis_tabs.get('documentos', False):
+            pastas_qs = PastaDocumento.objects.filter(obra=obra, publico=True).order_by('-eh_drive', 'nome', 'id')
+            pastas_publicas_ids = {p.id for p in pastas_qs}
+
+            pastas_publicas = [
+                {
+                    'id': p.id,
+                    'nome': p.nome,
+                    'pasta_pai': p.pasta_pai_id if p.pasta_pai_id in pastas_publicas_ids else None,
+                    'eh_drive': p.eh_drive,
+                    'link_drive': p.link_drive,
+                    'criado_em': p.criado_em,
+                }
+                for p in pastas_qs
+            ]
+
+            docs_qs = DocumentoObra.objects.filter(obra=obra, publico=True).order_by('-criado_em')
+            for doc in docs_qs:
+                url_arq = None
+                if doc.arquivo:
+                    try:
+                        url_arq = request.build_absolute_uri(doc.arquivo.url) if request else doc.arquivo.url
+                    except Exception:
+                        url_arq = None
+                documentos_publicos.append({
+                    'id': doc.id,
+                    'titulo': doc.titulo,
+                    'nome_arquivo': doc.nome_arquivo or (os.path.basename(doc.arquivo.name) if doc.arquivo else doc.titulo),
+                    'tipo': doc.tipo,
+                    'tipo_display': doc.get_tipo_display(),
+                    'pasta': doc.pasta_id if doc.pasta_id in pastas_publicas_ids else None,
+                    'tamanho_bytes': doc.tamanho_bytes,
+                    'versao': doc.versao,
+                    'arquivo_url': url_arq,
+                    'download_url': f"/api/v1/publico/obras/{obra.id}/documentos/{doc.id}/download/",
+                    'criado_em': doc.criado_em,
+                })
 
         return Response({
             'id': obra.id,
@@ -202,7 +219,7 @@ class PublicoObraDetailView(APIView):
             'num_vistorias': num_vistorias,
             'gestor_contrato_detalhes': gestor_detalhes,
             'engenheiros_vinculados': engenheiros_vinculados,
-            'visibilidade_tabs': obra.get_visibilidade_tabs(),
+            'visibilidade_tabs': vis_tabs,
             'pastas_publicas': pastas_publicas,
             'documentos_publicos': documentos_publicos,
         })
@@ -216,6 +233,8 @@ class PublicoDocumentoDownloadView(APIView):
 
     def get(self, request, id, doc_id):
         obra = get_object_or_404(Obra, pk=id)
+        if not obra.is_tab_publica('dashboard') or not obra.is_tab_publica('documentos'):
+            return Response({'detail': 'Recurso não disponível no painel público.'}, status=status.HTTP_404_NOT_FOUND)
         doc = get_object_or_404(DocumentoObra, pk=doc_id, obra=obra, publico=True)
         if not doc.arquivo:
             return Response({'detail': 'Arquivo não encontrado.'}, status=status.HTTP_404_NOT_FOUND)
@@ -245,6 +264,8 @@ class PublicoDocumentosZipDownloadView(APIView):
 
     def get(self, request, id):
         obra = get_object_or_404(Obra, pk=id)
+        if not obra.is_tab_publica('dashboard') or not obra.is_tab_publica('documentos'):
+            return Response({'detail': 'Recurso não disponível no painel público.'}, status=status.HTTP_404_NOT_FOUND)
         buffer = _gerar_zip_documentos_obra(obra, apenas_publicos=True)
         codigo_limpo = str(obra.id_obra or obra.id).replace('/', '-')
         filename = f"documentos_publicos_obra_{codigo_limpo}.zip"
@@ -262,6 +283,10 @@ class PublicoObraFotosView(APIView):
 
     def get(self, request, id):
         obra = get_object_or_404(Obra, pk=id)
+        if not obra.is_tab_publica('dashboard'):
+            return Response({'detail': 'Obra não disponível no painel público.'}, status=status.HTTP_404_NOT_FOUND)
+        if not obra.is_tab_publica('galeria'):
+            return Response([])
         fotos = []
 
         # Fotos de Diários com publico=True

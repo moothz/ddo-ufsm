@@ -289,7 +289,37 @@ class ObraAPITests(APITestCase):
         self.assertTrue(res_eng.data['visibilidade_tabs']['orcamento'])
         self.assertFalse(res_eng.data['visibilidade_tabs']['diarios'])
 
-        # Painel público retorna engenheiros_vinculados e visibilidade_tabs
+        # Enquanto dashboard estiver privado, obra não aparece no painel público
+        self.client.logout()
+        res_list_priv = self.client.get('/api/v1/publico/obras/')
+        self.assertEqual(res_list_priv.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(res_list_priv.data), 0)
+        res_det_priv = self.client.get(f'/api/v1/publico/obras/{self.obra1.id}/')
+        self.assertEqual(res_det_priv.status_code, status.HTTP_404_NOT_FOUND)
+
+        # Liberar dashboard -> aparece na lista e detalhe, mas engenheiros segue oculto até liberar aba 'engenheiros'
+        self.client.force_authenticate(user=self.eng_user1)
+        self.client.patch(f'/api/v1/obras/{self.obra1.id}/visibilidade-tabs/', {
+            'tab': 'dashboard',
+            'publico': True
+        })
+
+        self.client.logout()
+        res_list_pub = self.client.get('/api/v1/publico/obras/')
+        self.assertEqual(res_list_pub.status_code, status.HTTP_200_OK)
+        self.assertEqual([o['id'] for o in res_list_pub.data], [self.obra1.id])
+
+        res_pub_sem_eng = self.client.get(f'/api/v1/publico/obras/{self.obra1.id}/')
+        self.assertEqual(res_pub_sem_eng.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_pub_sem_eng.data['engenheiros_vinculados'], [])
+
+        # Liberar aba engenheiros -> passa a exibir engenheiros_vinculados no painel público
+        self.client.force_authenticate(user=self.eng_user1)
+        self.client.patch(f'/api/v1/obras/{self.obra1.id}/visibilidade-tabs/', {
+            'tab': 'engenheiros',
+            'publico': True
+        })
+
         self.client.logout()
         res_pub = self.client.get(f'/api/v1/publico/obras/{self.obra1.id}/')
         self.assertEqual(res_pub.status_code, status.HTTP_200_OK)
@@ -297,6 +327,17 @@ class ObraAPITests(APITestCase):
         self.assertEqual(len(res_pub.data['engenheiros_vinculados']), 1)
         self.assertEqual(res_pub.data['engenheiros_vinculados'][0]['siape'], '1111111')
         self.assertTrue(res_pub.data['visibilidade_tabs']['orcamento'])
+
+        # Voltar dashboard para privado -> obra desaparece imediatamente do painel público
+        self.client.force_authenticate(user=self.eng_user1)
+        self.client.patch(f'/api/v1/obras/{self.obra1.id}/visibilidade-tabs/', {
+            'tab': 'dashboard',
+            'publico': False
+        })
+        self.client.logout()
+        self.assertEqual(self.client.get('/api/v1/publico/obras/').data, [])
+        self.assertEqual(self.client.get(f'/api/v1/publico/obras/{self.obra1.id}/').status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(self.client.get(f'/api/v1/publico/obras/{self.obra1.id}/fotos/').status_code, status.HTTP_404_NOT_FOUND)
 
     def test_pastas_drive_e_ciclo(self):
         self.client.force_authenticate(user=self.eng_user1)
@@ -377,6 +418,10 @@ class ObraAPITests(APITestCase):
         self.assertEqual(res2.data['versao'], 2)
         self.assertEqual(DocumentoObra.objects.filter(obra=self.obra1).count(), 1)
 
+        # Liberar aba dashboard e documentos para validar visibilidade individual do documento
+        self.obra1.visibilidade_tabs = {'dashboard': True, 'documentos': True}
+        self.obra1.save(update_fields=['visibilidade_tabs'])
+
         # Enquanto publico=False, não aparece no endpoint público
         self.client.logout()
         res_pub1 = self.client.get(f'/api/v1/publico/obras/{self.obra1.id}/')
@@ -394,6 +439,16 @@ class ObraAPITests(APITestCase):
         res_dl = self.client.get(f'/api/v1/publico/obras/{self.obra1.id}/documentos/{doc_id}/download/')
         self.assertEqual(res_dl.status_code, status.HTTP_200_OK)
         self.assertEqual(res_dl.content, b'conteudo v2 atualizado')
+
+        # Se aba documentos voltar para privada, documento deixa de ser exposto e download retorna 404
+        self.obra1.visibilidade_tabs = {'dashboard': True, 'documentos': False}
+        self.obra1.save(update_fields=['visibilidade_tabs'])
+        res_pub3 = self.client.get(f'/api/v1/publico/obras/{self.obra1.id}/')
+        self.assertEqual(res_pub3.data['documentos_publicos'], [])
+        res_dl_priv = self.client.get(f'/api/v1/publico/obras/{self.obra1.id}/documentos/{doc_id}/download/')
+        self.assertEqual(res_dl_priv.status_code, status.HTTP_404_NOT_FOUND)
+        res_zip_priv = self.client.get(f'/api/v1/publico/obras/{self.obra1.id}/documentos/download-zip/')
+        self.assertEqual(res_zip_priv.status_code, status.HTTP_404_NOT_FOUND)
 
     def test_importar_zip_e_download_zip(self):
         self.client.force_authenticate(user=self.eng_user1)

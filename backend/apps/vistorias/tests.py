@@ -52,6 +52,7 @@ class VistoriaFotosPrivacidadeTests(APITestCase):
             area_total=Decimal('400.00'),
             valor_contrato=Decimal('250000.00'),
             empresa=self.empresa,
+            visibilidade_tabs={'dashboard': True, 'galeria': True},
         )
         self.obra.engenheiros.add(self.engenheiro)
 

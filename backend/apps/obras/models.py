@@ -161,6 +161,13 @@ class Obra(models.Model):
                 merged[k] = bool(v)
         return merged
 
+    def is_tab_publica(self, tab):
+        return bool(self.get_visibilidade_tabs().get(tab, False))
+
+    @property
+    def is_publica(self):
+        return self.is_tab_publica('dashboard')
+
     def save(self, *args, **kwargs):
         # Sincroniza o CNPJ da empresa se ela estiver vinculada
         if self.empresa_id and hasattr(self.empresa, 'cnpj'):

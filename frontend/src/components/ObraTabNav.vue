@@ -50,7 +50,11 @@
           text-color="white"
           class="text-weight-bold q-px-sm"
         >
-          {{ isTabPublica ? 'PÚBLICO (Visível no Portal Público)' : 'PRIVADO (Acesso Interno)' }}
+          {{
+            activeTab === 'dashboard'
+              ? (isTabPublica ? 'PÚBLICO (Obra visível no Portal Público)' : 'PRIVADO (Obra oculta no Portal Público)')
+              : (isTabPublica ? 'PÚBLICO (Visível no Portal Público)' : 'PRIVADO (Acesso Interno)')
+          }}
         </q-badge>
       </div>
 
@@ -202,9 +206,13 @@ function navegarParaTab(tab) {
 
 function confirmarToggleVisibilidade(novoValor) {
   const statusDestino = novoValor ? 'PÚBLICO' : 'PRIVADO'
-  const descricaoDestino = novoValor
-    ? 'Os dados desta aba passarão a ser marcados como públicos no Portal de Transparência.'
-    : 'Esta aba voltará a ficar restrita apenas aos usuários internos autenticados.'
+  const descricaoDestino = props.activeTab === 'dashboard'
+    ? (novoValor
+      ? 'A obra passará a aparecer no Portal Público de Transparência. As demais abas (Fiscais, Galeria, Documentos etc.) continuam controladas individualmente.'
+      : 'A obra será ocultada do Portal Público de Transparência e ficará restrita aos usuários internos autenticados.')
+    : (novoValor
+      ? 'Os dados desta aba passarão a ser marcados como públicos no Portal de Transparência.'
+      : 'Esta aba voltará a ficar restrita apenas aos usuários internos autenticados.')
 
   $q.dialog({
     title: `Confirmar Alteração para ${statusDestino}`,

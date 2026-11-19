@@ -11,6 +11,16 @@
       <div class="text-grey-7 q-mt-md">Carregando informações da obra...</div>
     </div>
 
+    <!-- Obra Privada ou Não Encontrada -->
+    <div v-else-if="naoEncontrada" class="text-center q-py-xl">
+      <q-icon name="lock" size="56px" color="grey-5" />
+      <div class="text-h6 text-grey-7 q-mt-md">Obra não disponível no painel público</div>
+      <div class="text-caption text-grey-6 q-mb-md">
+        Esta obra pode estar definida como privada ou não existir.
+      </div>
+      <q-btn color="primary" icon="arrow_back" label="Voltar ao Portal Público" to="/obras" unelevated no-caps />
+    </div>
+
     <div v-else-if="obra" class="row q-col-gutter-lg">
       <!-- Coluna Principal (Dados + Galeria) -->
       <div class="col-12 col-md-8">
@@ -69,7 +79,7 @@
         </q-card>
 
         <!-- Galeria de Fotos Públicas -->
-        <q-card class="shadow-1 card-rounded bg-white">
+        <q-card v-if="visibilidadeTabs.galeria" class="shadow-1 card-rounded bg-white">
           <q-card-section class="row justify-between items-center">
             <div>
               <div class="text-subtitle1 text-weight-bold text-primary">Galeria de Fotos Públicas</div>
@@ -138,7 +148,7 @@
         </q-card>
 
         <!-- Card do Gestor do Contrato -->
-        <q-card v-if="obra.gestor_contrato_detalhes" class="shadow-1 card-rounded q-mb-md bg-white">
+        <q-card v-if="visibilidadeTabs.engenheiros && obra.gestor_contrato_detalhes" class="shadow-1 card-rounded q-mb-md bg-white">
           <q-card-section>
             <div class="row items-center q-gutter-sm q-mb-sm">
               <q-icon name="supervisor_account" size="22px" color="primary" />
@@ -155,7 +165,7 @@
         </q-card>
 
         <!-- Card de Fiscais Vinculados -->
-        <q-card class="shadow-1 card-rounded q-mb-md bg-white">
+        <q-card v-if="visibilidadeTabs.engenheiros" class="shadow-1 card-rounded q-mb-md bg-white">
           <q-card-section>
             <div class="row items-center justify-between q-mb-sm">
               <div class="text-subtitle2 text-weight-bold text-primary">Fiscais Vinculados</div>
@@ -190,7 +200,7 @@
         </q-card>
 
         <!-- Card de Documentos Públicos da Obra -->
-        <q-card class="shadow-1 card-rounded bg-white">
+        <q-card v-if="visibilidadeTabs.documentos" class="shadow-1 card-rounded bg-white">
           <q-card-section>
             <div class="row items-center justify-between q-mb-xs">
               <div>
@@ -369,6 +379,7 @@ const obra = ref(null)
 const fotos = ref([])
 const loading = ref(false)
 const loadingFotos = ref(false)
+const naoEncontrada = ref(false)
 
 const pastaPublicaAtualId = ref(null)
 const baixandoDocId = ref(null)
@@ -377,6 +388,7 @@ const baixandoZip = ref(false)
 const lightboxAberto = ref(false)
 const fotoIndex = ref(0)
 
+const visibilidadeTabs = computed(() => obra.value?.visibilidade_tabs || {})
 const pastasPublicas = computed(() => obra.value?.pastas_publicas || [])
 const documentosPublicos = computed(() => obra.value?.documentos_publicos || [])
 
@@ -456,17 +468,27 @@ async function baixarZipPublico() {
 
 async function carregarObra() {
   loading.value = true
+  naoEncontrada.value = false
   try {
     const res = await apiService.getObraPublicaDetalhe(obraId)
     obra.value = res.data
   } catch (e) {
-    $q.notify({ type: 'negative', message: 'Erro ao carregar detalhes da obra pública.' })
+    obra.value = null
+    if (e.response?.status === 404) {
+      naoEncontrada.value = true
+    } else {
+      $q.notify({ type: 'negative', message: 'Erro ao carregar detalhes da obra pública.' })
+    }
   } finally {
     loading.value = false
   }
 }
 
 async function carregarFotos() {
+  if (!obra.value || !visibilidadeTabs.value.galeria) {
+    fotos.value = []
+    return
+  }
   loadingFotos.value = true
   try {
     const res = await apiService.getFotosPublicas(obraId)
