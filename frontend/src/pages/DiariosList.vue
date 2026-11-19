@@ -132,6 +132,23 @@
           </div>
 
           <div class="col-6 col-sm-3 col-md-2">
+            <q-select
+              v-model="filtroDiaTrabalhado"
+              dense
+              outlined
+              :options="[
+                { label: 'Todos os Dias', value: null },
+                { label: 'Dia trabalhado', value: 'true' },
+                { label: 'Dia não trabalhado', value: 'false' },
+              ]"
+              emit-value
+              map-options
+              label="Expediente"
+              @update:model-value="carregarDiarios"
+            />
+          </div>
+
+          <div class="col-6 col-sm-3 col-md-2">
             <q-input
               v-model="filtroDataInicio"
               type="date"
@@ -203,6 +220,16 @@
             </div>
 
             <div class="row items-center q-gutter-xs">
+              <!-- Badge de Dia Trabalhado -->
+              <q-chip
+                :color="diario.dia_trabalhado !== false ? 'positive' : 'negative'"
+                text-color="white"
+                dense
+                :icon="diario.dia_trabalhado !== false ? 'check_circle' : 'event_busy'"
+                class="text-weight-bold"
+              >
+                {{ diario.dia_trabalhado !== false ? 'Dia trabalhado' : 'Dia não trabalhado' }}
+              </q-chip>
               <!-- Badge de Visto -->
               <q-chip
                 v-if="diario.visto_por"
@@ -413,6 +440,7 @@ const loading = ref(false)
 
 const filtroBusca = ref('')
 const filtroVisto = ref(null)
+const filtroDiaTrabalhado = ref(null)
 const filtroDataInicio = ref('')
 const filtroDataFim = ref('')
 
@@ -472,6 +500,7 @@ async function carregarDiarios() {
     if (obraId.value) params.obra = obraId.value
     if (filtroBusca.value) params.q = filtroBusca.value
     if (filtroVisto.value !== null) params.visto = filtroVisto.value
+    if (filtroDiaTrabalhado.value !== null) params.dia_trabalhado = filtroDiaTrabalhado.value
     if (filtroDataInicio.value) params.data_inicio = filtroDataInicio.value
     if (filtroDataFim.value) params.data_fim = filtroDataFim.value
 
@@ -487,6 +516,7 @@ async function carregarDiarios() {
 function limparFiltros() {
   filtroBusca.value = ''
   filtroVisto.value = null
+  filtroDiaTrabalhado.value = null
   filtroDataInicio.value = ''
   filtroDataFim.value = ''
   carregarDiarios()

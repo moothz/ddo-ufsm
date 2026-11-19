@@ -411,6 +411,117 @@
       </q-card-section>
     </q-card>
 
+    <!-- Estatísticas de Diários: Dias Trabalhados e Condições Climáticas -->
+    <q-card class="card-rounded shadow-1 bg-white q-mb-lg">
+      <q-card-section class="row justify-between items-center">
+        <div class="row items-center q-gutter-sm">
+          <q-icon name="event_note" size="22px" color="primary" />
+          <div>
+            <div class="text-subtitle1 text-weight-bold text-primary">
+              Diários de Obra: Dias Trabalhados e Condições Climáticas
+            </div>
+            <div class="text-caption text-grey-7">
+              Resumo dos dias lançados nos diários de obra para acompanhamento de prazos e justificativa de aditivos
+            </div>
+          </div>
+        </div>
+        <q-btn flat color="primary" label="Ver Diários" icon-right="arrow_forward" :to="getObraRoute('diarios')" no-caps />
+      </q-card-section>
+      <q-separator />
+      <q-card-section v-if="(dashboard.estatisticas_diarios?.total_diarios || 0) > 0">
+        <div class="row q-col-gutter-lg">
+          <!-- Dias Trabalhados vs Não Trabalhados -->
+          <div class="col-12 col-md-5">
+            <div class="text-caption text-weight-bold text-grey-8 q-mb-sm">
+              Expediente Registrado ({{ dashboard.estatisticas_diarios.total_diarios }} diário(s))
+            </div>
+            <div class="row q-col-gutter-sm q-mb-md">
+              <div class="col-6">
+                <div class="q-pa-md bg-green-1 card-rounded text-center" style="border: 1px solid #c8e6c9;">
+                  <q-icon name="check_circle" color="positive" size="24px" />
+                  <div class="text-h4 text-weight-bold text-positive q-mt-xs">
+                    {{ dashboard.estatisticas_diarios.dias_trabalhados }}
+                  </div>
+                  <div class="text-caption text-weight-bold text-grey-9">Dias trabalhados</div>
+                  <div class="text-caption text-grey-7">
+                    {{ dashboard.estatisticas_diarios.percentual_trabalhados }}% dos diários
+                  </div>
+                </div>
+              </div>
+              <div class="col-6">
+                <div class="q-pa-md bg-red-1 card-rounded text-center" style="border: 1px solid #ffcdd2;">
+                  <q-icon name="event_busy" color="negative" size="24px" />
+                  <div class="text-h4 text-weight-bold text-negative q-mt-xs">
+                    {{ dashboard.estatisticas_diarios.dias_nao_trabalhados }}
+                  </div>
+                  <div class="text-caption text-weight-bold text-grey-9">Dias não trabalhados</div>
+                  <div class="text-caption text-grey-7">
+                    {{ dashboard.estatisticas_diarios.percentual_nao_trabalhados }}% dos diários
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="text-caption text-grey-7 q-mb-xs row justify-between">
+              <span>Proporção de dias trabalhados</span>
+              <span class="text-weight-bold text-positive">{{ dashboard.estatisticas_diarios.percentual_trabalhados }}%</span>
+            </div>
+            <q-linear-progress
+              :value="(dashboard.estatisticas_diarios.percentual_trabalhados || 0) / 100"
+              color="positive"
+              track-color="red-2"
+              rounded
+              size="10px"
+            />
+          </div>
+
+          <!-- Estatísticas por Condição Climática -->
+          <div class="col-12 col-md-7">
+            <div class="text-caption text-weight-bold text-grey-8 q-mb-sm">
+              Dias por Condição Climática (um diário pode registrar mais de uma condição)
+            </div>
+            <div class="q-gutter-y-sm">
+              <div
+                v-for="item in dashboard.estatisticas_diarios.clima || []"
+                :key="item.codigo"
+                class="q-pa-xs"
+              >
+                <div class="row items-center justify-between q-mb-xs">
+                  <div class="row items-center q-gutter-xs">
+                    <q-icon :name="getClimaIcon(item.codigo)" :color="getClimaColor(item.codigo)" size="18px" />
+                    <span class="text-body2 text-weight-medium text-dark">{{ item.label }}</span>
+                    <q-badge
+                      v-if="item.dias_nao_trabalhados > 0"
+                      color="red-1"
+                      text-color="negative"
+                      dense
+                      class="q-ml-xs"
+                    >
+                      {{ item.dias_nao_trabalhados }} não trabalhado(s)
+                    </q-badge>
+                  </div>
+                  <div class="text-caption text-grey-8">
+                    <strong class="text-dark">{{ item.quantidade }}</strong> dia(s) ({{ item.percentual }}%)
+                  </div>
+                </div>
+                <q-linear-progress
+                  :value="(item.percentual || 0) / 100"
+                  :color="getClimaColor(item.codigo)"
+                  track-color="grey-2"
+                  rounded
+                  size="8px"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      </q-card-section>
+      <q-card-section v-else class="text-center text-grey-6 q-py-lg">
+        <q-icon name="menu_book" size="40px" color="grey-4" class="q-mb-xs" />
+        <div>Nenhum diário de obra publicado ainda para compor as estatísticas de expediente e clima.</div>
+      </q-card-section>
+    </q-card>
+
     <!-- Gráficos -->
     <div class="row q-col-gutter-md q-mb-lg">
       <!-- Gráfico de Medições Acumuladas -->
@@ -650,6 +761,14 @@ const dashboard = reactive({
   num_medicoes: 0,
   medicoes_resumo: {},
   num_diarios: 0,
+  estatisticas_diarios: {
+    total_diarios: 0,
+    dias_trabalhados: 0,
+    dias_nao_trabalhados: 0,
+    percentual_trabalhados: 0,
+    percentual_nao_trabalhados: 0,
+    clima: [],
+  },
   num_vistorias: 0,
   dias_de_obra: 0,
   dias_restantes: 0,
@@ -860,6 +979,28 @@ function formatData(dt) {
 function formatCnpj(cnpj) {
   if (!cnpj || cnpj.length !== 14) return cnpj || ''
   return cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5')
+}
+
+function getClimaIcon(codigo) {
+  const map = {
+    seco: 'wb_sunny',
+    ensolarado: 'light_mode',
+    nublado: 'cloud',
+    chuvoso: 'water_drop',
+    ventoso: 'air',
+  }
+  return map[codigo] || 'wb_sunny'
+}
+
+function getClimaColor(codigo) {
+  const map = {
+    seco: 'amber-8',
+    ensolarado: 'orange-7',
+    nublado: 'blue-grey-6',
+    chuvoso: 'secondary',
+    ventoso: 'teal-6',
+  }
+  return map[codigo] || 'primary'
 }
 
 onMounted(() => {

@@ -313,6 +313,61 @@ class ObraViewSet(viewsets.ModelViewSet):
                     'percentual_executado_acumulado': percentual_executado,
                 })
 
+        # Estatísticas de diários (dias trabalhados vs não trabalhados e condições climáticas)
+        clima_labels_padrao = [
+            ('seco', 'Seco'),
+            ('ensolarado', 'Ensolarado'),
+            ('nublado', 'Nublado'),
+            ('chuvoso', 'Chuvoso'),
+            ('ventoso', 'Ventoso'),
+        ]
+        diarios_stats_rows = list(obra.diarios.values('dia_trabalhado', 'clima')) if hasattr(obra, 'diarios') else []
+        total_diarios_stats = len(diarios_stats_rows)
+        dias_trabalhados = sum(1 for row in diarios_stats_rows if row.get('dia_trabalhado', True))
+        dias_nao_trabalhados = total_diarios_stats - dias_trabalhados
+
+        clima_counts = {codigo: {'quantidade': 0, 'dias_nao_trabalhados': 0} for codigo, _ in clima_labels_padrao}
+        clima_labels_map = dict(clima_labels_padrao)
+
+        for row in diarios_stats_rows:
+            conds = row.get('clima') or []
+            if isinstance(conds, str):
+                conds = [conds]
+            vistos_dia = set()
+            nao_trabalhado = not bool(row.get('dia_trabalhado', True))
+            for cond in conds:
+                cod = str(cond or '').strip().lower()
+                if not cod or cod in vistos_dia:
+                    continue
+                vistos_dia.add(cod)
+                if cod not in clima_counts:
+                    clima_counts[cod] = {'quantidade': 0, 'dias_nao_trabalhados': 0}
+                    clima_labels_map[cod] = cod.capitalize()
+                clima_counts[cod]['quantidade'] += 1
+                if nao_trabalhado:
+                    clima_counts[cod]['dias_nao_trabalhados'] += 1
+
+        clima_stats = []
+        for cod, dados_clima in clima_counts.items():
+            qtd = dados_clima['quantidade']
+            perc_clima = round((qtd / total_diarios_stats) * 100.0, 1) if total_diarios_stats > 0 else 0.0
+            clima_stats.append({
+                'codigo': cod,
+                'label': clima_labels_map.get(cod, cod.capitalize()),
+                'quantidade': qtd,
+                'percentual': perc_clima,
+                'dias_nao_trabalhados': dados_clima['dias_nao_trabalhados'],
+            })
+
+        estatisticas_diarios = {
+            'total_diarios': total_diarios_stats,
+            'dias_trabalhados': dias_trabalhados,
+            'dias_nao_trabalhados': dias_nao_trabalhados,
+            'percentual_trabalhados': round((dias_trabalhados / total_diarios_stats) * 100.0, 1) if total_diarios_stats > 0 else 0.0,
+            'percentual_nao_trabalhados': round((dias_nao_trabalhados / total_diarios_stats) * 100.0, 1) if total_diarios_stats > 0 else 0.0,
+            'clima': clima_stats,
+        }
+
         is_vinculado = False
         user = request.user
         if user.tipo == 'proinfra' or user.is_superuser:
@@ -338,6 +393,7 @@ class ObraViewSet(viewsets.ModelViewSet):
             'num_medicoes': num_medicoes,
             'medicoes_resumo': medicoes_resumo,
             'num_diarios': num_diarios,
+            'estatisticas_diarios': estatisticas_diarios,
             'num_vistorias': num_vistorias,
             'dias_de_obra': dias_de_obra,
             'dias_restantes': dias_restantes,

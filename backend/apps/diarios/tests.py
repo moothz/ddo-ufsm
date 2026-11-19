@@ -123,3 +123,45 @@ class DiarioPermissoesTestCase(TestCase):
         )
         res_del_bloqueado = self.client.delete(f'/api/v1/diarios/{diario_visto.id}/')
         self.assertEqual(res_del_bloqueado.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_dia_trabalhado_criacao_edicao_e_filtro(self):
+        self.client.force_authenticate(user=self.user_empresa)
+
+        # Padrão: dia_trabalhado=True
+        res_trab = self.client.post('/api/v1/diarios/', {
+            'obra': self.obra.id,
+            'descricao': 'Concretagem dos pilares executada normalmente.',
+            'clima': ['seco', 'ensolarado'],
+        }, format='json')
+        self.assertEqual(res_trab.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(res_trab.data['dia_trabalhado'])
+
+        # Dia não trabalhado
+        res_nao_trab = self.client.post('/api/v1/diarios/', {
+            'obra': self.obra.id,
+            'descricao': 'Chuva intensa impossibilitou atividades no canteiro.',
+            'clima': ['chuvoso', 'nublado'],
+            'dia_trabalhado': False,
+        }, format='json')
+        self.assertEqual(res_nao_trab.status_code, status.HTTP_201_CREATED)
+        self.assertFalse(res_nao_trab.data['dia_trabalhado'])
+
+        # Filtro ?dia_trabalhado=false e ?dia_trabalhado=true
+        res_f_false = self.client.get(f'/api/v1/diarios/?obra={self.obra.id}&dia_trabalhado=false')
+        self.assertEqual(res_f_false.status_code, status.HTTP_200_OK)
+        itens_false = res_f_false.data['results'] if 'results' in res_f_false.data else res_f_false.data
+        self.assertEqual(len(itens_false), 1)
+        self.assertEqual(itens_false[0]['id'], res_nao_trab.data['id'])
+
+        res_f_true = self.client.get(f'/api/v1/diarios/?obra={self.obra.id}&dia_trabalhado=true')
+        self.assertEqual(res_f_true.status_code, status.HTTP_200_OK)
+        itens_true = res_f_true.data['results'] if 'results' in res_f_true.data else res_f_true.data
+        self.assertEqual(len(itens_true), 1)
+        self.assertEqual(itens_true[0]['id'], res_trab.data['id'])
+
+        # Alterar de não trabalhado para trabalhado via PATCH
+        res_patch = self.client.patch(f"/api/v1/diarios/{res_nao_trab.data['id']}/", {
+            'dia_trabalhado': True,
+        }, format='json')
+        self.assertEqual(res_patch.status_code, status.HTTP_200_OK)
+        self.assertTrue(res_patch.data['dia_trabalhado'])

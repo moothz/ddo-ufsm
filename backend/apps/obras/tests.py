@@ -716,3 +716,58 @@ class ObraAPITests(APITestCase):
         self.assertEqual(emp['membros'][0]['id'], membro.id)
         self.assertEqual(emp['membros'][0]['cargo'], 'Engenheiro Residente')
 
+    def test_dashboard_estatisticas_diarios_e_clima(self):
+        from apps.diarios.models import Diario
+
+        Diario.objects.create(
+            obra=self.obra1,
+            empresa=self.empresa1,
+            descricao='Serviço normal dia 1',
+            clima=['seco', 'ensolarado'],
+            dia_trabalhado=True,
+        )
+        Diario.objects.create(
+            obra=self.obra1,
+            empresa=self.empresa1,
+            descricao='Serviço normal dia 2',
+            clima=['nublado'],
+            dia_trabalhado=True,
+        )
+        Diario.objects.create(
+            obra=self.obra1,
+            empresa=self.empresa1,
+            descricao='Chuva forte sem expediente',
+            clima=['chuvoso', 'nublado'],
+            dia_trabalhado=False,
+        )
+        Diario.objects.create(
+            obra=self.obra1,
+            empresa=self.empresa1,
+            descricao='Chuva com vento sem expediente',
+            clima=['chuvoso', 'ventoso'],
+            dia_trabalhado=False,
+        )
+
+        self.client.force_authenticate(user=self.proinfra)
+        res = self.client.get(f'/api/v1/obras/{self.obra1.id}/dashboard/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+
+        est = res.data['estatisticas_diarios']
+        self.assertEqual(est['total_diarios'], 4)
+        self.assertEqual(est['dias_trabalhados'], 2)
+        self.assertEqual(est['dias_nao_trabalhados'], 2)
+        self.assertEqual(est['percentual_trabalhados'], 50.0)
+        self.assertEqual(est['percentual_nao_trabalhados'], 50.0)
+
+        clima_map = {item['codigo']: item for item in est['clima']}
+        self.assertEqual(clima_map['seco']['quantidade'], 1)
+        self.assertEqual(clima_map['seco']['dias_nao_trabalhados'], 0)
+        self.assertEqual(clima_map['ensolarado']['quantidade'], 1)
+        self.assertEqual(clima_map['nublado']['quantidade'], 2)
+        self.assertEqual(clima_map['nublado']['dias_nao_trabalhados'], 1)
+        self.assertEqual(clima_map['chuvoso']['quantidade'], 2)
+        self.assertEqual(clima_map['chuvoso']['percentual'], 50.0)
+        self.assertEqual(clima_map['chuvoso']['dias_nao_trabalhados'], 2)
+        self.assertEqual(clima_map['ventoso']['quantidade'], 1)
+        self.assertEqual(clima_map['ventoso']['dias_nao_trabalhados'], 1)
+

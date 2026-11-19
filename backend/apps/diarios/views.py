@@ -69,6 +69,13 @@ class DiarioViewSet(viewsets.ModelViewSet):
             elif visto.lower() in ['false', '0']:
                 queryset = queryset.filter(visto_por__isnull=True)
 
+        dia_trabalhado = self.request.query_params.get('dia_trabalhado')
+        if dia_trabalhado is not None:
+            if dia_trabalhado.lower() in ['true', '1']:
+                queryset = queryset.filter(dia_trabalhado=True)
+            elif dia_trabalhado.lower() in ['false', '0']:
+                queryset = queryset.filter(dia_trabalhado=False)
+
         # Busca por texto na descrição
         busca = self.request.query_params.get('q') or self.request.query_params.get('busca')
         if busca:

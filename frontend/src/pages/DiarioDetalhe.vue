@@ -10,6 +10,15 @@
               Diário de Obra #{{ diario.id }}
             </h1>
             <q-chip
+              :color="diario.dia_trabalhado !== false ? 'positive' : 'negative'"
+              text-color="white"
+              dense
+              :icon="diario.dia_trabalhado !== false ? 'check_circle' : 'event_busy'"
+              class="text-weight-bold"
+            >
+              {{ diario.dia_trabalhado !== false ? 'Dia trabalhado' : 'Dia não trabalhado' }}
+            </q-chip>
+            <q-chip
               v-if="diario.visto_por"
               color="accent"
               text-color="white"
@@ -241,6 +250,12 @@
           <q-card-section class="q-gutter-xs text-body2">
             <div><span class="text-weight-bold text-grey-8">Empresa: </span>{{ diario.empresa_nome }}</div>
             <div><span class="text-weight-bold text-grey-8">Publicação: </span>{{ formatDataHora(diario.data_publicacao) }}</div>
+            <div>
+              <span class="text-weight-bold text-grey-8">Expediente: </span>
+              <span :class="diario.dia_trabalhado !== false ? 'text-positive text-weight-bold' : 'text-negative text-weight-bold'">
+                {{ diario.dia_trabalhado !== false ? 'Dia trabalhado' : 'Dia não trabalhado' }}
+              </span>
+            </div>
             <div>
               <span class="text-weight-bold text-grey-8">Status do Visto: </span>
               <span v-if="diario.visto_por" class="text-accent text-weight-bold">

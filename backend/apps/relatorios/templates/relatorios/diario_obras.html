@@ -81,6 +81,8 @@
   <div style="margin-bottom: 15px; font-size: 9pt;" class="text-muted">
     <strong>Período Selecionado:</strong> {{ data_inicio_filtro|default:"Início da Obra" }} até {{ data_fim_filtro|default:"Data Atual" }}
     &nbsp;|&nbsp; <strong>Total de Registros:</strong> {{ diarios|length }} diário(s)
+    &nbsp;|&nbsp; <strong>Trabalhados:</strong> {{ dias_trabalhados_total }}
+    &nbsp;|&nbsp; <strong>Não Trabalhados:</strong> {{ dias_nao_trabalhados_total }}
   </div>
 
   {% if diarios %}
@@ -108,6 +110,19 @@
       </div>
 
       <div class="diario-corpo">
+        <div style="margin-bottom: 8px;">
+          <strong style="color: #21376b; font-size: 8.5pt;">Expediente:</strong>
+          {% if d.dia_trabalhado %}
+            <span class="tag-colaborador" style="background-color: #d1e7dd; color: #0f5132; font-weight: bold;">
+              Dia Trabalhado
+            </span>
+          {% else %}
+            <span class="tag-colaborador" style="background-color: #f8d7da; color: #842029; font-weight: bold;">
+              Dia Não Trabalhado
+            </span>
+          {% endif %}
+        </div>
+
         {% if d.clima %}
         <div style="margin-bottom: 8px;">
           <strong style="color: #21376b; font-size: 8.5pt;">Condições Climáticas:</strong>

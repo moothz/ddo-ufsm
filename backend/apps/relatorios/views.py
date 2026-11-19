@@ -77,10 +77,14 @@ class RelatorioDiarioObraView(APIView):
         hoje_formatado = datetime.date.today().strftime('%d/%m/%Y')
         nome_arquivo = f"diario_obras_{obra.id_obra.replace('/', '_')}.pdf"
         logo_empresa_base64 = obter_imagem_base64(obra.empresa.logo) if obra.empresa and obra.empresa.logo else ''
+        dias_trabalhados_total = sum(1 for d in diarios_list if d.dia_trabalhado)
+        dias_nao_trabalhados_total = len(diarios_list) - dias_trabalhados_total
 
         contexto = {
             'obra': obra,
             'diarios': diarios_list,
+            'dias_trabalhados_total': dias_trabalhados_total,
+            'dias_nao_trabalhados_total': dias_nao_trabalhados_total,
             'data_inicio_filtro': data_inicio_str,
             'data_fim_filtro': data_fim_str,
             'data_emissao': hoje_formatado,

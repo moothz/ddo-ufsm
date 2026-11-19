@@ -30,6 +30,11 @@ class Diario(models.Model):
         verbose_name='Condições Climáticas',
         help_text='Lista de condições climáticas (ex: ["seco", "ensolarado"])'
     )
+    dia_trabalhado = models.BooleanField(
+        default=True,
+        verbose_name='Dia Trabalhado',
+        help_text='Indica se houve expediente/serviços executados na obra neste dia'
+    )
     data_publicacao = models.DateTimeField(
         default=timezone.now,
         verbose_name='Data de Publicação'

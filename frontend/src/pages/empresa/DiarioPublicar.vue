@@ -53,6 +53,33 @@
                 :rules="[val => !!val || 'Informe a data do diário']"
               />
             </div>
+            <div class="col-12">
+              <div class="text-caption text-weight-bold text-grey-8 q-mb-xs">
+                Situação do Expediente na Obra *
+              </div>
+              <q-btn-toggle
+                v-model="diaTrabalhado"
+                spread
+                no-caps
+                unelevated
+                :toggle-color="diaTrabalhado ? 'positive' : 'negative'"
+                color="grey-2"
+                text-color="grey-9"
+                :options="[
+                  { label: 'Dia trabalhado', value: true, icon: 'check_circle' },
+                  { label: 'Dia não trabalhado', value: false, icon: 'event_busy' },
+                ]"
+                class="card-rounded"
+                style="border: 1px solid #d0d7de;"
+              />
+              <div class="text-caption text-grey-6 q-mt-xs">
+                {{
+                  diaTrabalhado
+                    ? 'Houve execução normal ou parcial de serviços no canteiro de obras.'
+                    : 'Sem expediente na obra (ex: chuva intensa, feriado, paralisação ou impedimento técnico).'
+                }}
+              </div>
+            </div>
           </div>
         </q-card-section>
       </q-card>
@@ -91,7 +118,7 @@
         <q-card-section>
           <div class="text-subtitle1 text-weight-bold text-primary row items-center q-gutter-sm">
             <q-icon name="edit_note" size="22px" />
-            <span>Descrição dos Serviços Realizados *</span>
+            <span>{{ diaTrabalhado ? 'Descrição dos Serviços Realizados *' : 'Motivo / Ocorrências do Dia Não Trabalhado *' }}</span>
           </div>
         </q-card-section>
         <q-separator />
@@ -101,8 +128,8 @@
             type="textarea"
             rows="6"
             outlined
-            placeholder="Descreva detalhadamente os serviços executados no dia, frentes de trabalho, ocorrências, entregas de materiais..."
-            :rules="[val => (val && val.trim().length > 10) || 'Informe uma descrição detalhada das atividades (mínimo 10 caracteres)']"
+            :placeholder="diaTrabalhado ? 'Descreva detalhadamente os serviços executados no dia, frentes de trabalho, ocorrências, entregas de materiais...' : 'Descreva o motivo do dia não trabalhado (ex: chuva intensa, solo encharcado, feriado, paralisação)...'"
+            :rules="[val => (val && val.trim().length >= (diaTrabalhado ? 10 : 3)) || (diaTrabalhado ? 'Informe uma descrição detalhada das atividades (mínimo 10 caracteres)' : 'Informe o motivo do dia não trabalhado (mínimo 3 caracteres)')]"
           />
         </q-card-section>
       </q-card>
@@ -306,6 +333,7 @@ const isEdicao = computed(() => !!diarioId.value)
 const obraSelecionada = ref(null)
 const obrasDisponiveis = ref([])
 const dataDiario = ref(new Date().toISOString().split('T')[0])
+const diaTrabalhado = ref(true)
 const descricao = ref('')
 const climaSelecionado = ref(['seco', 'ensolarado'])
 const colaboradoresEmpresa = ref([])
@@ -392,6 +420,7 @@ async function carregarDiarioExistente() {
     }
 
     obraSelecionada.value = d.obra
+    diaTrabalhado.value = d.dia_trabalhado !== false
     descricao.value = d.descricao
     climaSelecionado.value = Array.isArray(d.clima) ? d.clima : []
     if (d.data_publicacao) {
@@ -443,6 +472,7 @@ async function submeterDiario() {
       const payload = {
         obra: obraSelecionada.value,
         data_publicacao: `${dataDiario.value}T12:00:00`,
+        dia_trabalhado: diaTrabalhado.value,
         clima: climaSelecionado.value,
         descricao: descricao.value,
         colaboradores: colaboradoresSelecionados.value,
@@ -470,6 +500,7 @@ async function submeterDiario() {
       const payload = {
         obra: obraSelecionada.value,
         data_publicacao: `${dataDiario.value}T12:00:00`,
+        dia_trabalhado: diaTrabalhado.value,
         clima: climaSelecionado.value,
         descricao: descricao.value,
         colaboradores: colaboradoresSelecionados.value,
