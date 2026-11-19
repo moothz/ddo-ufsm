@@ -654,3 +654,65 @@ class ObraAPITests(APITestCase):
         res_del_obra = self.client.delete(f'/api/v1/obras/{self.obra1.id}/')
         self.assertEqual(res_del_obra.status_code, status.HTTP_204_NO_CONTENT)
 
+    def test_preposto_e_dados_empresa_no_dashboard(self):
+        self.emp_user1.email = 'contato@alfa.com.br'
+        self.emp_user1.save(update_fields=['email'])
+        self.empresa1.emails_adicionais = ['obras@alfa.com.br', 'financeiro@alfa.com.br']
+        self.empresa1.save(update_fields=['emails_adicionais'])
+
+        membro = Usuario.objects.create_user(
+            username='cpf_12345678901',
+            cpf='12345678901',
+            nome='Carlos Engenheiro Residente',
+            email='carlos@alfa.com.br',
+            cargo='Engenheiro Residente',
+            tipo='empresa',
+            empresa_vinculada=self.empresa1,
+        )
+
+        self.client.force_authenticate(user=self.proinfra)
+        res_create = self.client.post('/api/v1/obras/', {
+            'nome': 'Obra com Preposto',
+            'numero_contrato': '044/2026',
+            'numero_processo': '23081.044/2026',
+            'objeto_contratado': 'Reforma geral com preposto designado',
+            'endereco': 'Campus Camobi',
+            'quantidade': '300.00',
+            'unidade': 'm²',
+            'valor_contrato': '400000.00',
+            'empresa': self.empresa1.id,
+            'preposto_nome': 'João da Silva Preposto',
+            'preposto_telefone': '(55) 99988-7766',
+            'gestor_contrato': self.engenheiro1.id,
+        }, format='json')
+        self.assertEqual(res_create.status_code, status.HTTP_201_CREATED)
+        obra_id = res_create.data['id']
+        self.assertEqual(res_create.data['preposto_nome'], 'João da Silva Preposto')
+        self.assertEqual(res_create.data['preposto_telefone'], '(55) 99988-7766')
+        self.assertEqual(res_create.data['gestor_contrato'], self.engenheiro1.id)
+
+        # Atualizar preposto via PATCH
+        res_patch = self.client.patch(f'/api/v1/obras/{obra_id}/', {
+            'preposto_telefone': '(55) 98877-6655',
+        }, format='json')
+        self.assertEqual(res_patch.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_patch.data['preposto_telefone'], '(55) 98877-6655')
+
+        # Dashboard retorna todos os dados da empresa, membros, gestor e preposto
+        res_dash = self.client.get(f'/api/v1/obras/{obra_id}/dashboard/')
+        self.assertEqual(res_dash.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_dash.data['preposto_nome'], 'João da Silva Preposto')
+        self.assertEqual(res_dash.data['preposto_telefone'], '(55) 98877-6655')
+        self.assertEqual(res_dash.data['gestor_contrato_detalhes']['siape'], '1111111')
+
+        emp = res_dash.data['empresa_detalhes']
+        self.assertIsNotNone(emp)
+        self.assertEqual(emp['razao_social'], 'Empresa Alfa LTDA')
+        self.assertEqual(emp['nome'], 'Empresa Alfa')
+        self.assertEqual(emp['cnpj'], '11111111000111')
+        self.assertEqual(emp['email'], 'contato@alfa.com.br')
+        self.assertEqual(emp['emails_adicionais'], ['obras@alfa.com.br', 'financeiro@alfa.com.br'])
+        self.assertEqual(len(emp['membros']), 1)
+        self.assertEqual(emp['membros'][0]['id'], membro.id)
+        self.assertEqual(emp['membros'][0]['cargo'], 'Engenheiro Residente')
+

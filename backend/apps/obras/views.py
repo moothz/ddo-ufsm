@@ -24,6 +24,7 @@ from .serializers import (
     ObraCreateUpdateSerializer,
     VincularEngenheiroSerializer,
     EngenheiroSimplesSerializer,
+    EmpresaDashboardSerializer,
     PastaDocumentoSerializer,
     DocumentoObraSerializer,
     MensagemObraSerializer,
@@ -37,7 +38,7 @@ class ObraViewSet(viewsets.ModelViewSet):
     - Engenheiro: visualiza todas em listagem e detalhe, filtra por minhas com ?minhas=true.
     - Empresa: visualiza estritamente apenas as obras vinculadas a ela.
     """
-    queryset = Obra.objects.select_related('empresa__usuario').prefetch_related('engenheiros__usuario').all()
+    queryset = Obra.objects.select_related('empresa__usuario', 'gestor_contrato__usuario').prefetch_related('engenheiros__usuario', 'empresa__membros').all()
     permission_classes = [permissions.IsAuthenticated]
 
     def get_permissions(self):
@@ -52,7 +53,7 @@ class ObraViewSet(viewsets.ModelViewSet):
         if not user or not user.is_authenticated:
             return Obra.objects.none()
 
-        qs = Obra.objects.select_related('empresa__usuario').prefetch_related('engenheiros__usuario').all()
+        qs = Obra.objects.select_related('empresa__usuario', 'gestor_contrato__usuario').prefetch_related('engenheiros__usuario', 'empresa__membros').all()
 
         if user.tipo == 'proinfra':
             return qs
@@ -346,6 +347,10 @@ class ObraViewSet(viewsets.ModelViewSet):
             'ultima_publicacao': ultima_publicacao,
             'medicoes_por_numero': medicoes_por_numero,
             'cronograma_previsto_vs_executado': cronograma_previsto_vs_executado,
+            'empresa_detalhes': EmpresaDashboardSerializer(obra.empresa, context={'request': request}).data if obra.empresa else None,
+            'preposto_nome': obra.preposto_nome or '',
+            'preposto_telefone': obra.preposto_telefone or '',
+            'gestor_contrato_detalhes': EngenheiroSimplesSerializer(obra.gestor_contrato).data if obra.gestor_contrato else None,
             'engenheiros_detalhes': EngenheiroSimplesSerializer(obra.engenheiros.all(), many=True).data,
             'visibilidade_tabs': obra.get_visibilidade_tabs(),
             'is_vinculado': is_vinculado,

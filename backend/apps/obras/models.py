@@ -98,6 +98,18 @@ class Obra(models.Model):
         related_name='obras',
         verbose_name='Empresa Contratada'
     )
+    preposto_nome = models.CharField(
+        max_length=255,
+        blank=True,
+        default='',
+        verbose_name='Nome do Preposto da Empresa'
+    )
+    preposto_telefone = models.CharField(
+        max_length=50,
+        blank=True,
+        default='',
+        verbose_name='Telefone do Preposto'
+    )
     gestor_contrato = models.ForeignKey(
         'accounts.Engenheiro',
         on_delete=models.SET_NULL,

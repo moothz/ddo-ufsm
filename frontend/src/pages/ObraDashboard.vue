@@ -233,6 +233,184 @@
       </div>
     </div>
 
+    <!-- Card Empresa Contratada e Contatos -->
+    <q-card v-if="dashboard.empresa_detalhes" class="card-rounded shadow-1 bg-white q-mb-lg">
+      <q-card-section class="row justify-between items-center">
+        <div class="row items-center q-gutter-sm">
+          <div
+            v-if="dashboard.empresa_detalhes.logo_url"
+            class="flex flex-center bg-grey-1 card-rounded q-pa-xs"
+            style="width: 64px; height: 42px; border: 1px solid #e0e0e0; overflow: hidden;"
+          >
+            <img
+              :src="dashboard.empresa_detalhes.logo_url"
+              alt="Logo da Empresa"
+              style="max-width: 100%; max-height: 100%; object-fit: contain;"
+            />
+          </div>
+          <q-avatar v-else color="primary" text-color="white" icon="business" size="38px" />
+          <div>
+            <div class="row items-center q-gutter-xs">
+              <div class="text-subtitle1 text-weight-bold text-primary">
+                Empresa Contratada
+              </div>
+              <q-badge :color="dashboard.empresa_detalhes.ativo ? 'positive' : 'negative'" dense>
+                {{ dashboard.empresa_detalhes.ativo ? 'Ativa' : 'Inativa' }}
+              </q-badge>
+            </div>
+            <div class="text-caption text-grey-7">
+              Informações cadastrais, e-mails de contato e preposto responsável pela obra
+            </div>
+          </div>
+        </div>
+
+        <div v-if="authStore.isProinfra" class="row q-gutter-xs">
+          <q-btn
+            flat
+            dense
+            color="primary"
+            icon="edit"
+            label="Editar Obra / Preposto"
+            no-caps
+            :to="`/admin/obras/${obraId}/editar`"
+          />
+          <q-btn
+            flat
+            dense
+            color="secondary"
+            icon="business"
+            label="Cadastro da Empresa"
+            no-caps
+            :to="`/admin/empresas/${dashboard.empresa_detalhes.id}/editar`"
+          />
+        </div>
+      </q-card-section>
+      <q-separator />
+      <q-card-section>
+        <div class="row q-col-gutter-md">
+          <!-- Identificação da Empresa -->
+          <div class="col-12 col-md-4">
+            <div class="text-caption text-grey-7">Razão Social</div>
+            <div class="text-body2 text-weight-bold text-dark">
+              {{ dashboard.empresa_detalhes.razao_social || dashboard.empresa_detalhes.nome || '-' }}
+            </div>
+
+            <div
+              v-if="dashboard.empresa_detalhes.nome && dashboard.empresa_detalhes.nome !== dashboard.empresa_detalhes.razao_social"
+              class="q-mt-sm"
+            >
+              <div class="text-caption text-grey-7">Nome Fantasia</div>
+              <div class="text-body2 text-grey-9">{{ dashboard.empresa_detalhes.nome }}</div>
+            </div>
+
+            <div class="q-mt-sm">
+              <div class="text-caption text-grey-7">CNPJ</div>
+              <div class="text-body2 text-weight-medium text-dark">
+                {{ formatCnpj(dashboard.empresa_detalhes.cnpj) || '-' }}
+              </div>
+            </div>
+          </div>
+
+          <!-- Contatos Cadastrados da Empresa -->
+          <div class="col-12 col-md-4">
+            <div class="text-caption text-grey-7">E-mail Principal</div>
+            <div class="text-body2 text-dark">
+              <a
+                v-if="dashboard.empresa_detalhes.email"
+                :href="`mailto:${dashboard.empresa_detalhes.email}`"
+                class="text-primary text-decoration-none row items-center no-wrap"
+              >
+                <q-icon name="mail" size="16px" class="q-mr-xs" />
+                <span class="ellipsis">{{ dashboard.empresa_detalhes.email }}</span>
+              </a>
+              <span v-else class="text-grey-5">Não informado</span>
+            </div>
+
+            <div class="q-mt-sm">
+              <div class="text-caption text-grey-7 q-mb-xs">E-mails Adicionais</div>
+              <div
+                v-if="dashboard.empresa_detalhes.emails_adicionais && dashboard.empresa_detalhes.emails_adicionais.length > 0"
+                class="row q-gutter-xs"
+              >
+                <q-chip
+                  v-for="em in dashboard.empresa_detalhes.emails_adicionais"
+                  :key="em"
+                  dense
+                  size="sm"
+                  color="blue-1"
+                  text-color="primary"
+                  icon="alternate_email"
+                  clickable
+                  tag="a"
+                  :href="`mailto:${em}`"
+                >
+                  {{ em }}
+                </q-chip>
+              </div>
+              <div v-else class="text-caption text-grey-5">Nenhum e-mail adicional cadastrado</div>
+            </div>
+          </div>
+
+          <!-- Preposto da Obra -->
+          <div class="col-12 col-md-4">
+            <div class="bg-grey-1 card-rounded q-pa-sm full-height" style="border: 1px solid #e0e0e0;">
+              <div class="row items-center q-gutter-xs q-mb-xs">
+                <q-icon name="badge" color="primary" size="18px" />
+                <span class="text-caption text-weight-bold text-primary">Preposto da Empresa na Obra</span>
+              </div>
+              <div class="q-mt-xs">
+                <div class="text-caption text-grey-7">Nome do Preposto</div>
+                <div class="text-body2 text-weight-bold text-dark">
+                  {{ dashboard.preposto_nome || 'Não informado' }}
+                </div>
+              </div>
+              <div class="q-mt-xs">
+                <div class="text-caption text-grey-7">Telefone de Contato</div>
+                <div class="text-body2 text-dark">
+                  <a
+                    v-if="dashboard.preposto_telefone"
+                    :href="`tel:${dashboard.preposto_telefone.replace(/[^\d+]/g, '')}`"
+                    class="text-primary text-decoration-none row items-center no-wrap"
+                  >
+                    <q-icon name="phone" size="15px" class="q-mr-xs" />
+                    <span>{{ dashboard.preposto_telefone }}</span>
+                  </a>
+                  <span v-else class="text-grey-5">Não informado</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Membros / Equipe de Acesso da Empresa (se cadastrados) -->
+        <div
+          v-if="dashboard.empresa_detalhes.membros && dashboard.empresa_detalhes.membros.length > 0"
+          class="q-mt-md"
+        >
+          <q-separator class="q-mb-sm" />
+          <div class="text-caption text-weight-bold text-grey-8 q-mb-xs">
+            Equipe / Usuários Cadastrados da Empresa ({{ dashboard.empresa_detalhes.membros.length }})
+          </div>
+          <div class="row q-col-gutter-sm">
+            <div
+              v-for="membro in dashboard.empresa_detalhes.membros"
+              :key="membro.id"
+              class="col-12 col-sm-6 col-md-4"
+            >
+              <div class="row items-center no-wrap q-pa-xs bg-grey-1 card-rounded" style="border: 1px solid #e0e0e0;">
+                <q-avatar color="secondary" text-color="white" icon="person" size="30px" class="q-mr-sm" />
+                <div class="ellipsis">
+                  <div class="text-caption text-weight-bold text-dark ellipsis">{{ membro.nome }}</div>
+                  <div v-if="membro.cargo" class="text-caption text-grey-7 ellipsis">{{ membro.cargo }}</div>
+                  <div v-if="membro.email" class="text-caption text-primary ellipsis">{{ membro.email }}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </q-card-section>
+    </q-card>
+
     <!-- Gráficos -->
     <div class="row q-col-gutter-md q-mb-lg">
       <!-- Gráfico de Medições Acumuladas -->
@@ -481,6 +659,10 @@ const dashboard = reactive({
   ultima_publicacao: null,
   medicoes_por_numero: [],
   cronograma_previsto_vs_executado: [],
+  empresa_detalhes: null,
+  preposto_nome: '',
+  preposto_telefone: '',
+  gestor_contrato_detalhes: null,
   engenheiros_detalhes: [],
   visibilidade_tabs: {},
   is_vinculado: false,
@@ -673,6 +855,11 @@ function formatMoeda(val) {
 function formatData(dt) {
   if (!dt) return '-'
   return dayjs(dt).format('DD/MM/YYYY')
+}
+
+function formatCnpj(cnpj) {
+  if (!cnpj || cnpj.length !== 14) return cnpj || ''
+  return cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5')
 }
 
 onMounted(() => {

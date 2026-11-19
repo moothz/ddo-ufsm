@@ -242,7 +242,7 @@
               <div class="text-caption text-grey-6">Empresa executora responsável pela obra</div>
             </q-card-section>
             <q-separator />
-            <q-card-section>
+            <q-card-section class="q-gutter-y-md">
               <q-select
                 v-model="form.empresa"
                 :options="empresasOptions"
@@ -261,6 +261,26 @@
                   </q-item>
                 </template>
               </q-select>
+
+              <q-input
+                v-model="form.preposto_nome"
+                label="Nome do Preposto da Empresa"
+                outlined
+                dense
+                placeholder="Nome do preposto / representante na obra"
+              >
+                <template v-slot:prepend><q-icon name="person_outline" /></template>
+              </q-input>
+
+              <q-input
+                v-model="form.preposto_telefone"
+                label="Telefone de Contato do Preposto"
+                outlined
+                dense
+                placeholder="Ex: (55) 99999-9999"
+              >
+                <template v-slot:prepend><q-icon name="phone" /></template>
+              </q-input>
             </q-card-section>
           </q-card>
 
@@ -421,6 +441,8 @@ const form = reactive({
   limiar_alerta_dias: 5,
   status: 'ativa',
   empresa: null,
+  preposto_nome: '',
+  preposto_telefone: '',
   gestor_contrato: null,
   engenheiros: [],
 })
@@ -485,6 +507,8 @@ async function carregarDadosObra() {
     form.limiar_alerta_dias = obra.limiar_alerta_dias || 5
     form.status = obra.status || 'ativa'
     form.empresa = obra.empresa || obra.empresa_detalhes?.id || null
+    form.preposto_nome = obra.preposto_nome || ''
+    form.preposto_telefone = obra.preposto_telefone || ''
     form.gestor_contrato = obra.gestor_contrato || obra.gestor_contrato_detalhes?.id || null
     form.engenheiros = (obra.engenheiros || obra.engenheiros_detalhes || []).map(eng => typeof eng === 'object' ? eng.id : eng)
   } catch (e) {
@@ -515,6 +539,8 @@ async function salvarObra() {
       limiar_alerta_dias: form.limiar_alerta_dias,
       status: form.status,
       empresa: form.empresa,
+      preposto_nome: (form.preposto_nome || '').trim(),
+      preposto_telefone: (form.preposto_telefone || '').trim(),
       gestor_contrato: form.gestor_contrato || null,
       engenheiros: form.engenheiros,
     }

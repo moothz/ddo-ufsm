@@ -26,10 +26,41 @@ class EmpresaSimplesSerializer(serializers.ModelSerializer):
     nome = serializers.CharField(source='usuario.nome', read_only=True)
     email = serializers.EmailField(source='usuario.email', read_only=True)
     ativo = serializers.BooleanField(source='usuario.ativo', read_only=True)
+    logo_url = serializers.SerializerMethodField()
 
     class Meta:
         model = Empresa
-        fields = ['id', 'cnpj', 'razao_social', 'nome', 'email', 'ativo']
+        fields = ['id', 'cnpj', 'razao_social', 'nome', 'email', 'emails_adicionais', 'logo_url', 'ativo']
+
+    def get_logo_url(self, obj):
+        if obj.logo:
+            try:
+                request = self.context.get('request')
+                if request:
+                    return request.build_absolute_uri(obj.logo.url)
+                return obj.logo.url
+            except Exception:
+                return None
+        return None
+
+
+class EmpresaDashboardSerializer(EmpresaSimplesSerializer):
+    membros = serializers.SerializerMethodField()
+
+    class Meta(EmpresaSimplesSerializer.Meta):
+        fields = EmpresaSimplesSerializer.Meta.fields + ['membros']
+
+    def get_membros(self, obj):
+        return [
+            {
+                'id': m.id,
+                'nome': m.nome,
+                'cargo': m.cargo or '',
+                'email': m.email or '',
+            }
+            for m in obj.membros.all()
+            if m.ativo
+        ]
 
 
 class ObraListSerializer(serializers.ModelSerializer):
@@ -76,6 +107,8 @@ class ObraListSerializer(serializers.ModelSerializer):
             'empresa_nome',
             'empresa_cnpj',
             'empresa_detalhes',
+            'preposto_nome',
+            'preposto_telefone',
             'gestor_contrato',
             'gestor_contrato_detalhes',
             'engenheiros_detalhes',
@@ -254,6 +287,8 @@ class ObraSerializer(serializers.ModelSerializer):
             'status',
             'empresa',
             'empresa_detalhes',
+            'preposto_nome',
+            'preposto_telefone',
             'gestor_contrato',
             'gestor_contrato_detalhes',
             'engenheiros',
@@ -417,6 +452,9 @@ class ObraCreateUpdateSerializer(serializers.ModelSerializer):
             'numero_aditivos',
             'status',
             'empresa',
+            'preposto_nome',
+            'preposto_telefone',
+            'gestor_contrato',
             'engenheiros',
             'limiar_alerta_dias',
         ]

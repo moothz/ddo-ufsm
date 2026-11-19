@@ -171,8 +171,27 @@
           <q-separator />
           <q-card-section v-if="obra.empresa_detalhes" class="q-gutter-xs">
             <div class="text-subtitle1 text-weight-bold">{{ obra.empresa_detalhes.razao_social || obra.empresa_detalhes.nome }}</div>
+            <div
+              v-if="obra.empresa_detalhes.razao_social && obra.empresa_detalhes.nome && obra.empresa_detalhes.nome !== obra.empresa_detalhes.razao_social"
+              class="text-caption text-grey-7"
+            >
+              Nome Fantasia: {{ obra.empresa_detalhes.nome }}
+            </div>
             <div class="text-body2 text-grey-8">CNPJ: {{ formatCnpj(obra.empresa_detalhes.cnpj) }}</div>
             <div class="text-body2 text-grey-8" v-if="obra.empresa_detalhes.email">E-mail: {{ obra.empresa_detalhes.email }}</div>
+            <div
+              v-if="obra.empresa_detalhes.emails_adicionais && obra.empresa_detalhes.emails_adicionais.length > 0"
+              class="text-body2 text-grey-8"
+            >
+              E-mails adicionais: {{ obra.empresa_detalhes.emails_adicionais.join(', ') }}
+            </div>
+            <q-separator v-if="obra.preposto_nome || obra.preposto_telefone" class="q-my-sm" />
+            <div v-if="obra.preposto_nome" class="text-body2 text-grey-8">
+              <span class="text-weight-bold">Preposto: </span>{{ obra.preposto_nome }}
+            </div>
+            <div v-if="obra.preposto_telefone" class="text-body2 text-grey-8">
+              <span class="text-weight-bold">Telefone do Preposto: </span>{{ obra.preposto_telefone }}
+            </div>
             <div class="q-mt-sm">
               <q-badge :color="obra.empresa_detalhes.ativo ? 'positive' : 'negative'">
                 {{ obra.empresa_detalhes.ativo ? 'Empresa Ativa' : 'Empresa Inativa' }}
