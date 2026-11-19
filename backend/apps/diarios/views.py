@@ -157,6 +157,19 @@ class DiarioViewSet(viewsets.ModelViewSet):
 
         instance.delete()
 
+    @action(detail=False, methods=['get'], url_path='respostas-rapidas')
+    def respostas_rapidas(self, request):
+        """Retorna os botões de resposta rápida configurados pelo PROINFRA para comentários de diários."""
+        user = request.user
+        if user.tipo not in ['engenheiro', 'proinfra'] and not user.is_superuser:
+            raise PermissionDenied('Apenas engenheiros fiscais ou PROINFRA podem consultar respostas rápidas.')
+
+        from apps.notificacoes.models import ConfiguracaoSistema
+        config = ConfiguracaoSistema.get_solo()
+        return Response({
+            'respostas_rapidas': config.get_respostas_rapidas_diario()
+        })
+
     @action(detail=True, methods=['post'], url_path='marcar-visto')
     def marcar_visto(self, request, pk=None):
         """Marca o diário como visto pelo Engenheiro fiscal ou PROINFRA."""

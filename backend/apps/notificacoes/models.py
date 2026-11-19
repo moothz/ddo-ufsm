@@ -73,6 +73,10 @@ class Notificacao(models.Model):
         return f"[{'Lida' if self.lida else 'Não Lida'}] {self.titulo} para {self.destinatario.nome}"
 
 
+def default_respostas_rapidas_diario():
+    return ['De Acordo']
+
+
 class ConfiguracaoSistema(models.Model):
     email_notificacoes_ativas = models.BooleanField(
         default=True,
@@ -97,6 +101,12 @@ class ConfiguracaoSistema(models.Model):
         default='copaproinfra@ufsm.br',
         verbose_name='E-mail Remetente COPA'
     )
+    respostas_rapidas_diario = models.JSONField(
+        default=default_respostas_rapidas_diario,
+        blank=True,
+        verbose_name='Respostas Rápidas para Comentários de Diário',
+        help_text='Lista de textos pré-configurados exibidos como botões rápidos nos comentários de fiscalização'
+    )
     atualizado_em = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -107,6 +117,18 @@ class ConfiguracaoSistema(models.Model):
     def get_solo(cls):
         obj, _ = cls.objects.get_or_create(id=1)
         return obj
+
+    def get_respostas_rapidas_diario(self):
+        if not isinstance(self.respostas_rapidas_diario, list):
+            return default_respostas_rapidas_diario()
+        limpas = []
+        vistas = set()
+        for item in self.respostas_rapidas_diario:
+            texto = str(item or '').strip()
+            if texto and texto.lower() not in vistas:
+                vistas.add(texto.lower())
+                limpas.append(texto)
+        return limpas
 
     def __str__(self):
         return f"Configurações Gerais (E-mails: {'Ativos' if self.email_notificacoes_ativas else 'Inativos'})"

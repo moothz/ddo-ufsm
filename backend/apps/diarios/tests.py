@@ -165,3 +165,26 @@ class DiarioPermissoesTestCase(TestCase):
         }, format='json')
         self.assertEqual(res_patch.status_code, status.HTTP_200_OK)
         self.assertTrue(res_patch.data['dia_trabalhado'])
+
+    def test_respostas_rapidas_diario_permissoes_e_valores(self):
+        from apps.notificacoes.models import ConfiguracaoSistema
+
+        # Empresa não pode acessar endpoint de respostas rápidas de fiscalização
+        self.client.force_authenticate(user=self.user_empresa)
+        res_emp = self.client.get('/api/v1/diarios/respostas-rapidas/')
+        self.assertEqual(res_emp.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Engenheiro fiscal recebe valor padrão ['De Acordo']
+        self.client.force_authenticate(user=self.user_eng)
+        res_eng = self.client.get('/api/v1/diarios/respostas-rapidas/')
+        self.assertEqual(res_eng.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_eng.data['respostas_rapidas'], ['De Acordo'])
+
+        # Após PROINFRA personalizar, engenheiro recebe os novos botões
+        config = ConfiguracaoSistema.get_solo()
+        config.respostas_rapidas_diario = ['De Acordo', 'Visto com ressalvas']
+        config.save()
+
+        res_eng2 = self.client.get('/api/v1/diarios/respostas-rapidas/')
+        self.assertEqual(res_eng2.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_eng2.data['respostas_rapidas'], ['De Acordo', 'Visto com ressalvas'])

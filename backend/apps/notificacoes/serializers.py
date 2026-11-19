@@ -21,6 +21,12 @@ class NotificacaoSerializer(serializers.ModelSerializer):
 
 
 class ConfiguracaoSistemaSerializer(serializers.ModelSerializer):
+    respostas_rapidas_diario = serializers.ListField(
+        child=serializers.CharField(max_length=300, allow_blank=False),
+        required=False,
+        allow_empty=True,
+    )
+
     class Meta:
         from .models import ConfiguracaoSistema
         model = ConfiguracaoSistema
@@ -30,6 +36,21 @@ class ConfiguracaoSistemaSerializer(serializers.ModelSerializer):
             'email_alerta_diarios_ativo',
             'limiar_alerta_padrao_dias',
             'copa_email_remetente',
+            'respostas_rapidas_diario',
             'atualizado_em',
         ]
         read_only_fields = ['atualizado_em']
+
+    def validate_respostas_rapidas_diario(self, value):
+        if len(value) > 20:
+            raise serializers.ValidationError('Informe no máximo 20 botões de resposta rápida.')
+        limpas = []
+        vistas = set()
+        for item in value:
+            texto = str(item or '').strip()
+            if not texto:
+                continue
+            if texto.lower() not in vistas:
+                vistas.add(texto.lower())
+                limpas.append(texto)
+        return limpas

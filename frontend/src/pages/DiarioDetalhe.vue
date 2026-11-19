@@ -308,6 +308,7 @@
               <q-separator class="q-mb-md" />
               <div class="text-caption text-weight-bold text-grey-8 q-mb-xs">Adicionar Comentário Técnico:</div>
               <q-input
+                ref="comentarioInputRef"
                 v-model="novoComentarioTexto"
                 type="textarea"
                 rows="3"
@@ -315,19 +316,36 @@
                 dense
                 placeholder="Escreva observações ou orientações técnicas..."
               />
-              <div class="row justify-end q-mt-sm">
-                <q-btn
-                  color="primary"
-                  label="Enviar Comentário"
-                  icon="send"
-                  unelevated
-                  dense
-                  no-caps
-                  class="q-px-md"
-                  :loading="enviandoComentario"
-                  :disable="!novoComentarioTexto.trim()"
-                  @click="enviarComentario"
-                />
+              <div class="row items-center justify-between q-gutter-sm q-mt-sm">
+                <div class="row items-center q-gutter-xs col">
+                  <q-btn
+                    v-for="textoRapido in respostasRapidas"
+                    :key="textoRapido"
+                    outline
+                    color="primary"
+                    :label="textoRapido"
+                    dense
+                    no-caps
+                    class="q-px-sm"
+                    @click="aplicarRespostaRapida(textoRapido)"
+                  >
+                    <q-tooltip>Preencher comentário com "{{ textoRapido }}"</q-tooltip>
+                  </q-btn>
+                </div>
+                <div class="col-auto">
+                  <q-btn
+                    color="primary"
+                    label="Enviar Comentário"
+                    icon="send"
+                    unelevated
+                    dense
+                    no-caps
+                    class="q-px-md"
+                    :loading="enviandoComentario"
+                    :disable="!novoComentarioTexto.trim()"
+                    @click="enviarComentario"
+                  />
+                </div>
               </div>
             </div>
           </q-card-section>
@@ -372,7 +390,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, nextTick, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from 'src/stores/auth'
 import apiService from 'src/services/api'
@@ -392,6 +410,8 @@ const anexoSelecionado = ref(null)
 const marcandoVisto = ref(false)
 const enviandoComentario = ref(false)
 const novoComentarioTexto = ref('')
+const comentarioInputRef = ref(null)
+const respostasRapidas = ref(['De Acordo'])
 
 const podeMarcarVisto = computed(() => {
   return authStore.isEngenheiro || authStore.isProinfra
@@ -459,6 +479,25 @@ async function marcarVisto() {
   }
 }
 
+async function carregarRespostasRapidas() {
+  if (!podeComentar.value) return
+  try {
+    const res = await apiService.getRespostasRapidasDiario()
+    if (Array.isArray(res.data?.respostas_rapidas)) {
+      respostasRapidas.value = res.data.respostas_rapidas
+    }
+  } catch (e) {
+    // Mantém fallback padrão "De Acordo" se houver falha auxiliar
+  }
+}
+
+function aplicarRespostaRapida(texto) {
+  novoComentarioTexto.value = texto
+  nextTick(() => {
+    comentarioInputRef.value?.focus()
+  })
+}
+
 async function enviarComentario() {
   if (!novoComentarioTexto.value.trim()) return
   enviandoComentario.value = true
@@ -497,6 +536,7 @@ function formatDataHora(dataStr) {
 
 onMounted(() => {
   carregarDiario()
+  carregarRespostasRapidas()
 })
 </script>
 

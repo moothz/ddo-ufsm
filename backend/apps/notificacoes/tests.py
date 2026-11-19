@@ -64,3 +64,26 @@ class NotificacoesMultiEmailTests(APITestCase):
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, ['teste@ufsm.br'])
+
+    def test_configuracao_respostas_rapidas_diario_padrao_e_personalizacao(self):
+        self.client.force_authenticate(user=self.proinfra)
+
+        # Padrão inicial deve ser ['De Acordo']
+        res_get = self.client.get('/api/v1/configuracoes/')
+        self.assertEqual(res_get.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_get.data['respostas_rapidas_diario'], ['De Acordo'])
+
+        # PROINFRA personaliza botões (deduplica e remove espaços extras)
+        res_patch = self.client.patch('/api/v1/configuracoes/', {
+            'respostas_rapidas_diario': ['  De Acordo  ', 'Ciente', 'de acordo', 'Favor anexar fotos'],
+        }, format='json')
+        self.assertEqual(res_patch.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            res_patch.data['respostas_rapidas_diario'],
+            ['De Acordo', 'Ciente', 'Favor anexar fotos'],
+        )
+
+        # Empresa não pode alterar nem ler configurações gerais
+        self.client.force_authenticate(user=self.emp_user)
+        res_emp = self.client.get('/api/v1/configuracoes/')
+        self.assertEqual(res_emp.status_code, status.HTTP_403_FORBIDDEN)

@@ -85,7 +85,7 @@
         </q-card>
 
         <!-- Limiares de Alerta -->
-        <q-card class="card-rounded shadow-1">
+        <q-card class="card-rounded shadow-1 q-mb-lg">
           <q-card-section>
             <div class="text-subtitle1 text-weight-bold text-primary row items-center q-gutter-sm">
               <q-icon name="notifications_active" size="22px" />
@@ -120,6 +120,140 @@
             >
               <template v-slot:prepend><q-icon name="alternate_email" /></template>
             </q-input>
+          </q-card-section>
+        </q-card>
+
+        <!-- Respostas Rápidas para Comentários de Diários -->
+        <q-card class="card-rounded shadow-1">
+          <q-card-section class="row items-center justify-between">
+            <div>
+              <div class="text-subtitle1 text-weight-bold text-primary row items-center q-gutter-sm">
+                <q-icon name="quickreply" size="22px" />
+                <span>Respostas Rápidas nos Comentários de Diários</span>
+              </div>
+              <div class="text-caption text-grey-6">
+                Botões pré-configurados exibidos aos fiscais para preenchimento rápido nos comentários de visto (estilo PEN)
+              </div>
+            </div>
+            <q-btn
+              flat
+              dense
+              size="sm"
+              color="secondary"
+              icon="restart_alt"
+              label="Restaurar Padrão"
+              no-caps
+              @click="restaurarRespostasPadrao"
+            />
+          </q-card-section>
+          <q-separator />
+          <q-card-section class="q-gutter-md">
+            <div class="row q-col-gutter-sm items-start">
+              <div class="col">
+                <q-input
+                  v-model="novaRespostaRapida"
+                  outlined
+                  dense
+                  maxlength="300"
+                  label="Novo botão de resposta rápida"
+                  placeholder="Ex: De Acordo, Ciente, Verificar pendência..."
+                  @keyup.enter.prevent="adicionarRespostaRapida"
+                >
+                  <template v-slot:prepend><q-icon name="add_comment" /></template>
+                </q-input>
+              </div>
+              <div class="col-auto">
+                <q-btn
+                  color="secondary"
+                  icon="add"
+                  label="Adicionar"
+                  unelevated
+                  no-caps
+                  :disable="!novaRespostaRapida.trim()"
+                  @click="adicionarRespostaRapida"
+                />
+              </div>
+            </div>
+
+            <q-list v-if="form.respostas_rapidas_diario.length > 0" bordered separator class="card-rounded">
+              <q-item
+                v-for="(texto, idx) in form.respostas_rapidas_diario"
+                :key="`${texto}_${idx}`"
+                dense
+              >
+                <q-item-section avatar>
+                  <q-icon name="smart_button" color="primary" size="20px" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label class="text-weight-medium text-dark">{{ texto }}</q-item-label>
+                </q-item-section>
+                <q-item-section side>
+                  <div class="row items-center q-gutter-xs">
+                    <q-btn
+                      flat
+                      round
+                      dense
+                      size="sm"
+                      icon="arrow_upward"
+                      color="grey-7"
+                      :disable="idx === 0"
+                      @click="moverRespostaRapida(idx, -1)"
+                    >
+                      <q-tooltip>Mover para cima</q-tooltip>
+                    </q-btn>
+                    <q-btn
+                      flat
+                      round
+                      dense
+                      size="sm"
+                      icon="arrow_downward"
+                      color="grey-7"
+                      :disable="idx === form.respostas_rapidas_diario.length - 1"
+                      @click="moverRespostaRapida(idx, 1)"
+                    >
+                      <q-tooltip>Mover para baixo</q-tooltip>
+                    </q-btn>
+                    <q-btn
+                      flat
+                      round
+                      dense
+                      size="sm"
+                      icon="delete"
+                      color="negative"
+                      @click="removerRespostaRapida(idx)"
+                    >
+                      <q-tooltip>Remover botão</q-tooltip>
+                    </q-btn>
+                  </div>
+                </q-item-section>
+              </q-item>
+            </q-list>
+
+            <div v-else class="text-caption text-grey-6 bg-grey-1 q-pa-sm card-rounded text-center">
+              Nenhum botão configurado. Adicione textos acima ou clique em "Restaurar Padrão" para manter "De Acordo".
+            </div>
+
+            <!-- Pré-visualização -->
+            <div v-if="form.respostas_rapidas_diario.length > 0" class="bg-grey-1 q-pa-sm card-rounded" style="border: 1px dashed #cfd8dc;">
+              <div class="text-caption text-grey-7 q-mb-xs">Pré-visualização na barra de comentários do diário:</div>
+              <div class="row items-center justify-between q-gutter-sm">
+                <div class="row items-center q-gutter-xs col">
+                  <q-btn
+                    v-for="(texto, idx) in form.respostas_rapidas_diario"
+                    :key="`prev_${idx}`"
+                    outline
+                    dense
+                    no-caps
+                    color="primary"
+                    :label="texto"
+                    class="q-px-sm"
+                  />
+                </div>
+                <div class="col-auto">
+                  <q-btn color="primary" label="Enviar Comentário" icon="send" unelevated dense no-caps class="q-px-md" disable />
+                </div>
+              </div>
+            </div>
           </q-card-section>
         </q-card>
       </div>
@@ -229,6 +363,7 @@ const salvando = ref(false)
 const emailTeste = ref('')
 const testandoEmail = ref(false)
 const resultadoTesteEmail = ref(null)
+const novaRespostaRapida = ref('')
 const diagnosticoSmtp = reactive({
   loaded: false,
   email_backend: '',
@@ -241,13 +376,49 @@ const form = reactive({
   email_alerta_diarios_ativo: true,
   limiar_alerta_padrao_dias: 5,
   copa_email_remetente: 'copaproinfra@ufsm.br',
+  respostas_rapidas_diario: ['De Acordo'],
 })
+
+function adicionarRespostaRapida() {
+  const texto = novaRespostaRapida.value.trim()
+  if (!texto) return
+  if (form.respostas_rapidas_diario.length >= 20) {
+    $q.notify({ type: 'warning', message: 'Limite máximo de 20 botões de resposta rápida atingido.' })
+    return
+  }
+  if (form.respostas_rapidas_diario.some(item => item.toLowerCase() === texto.toLowerCase())) {
+    $q.notify({ type: 'info', message: 'Esta resposta rápida já está cadastrada.' })
+    return
+  }
+  form.respostas_rapidas_diario.push(texto)
+  novaRespostaRapida.value = ''
+}
+
+function removerRespostaRapida(idx) {
+  form.respostas_rapidas_diario.splice(idx, 1)
+}
+
+function moverRespostaRapida(idx, delta) {
+  const novoIdx = idx + delta
+  if (novoIdx < 0 || novoIdx >= form.respostas_rapidas_diario.length) return
+  const lista = [...form.respostas_rapidas_diario]
+  const [item] = lista.splice(idx, 1)
+  lista.splice(novoIdx, 0, item)
+  form.respostas_rapidas_diario = lista
+}
+
+function restaurarRespostasPadrao() {
+  form.respostas_rapidas_diario = ['De Acordo']
+}
 
 async function carregarConfiguracoes() {
   loading.value = true
   try {
     const res = await apiService.getConfiguracoes()
     Object.assign(form, res.data)
+    form.respostas_rapidas_diario = Array.isArray(res.data.respostas_rapidas_diario)
+      ? [...res.data.respostas_rapidas_diario]
+      : ['De Acordo']
     diagnosticoSmtp.email_backend = res.data.email_backend || ''
     diagnosticoSmtp.smtp_senha_configurada = !!res.data.smtp_senha_configurada
     diagnosticoSmtp.loaded = true
@@ -285,8 +456,18 @@ async function enviarEmailTeste() {
 async function salvarConfiguracoes() {
   salvando.value = true
   try {
-    const res = await apiService.updateConfiguracoes(form)
+    const res = await apiService.updateConfiguracoes({
+      email_notificacoes_ativas: form.email_notificacoes_ativas,
+      email_cadastro_empresa_ativo: form.email_cadastro_empresa_ativo,
+      email_alerta_diarios_ativo: form.email_alerta_diarios_ativo,
+      limiar_alerta_padrao_dias: form.limiar_alerta_padrao_dias,
+      copa_email_remetente: form.copa_email_remetente,
+      respostas_rapidas_diario: form.respostas_rapidas_diario,
+    })
     Object.assign(form, res.data)
+    form.respostas_rapidas_diario = Array.isArray(res.data.respostas_rapidas_diario)
+      ? [...res.data.respostas_rapidas_diario]
+      : ['De Acordo']
     $q.notify({ type: 'positive', message: 'Configurações atualizadas com sucesso!' })
   } catch (e) {
     $q.notify({ type: 'negative', message: 'Erro ao salvar configurações.' })

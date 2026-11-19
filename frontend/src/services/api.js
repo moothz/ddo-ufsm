@@ -198,6 +198,9 @@ export default {
   comentarDiario(id, texto) {
     return api.post(`/api/v1/diarios/${id}/comentar/`, { texto })
   },
+  getRespostasRapidasDiario() {
+    return api.get('/api/v1/diarios/respostas-rapidas/')
+  },
   uploadAnexoDiario(diarioId, formData) {
     return api.post(`/api/v1/diarios/${diarioId}/anexos/`, formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
