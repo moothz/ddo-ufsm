@@ -196,12 +196,13 @@ AWS_QUERYSTRING_EXPIRE = 3600
 AWS_DEFAULT_ACL = None
 AWS_S3_SIGNATURE_VERSION = 's3v4'
 
-# Configurações de Backup Remoto Off-Site (Cloudflare R2 / Backblaze B2)
+# Configurações de Backup Local e Remoto Off-Site (Cloudflare R2 / Backblaze B2 / AWS S3)
+LOCAL_BACKUP_RETENTION_DAYS = config('LOCAL_BACKUP_RETENTION_DAYS', default=7, cast=int)
 REMOTE_BACKUP_ENABLED = config('REMOTE_BACKUP_ENABLED', default=False, cast=bool)
 REMOTE_BACKUP_S3_ENDPOINT = config('REMOTE_BACKUP_S3_ENDPOINT', default='')
 REMOTE_BACKUP_S3_ACCESS_KEY = config('REMOTE_BACKUP_S3_ACCESS_KEY', default='')
 REMOTE_BACKUP_S3_SECRET_KEY = config('REMOTE_BACKUP_S3_SECRET_KEY', default='')
-REMOTE_BACKUP_S3_BUCKET = config('REMOTE_BACKUP_S3_BUCKET', default='ddo-ufsm-backups')
+REMOTE_BACKUP_S3_BUCKET = config('REMOTE_BACKUP_S3_BUCKET', default='')
 REMOTE_BACKUP_S3_REGION = config('REMOTE_BACKUP_S3_REGION', default='auto')
 REMOTE_BACKUP_RETENTION_DAYS = config('REMOTE_BACKUP_RETENTION_DAYS', default=7, cast=int)
 
@@ -260,13 +261,11 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'apps.notificacoes.tasks.verificar_diarios_atrasados',
         'schedule': crontab(hour=8, minute=0),  # Diariamente às 08:00
     },
-}
-
-if REMOTE_BACKUP_ENABLED:
-    CELERY_BEAT_SCHEDULE['backup-s3-remoto-agendado'] = {
+    'backup-s3-remoto-agendado': {
         'task': 'apps.auditoria.tasks.executar_backup_remoto_agendado',
-        'schedule': crontab(hour='12,21', minute=0),  # Diariamente às 12:00 e 21:00
-    }
+        'schedule': crontab(hour='12,21', minute=0),  # Diariamente às 12:00 e 21:00 (sempre gera dump local; envia ao S3 se configurado)
+    },
+}
 
 
 # Email configuration

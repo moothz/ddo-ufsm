@@ -48,7 +48,11 @@ for arg in "$@"; do
 done
 
 if [ "${REMOTE_BACKUP_ENABLED,,}" = "true" ] || [ "${REMOTE_BACKUP_ENABLED}" = "1" ]; then
-  UPLOAD_REMOTE=1
+  if [ -n "${REMOTE_BACKUP_S3_BUCKET}" ] && [ -n "${REMOTE_BACKUP_S3_ENDPOINT}" ]; then
+    UPLOAD_REMOTE=1
+  else
+    log_warn "REMOTE_BACKUP_ENABLED=True, mas REMOTE_BACKUP_S3_BUCKET/ENDPOINT não definidos no .env — mantendo apenas backup local."
+  fi
 fi
 
 # 2. Verifica se containers necessários estão rodando

@@ -9,6 +9,7 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     libpq-dev \
+    postgresql-client \
     libpango-1.0-0 \
     libpangoft2-1.0-0 \
     libcairo2 \

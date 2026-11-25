@@ -50,6 +50,8 @@ services:
       DJANGO_SETTINGS_MODULE: config.settings.development
     volumes:
       - ./backend:/app
+      - ./dumps:/app/dumps
+      - s3_data_dev:/rustfs_data:ro
     ports:
       - "8000:8000"
     depends_on:
@@ -68,6 +70,8 @@ services:
       DJANGO_SETTINGS_MODULE: config.settings.development
     volumes:
       - ./backend:/app
+      - ./dumps:/app/dumps
+      - s3_data_dev:/rustfs_data:ro
     depends_on:
       - backend
       - redis
@@ -83,6 +87,7 @@ services:
       DJANGO_SETTINGS_MODULE: config.settings.development
     volumes:
       - ./backend:/app
+      - ./dumps:/app/dumps
     depends_on:
       - backend
       - redis
