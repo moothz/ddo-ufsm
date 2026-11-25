@@ -420,68 +420,149 @@ curl -X POST "http://localhost/api/v1/obras/{id}/orcamento/importar/" \
 
 ## 🗃️ Backup, Dump e Migração (Local ↔ Remoto)
 
-### Exportação e Restauração Unificada (Recomendado)
+### Como funciona a arquitetura de backup
 
-O sistema possui suporte a dumps completos contendo o banco de dados PostgreSQL e todos os arquivos armazenados no storage S3 local (diários, anexos, vistorias, orçamentos, etc.):
+O sistema gera pacotes unificados (`.tar.gz`) contendo **tudo o que é necessário para reconstruir o ambiente**:
+
+- `database.sql` — dump completo do PostgreSQL (`pg_dump --clean --if-exists --no-owner --no-privileges`)
+- `s3_data/` — todos os arquivos do bucket local no **RustFS** (fotos, vídeos, áudios, documentos, orçamentos, medições)
+- `manifest.json` — metadados do dump (data UTC, banco, bucket, serviço de storage)
+
+O fluxo envolve dois componentes distintos:
+
+1. **Script de host (`./dump.sh`):** executa `pg_dump` no container `db`, copia os arquivos do container `rustfs`, gera `dumps/ddo_dump_YYYYMMDD_HHMMSS.tar.gz`, aplica a retenção local e — com `--remote` ou `REMOTE_BACKUP_ENABLED=True` — aciona o comando `backup_to_s3` dentro do container `backend`.
+2. **Management command (`python manage.py backup_to_s3`):** envia o `.tar.gz` para o bucket S3 remoto (prefixo `ddo_backups/`) e expurga arquivos remotos mais antigos que `REMOTE_BACKUP_RETENTION_DAYS`.
+
+> **⚠️ ATENÇÃO CRÍTICA (Celery Beat vs. Crontab):**  
+> A task agendada do **Celery Beat** (`apps.auditoria.tasks.executar_backup_remoto_agendado`, às 12:00 e 21:00 BRT) **apenas executa `backup_to_s3`**, ou seja, faz upload do arquivo `.tar.gz` mais recente já existente em `dumps/`. **Ela não gera um dump novo.**  
+> Sem o **crontab no servidor host** executando `./dump.sh --remote`, o Celery ficará reenviando indefinidamente o mesmo dump antigo. **Configurar o cron no host é obrigatório em produção.**
+
+---
+
+### Variáveis de Ambiente (`.env`)
+
+Defina as variáveis abaixo no `.env` na raiz do projeto (e reinicie o backend com `make restart-be` após alterar):
+
+```dotenv
+# ── Backup Remoto Off-Site (Backblaze B2 / Cloudflare R2 / AWS S3) ───────
+REMOTE_BACKUP_ENABLED=True
+REMOTE_BACKUP_S3_ENDPOINT=https://s3.us-east-005.backblazeb2.com
+REMOTE_BACKUP_S3_REGION=us-east-005
+REMOTE_BACKUP_S3_BUCKET=seu-bucket-backup
+REMOTE_BACKUP_S3_ACCESS_KEY=sua_access_key_ou_keyID
+REMOTE_BACKUP_S3_SECRET_KEY=sua_secret_key_ou_applicationKey
+REMOTE_BACKUP_RETENTION_DAYS=7
+
+# Opcional — retenção dos arquivos locais em dumps/ (padrão: 7 dias)
+LOCAL_BACKUP_RETENTION_DAYS=7
+```
+
+#### Referência de Variáveis e Endpoints S3
+
+| Variável | Obrigatória | Descrição / Formato |
+|----------|-------------|---------------------|
+| `REMOTE_BACKUP_ENABLED` | Sim | `True` habilita upload automático no `dump.sh` e agenda o envio no Celery Beat. |
+| `REMOTE_BACKUP_S3_ENDPOINT` | Sim | URL da API S3 do provedor (ver exemplos abaixo). |
+| `REMOTE_BACKUP_S3_REGION` | Sim | Região do bucket (ex.: `us-east-005` no Backblaze B2, `auto` no Cloudflare R2, `sa-east-1` na AWS). |
+| `REMOTE_BACKUP_S3_BUCKET` | Sim | Nome exato do bucket remoto já criado no provedor. |
+| `REMOTE_BACKUP_S3_ACCESS_KEY` | Sim | Chave de acesso da API S3 (`keyID` no Backblaze B2 / Access Key ID no R2 e AWS). |
+| `REMOTE_BACKUP_S3_SECRET_KEY` | Sim | Chave secreta da API S3 (`applicationKey` no Backblaze B2 / Secret Access Key no R2 e AWS). |
+| `REMOTE_BACKUP_RETENTION_DAYS` | Não | Dias de retenção no bucket remoto antes do expurgo automático (padrão: `7`). |
+| `LOCAL_BACKUP_RETENTION_DAYS` | Não | Dias de retenção dos `.tar.gz` locais em `dumps/` (padrão: `7`). |
+
+#### Exemplos de Endpoint por Provedor
+
+| Provedor | `REMOTE_BACKUP_S3_ENDPOINT` | `REMOTE_BACKUP_S3_REGION` | Onde gerar credenciais |
+|----------|-----------------------------|---------------------------|------------------------|
+| **Backblaze B2** | `https://s3.<regiao>.backblazeb2.com` (ex.: `https://s3.us-east-005.backblazeb2.com`) | `<regiao>` (ex.: `us-east-005`) | Console B2 → *Application Keys* → *Add a New Application Key* (escopo no bucket, *Read and Write*) |
+| **Cloudflare R2** | `https://<account_id>.r2.cloudflarestorage.com` | `auto` | Dashboard Cloudflare → *R2* → *Manage R2 API Tokens* (*Object Read & Write* no bucket) |
+| **AWS S3** | `https://s3.<regiao>.amazonaws.com` | `<regiao>` (ex.: `sa-east-1`) | IAM → Usuário/Role com política de acesso ao bucket |
+
+#### Permissões Mínimas da Chave S3
+
+A chave configurada precisa das 4 permissões abaixo no bucket de destino (testadas automaticamente por `make test-s3-remote`):
+
+- `s3:PutObject` (envio do `.tar.gz`)
+- `s3:GetObject` (validação de leitura)
+- `s3:ListBucket` (listagem para política de retenção)
+- `s3:DeleteObject` (expurgo de backups antigos)
 
 ```bash
-# 1. Gerar dump completo local (cria pacote em dumps/ddo_dump_YYYYMMDD_HHMMSS.tar.gz)
+# Validar endpoint, credenciais e todas as 4 permissões acima:
+make test-s3-remote
+```
+
+---
+
+### Agendamento Obrigatório no Servidor (Crontab)
+
+Para que **novos dumps** sejam gerados e enviados automaticamente todos os dias, configure o crontab do usuário que possui permissão para executar `docker` no servidor (`crontab -e`):
+
+```cron
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+# Backup diário DDO-UFSM (PostgreSQL + RustFS + upload S3 remoto)
+# Atenção ao fuso do servidor: se o host estiver em UTC, 14:45/23:45 UTC = 11:45/20:45 BRT
+45 14,23 * * * /usr/bin/flock -n /tmp/ddo-backup.lock /bin/bash -c "cd /opt/ddo-ufsm && echo \"=== \$(date -u +\%Y-\%m-\%dT\%H:\%M:\%SZ) ===\" && ./dump.sh --remote" >> /opt/ddo-ufsm/dumps/backup-cron.log 2>&1
+```
+
+**Boas práticas aplicadas nessa linha:**
+- `PATH` explícito garante que `docker` e `flock` sejam encontrados pelo daemon `cron`.
+- `flock -n /tmp/ddo-backup.lock` impede execução simultânea caso um dump anterior ainda esteja rodando.
+- Horário **15 minutos antes** do Celery Beat (`11:45` e `20:45` BRT vs. `12:00` e `21:00` BRT) evita concorrência de leitura/escrita no arquivo `.tar.gz`.
+- Verifique o fuso horário do servidor com `timedatectl` antes de definir as horas (se o host estiver em `America/Sao_Paulo`, use `45 11,20 * * *`).
+- Confirme que o serviço está ativo com `systemctl is-active cron`.
+
+---
+
+### Operação Manual, Restauração e Verificação
+
+#### Exportação e Restauração Unificada
+
+```bash
+# 1. Gerar dump completo local (cria dumps/ddo_dump_YYYYMMDD_HHMMSS.tar.gz)
 make dump
 
-# 2. Gerar dump e enviar imediatamente para S3 remoto (Backblaze B2 / Cloudflare R2)
+# 2. Gerar dump e enviar imediatamente para o bucket S3 remoto
 make dump-remote
 
-# 3. Restaurar dump (no ambiente local ou remoto)
-make import-dump ddo_dump_20261103_161011.tar.gz
+# 3. Enviar um dump específico já existente para o S3 remoto
+docker compose exec backend python manage.py backup_to_s3 --file /app/dumps/ddo_dump_YYYYMMDD_HHMMSS.tar.gz --retention-days 7
+
+# 4. Restaurar dump completo (PostgreSQL + RustFS) no ambiente local ou remoto
+make import-dump ddo_dump_YYYYMMDD_HHMMSS.tar.gz
 # ou passando o caminho completo:
-make import-dump dumps/ddo_dump_20261103_161011.tar.gz
+make import-dump dumps/ddo_dump_YYYYMMDD_HHMMSS.tar.gz
 ```
 
-### Backup Manual por Camada
-
-#### PostgreSQL
+#### Verificação e Monitoramento
 
 ```bash
-# Backup manual
-docker compose exec db pg_dump -U $DB_USER $DB_NAME > backup_$(date +%Y%m%d).sql
+# Verificar últimos logs do cron de backup
+tail -n 50 dumps/backup-cron.log
 
-# Restaurar
-cat backup_YYYYMMDD.sql | docker compose exec -T db psql -U $DB_USER $DB_NAME
-```
+# Conferir dumps locais recentes e tamanhos
+ls -lh dumps/
 
-#### Storage S3 Local (RustFS)
+# Conferir crontab ativo
+crontab -l
 
-```bash
-# Exportar dados de volume s3_data
-docker run --rm -v ddo-ufsm_s3_data:/data -v $(pwd)/dumps:/backup alpine tar czf /backup/s3_data_$(date +%Y%m%d).tar.gz -C /data .
-```
-
-### Backup Remoto Off-Site (Cloudflare R2 / Backblaze B2)
-
-O sistema suporta upload automático e retenção de backups diretamente em buckets compatíveis com S3 (Backblaze B2, Cloudflare R2 ou AWS S3).
-
-```bash
-# 1. Testar conectividade com o bucket remoto
+# Testar conectividade/permissões S3 remoto
 make test-s3-remote
-
-# 2. Gerar dump local e enviar imediatamente para o S3 remoto
-make dump-remote
-
-# 3. Enviar dump específico manualmente
-docker compose exec backend python manage.py backup_to_s3 --file /app/dumps/meu_dump.tar.gz --retention-days 7
 ```
 
-### Automatizando backups
+#### Backup Manual por Camada (Emergência)
 
-O backup remoto pode ser agendado de duas formas:
-
-1. **Via Celery Beat (Embutido):**  
-   Ao definir `REMOTE_BACKUP_ENABLED=True` no `.env`, o Celery Beat executa automaticamente o envio do backup diariamente às **12:00** e **21:00**, expurgando backups com mais de **7 dias**.
-
-2. **Via Cron no host (Alternativa):**
 ```bash
-# /etc/cron.d/ddo-ufsm-backup
-0 12,21 * * * root cd /path/to/ddo-ufsm && make dump-remote > /var/log/ddo_backup.log 2>&1
+# PostgreSQL — exportar
+docker compose exec -T db pg_dump -U "$DB_USER" "$DB_NAME" > backup_$(date +%Y%m%d).sql
+
+# PostgreSQL — restaurar
+cat backup_YYYYMMDD.sql | docker compose exec -T db psql -U "$DB_USER" "$DB_NAME"
+
+# Storage S3 Local (RustFS) — exportar volume
+docker run --rm -v ddo-ufsm_s3_data:/data -v "$(pwd)/dumps:/backup" alpine tar czf /backup/s3_data_$(date +%Y%m%d).tar.gz -C /data .
 ```
 
 ---
