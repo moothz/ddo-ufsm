@@ -123,6 +123,10 @@ ddo-ufsm/
 - Toda tarefa assíncrona deve estar em `<app>/tasks.py`.
 - Notificações: sempre criar `Notificacao` in-app E disparar `enviar_email_notificacao.delay()` (verificar preferência do usuário antes de enviar e-mail).
 - O cron de alerta de diário roda diariamente às 08h via `CELERY_BEAT_SCHEDULE`.
+- O cron de **backup automático** (`apps.auditoria.tasks.executar_backup_remoto_agendado` → `backup_to_s3 --generate --skip-remote-if-unconfigured`) roda diariamente às **12h e 21h (BRT)** via `CELERY_BEAT_SCHEDULE` (`django_celery_beat` `DatabaseScheduler`):
+  - **Sempre** gera um pacote `.tar.gz` atômico completo em `/app/dumps/` (`pg_dump` do PostgreSQL + cópia de `/rustfs_data/<bucket>` em `s3_data/<bucket>/` + `manifest.json`) e aplica retenção local (`LOCAL_BACKUP_RETENTION_DAYS`, padrão 7 dias).
+  - Se `REMOTE_BACKUP_ENABLED=True` **e** `REMOTE_BACKUP_S3_BUCKET` + endpoint/chaves estiverem definidos no `.env`, envia para `s3://<bucket>/ddo_backups/` e aplica retenção remota (`REMOTE_BACKUP_RETENTION_DAYS`, padrão 7 dias). Se desabilitado ou sem bucket, mantém apenas o backup local sem erro.
+  - **Não criar `crontab` externo no host** para backups e **não remover** `postgresql-client` do `backend/Dockerfile` nem o volume `s3_data:/rustfs_data:ro` do `docker-compose.yml`.
 
 ### Upload de Arquivos
 - **Tudo** vai para o RustFS via `django-storages` S3Boto3Storage. Nunca usar `MEDIA_ROOT` local em produção.
@@ -271,8 +275,14 @@ O sistema é executado via **Docker Compose** integrado com proxy reverso Nginx.
 - `db`: PostgreSQL 16 na porta interna `5432` (banco: `ddo_ufsm`).
 - `redis`: Redis 7 na porta interna `6379`.
 - `rustfs`: Storage S3 (API `9100`, Console `9101`, rota pública `/s3/` via Nginx, bucket: `ddo-ufsm`).
-- `celery`: Worker para tarefas em segundo plano (e-mails, processamento).
-- `celery-beat`: Scheduler para verificação periódica de diários atrasados.
+- `celery`: Worker para tarefas em segundo plano (e-mails, geração e upload de backups).
+- `celery-beat`: Scheduler (`DatabaseScheduler`) para verificação de diários atrasados (08h) e backup automático completo (12h e 21h BRT).
+
+### 🖥️ Servidor de Produção Atual
+- **Acesso SSH:** `ssh usuario@servidor-producao`
+- **Diretório do projeto:** `/opt/ddo-ufsm`
+- **Atualização recomendada:** `make update-git` (ou `git pull` + `make backend` / `make frontend` conforme camada alterada).
+- **Backups em produção:** gerenciados exclusivamente pelo Celery Beat em `/opt/ddo-ufsm/dumps/` + Backblaze B2 (`REMOTE_BACKUP_S3_BUCKET=seu-bucket-backup`, sem crontab de host).
 
 ---
 
@@ -293,7 +303,7 @@ Ao receber uma nova tarefa, localize os arquivos correspondentes de acordo com a
 | **Colaboradores / Efetivo** | `backend/apps/colaboradores/` (`models.py`, `serializers.py`, `views.py`) |
 | **Notificações e E-mails** | `backend/apps/notificacoes/` (`models.py`, `tasks.py`, `views.py`) |
 | **Relatórios e PDFs** | `backend/apps/relatorios/` (`views.py`, templates HTML/CSS WeasyPrint) |
-| **Logs de Auditoria** | `backend/apps/auditoria/` (`signals.py`, `views.py`) |
+| **Auditoria e Backups** | `backend/apps/auditoria/` (`signals.py`, `views.py`, `tasks.py`, `management/commands/backup_to_s3.py`, `tests.py`) |
 | **Configuração Django** | `backend/config/settings/{base,development,production}.py`, `config/urls.py` |
 
 ### Frontend (`frontend/src/`)
@@ -415,6 +425,9 @@ O script `check.sh` realiza validações pré-deploy (sintaxe Python, `.env`, Do
 5. **Antes de finalizar qualquer tarefa:**
    - Execute: `make check` (ou `./check.sh`) para garantir que 100% dos testes e verificações passaram.
 
+6. **Ao criar commits Git:**
+   - Escreva sempre mensagens no padrão **Conventional Commits em Português (pt-BR)** (ex.: `feat(backup): automatizar geracao de dump via Celery Beat`, `docs(agents): atualizar diretrizes de backup e deploy`).
+
 ---
 
 ## ❌ Erros Comuns a Evitar
@@ -432,6 +445,9 @@ O script `check.sh` realiza validações pré-deploy (sintaxe Python, `.env`, Do
 | Criar migration sem verificar com `--dry-run` | Sempre `makemigrations --dry-run` antes |
 | Referenciar `item pai` em `ItemMedicao` | Apenas itens folha (sem filhos) recebem quantidade |
 | Deletar fisicamente usuários/obras | Usar `ativo=False` (soft delete) |
+| Criar `crontab` externo no host para backups | Usar a rotina integrada do Celery Beat (`executar_backup_remoto_agendado`) |
+| Remover `postgresql-client` ou `s3_data:/rustfs_data:ro` | Manter no `Dockerfile` e `docker-compose.yml` para geração de dumps no container |
+| Escrever mensagens de commit em inglês | Usar Conventional Commits em **pt-BR** |
 
 ---
 
@@ -484,6 +500,16 @@ ADMIN_USERNAME / ADMIN_PASSWORD / ADMIN_EMAIL
 
 # Upload
 MAX_UPLOAD_SIZE_MB  # Padrão: 50
+
+# Backup Automático (Local sempre ativo + S3 Off-Site condicional)
+LOCAL_BACKUP_RETENTION_DAYS   # Padrão: 7
+REMOTE_BACKUP_ENABLED         # True habilita envio S3; False mantém apenas backup local
+REMOTE_BACKUP_S3_ENDPOINT     # Ex: https://s3.us-east-005.backblazeb2.com
+REMOTE_BACKUP_S3_REGION       # Ex: us-east-005 (B2) ou auto (R2)
+REMOTE_BACKUP_S3_BUCKET       # Se vazio, envio remoto é ignorado sem erro
+REMOTE_BACKUP_S3_ACCESS_KEY
+REMOTE_BACKUP_S3_SECRET_KEY
+REMOTE_BACKUP_RETENTION_DAYS  # Padrão: 7
 ```
 
 ---
@@ -523,5 +549,5 @@ MAX_UPLOAD_SIZE_MB  # Padrão: 50
 
 ---
 
-*Última atualização: 2026-08-19*  
+*Última atualização: 2026-11-25*  
 *Gerado por: Antigravity (Google DeepMind)*
