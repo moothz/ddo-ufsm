@@ -135,6 +135,18 @@ class Obra(models.Model):
         verbose_name='Visibilidade das Abas no Painel Público',
         help_text='Flags de visibilidade pública por aba (padrão privado)'
     )
+    foto_principal_tipo = models.CharField(
+        max_length=20,
+        blank=True,
+        default='',
+        choices=[('diario', 'Diário'), ('vistoria', 'Vistoria')],
+        verbose_name='Origem da Foto Principal'
+    )
+    foto_principal_id = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        verbose_name='ID da Foto Principal'
+    )
     criado_em = models.DateTimeField(auto_now_add=True)
     atualizado_em = models.DateTimeField(auto_now=True)
 

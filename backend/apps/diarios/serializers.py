@@ -77,6 +77,7 @@ class DiarioSerializer(serializers.ModelSerializer):
             'descricao',
             'clima',
             'dia_trabalhado',
+            'publico',
             'data_publicacao',
             'atualizado_em',
             'visto_por',

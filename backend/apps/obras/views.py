@@ -449,6 +449,96 @@ class ObraViewSet(viewsets.ModelViewSet):
             'visibilidade_tabs': obra.get_visibilidade_tabs(),
         })
 
+    @action(detail=True, methods=['post', 'patch'], url_path='foto-principal')
+    def foto_principal(self, request, pk=None):
+        """Define (ou limpa) a foto principal exibida no card da obra no portal público."""
+        obra = self.get_object()
+        user = request.user
+
+        pode_editar = False
+        if user.tipo == 'proinfra' or user.is_superuser:
+            pode_editar = True
+        elif user.tipo == 'engenheiro' and hasattr(user, 'engenheiro'):
+            pode_editar = obra.engenheiros.filter(id=user.engenheiro.id).exists()
+
+        if not pode_editar:
+            raise PermissionDenied('Apenas administradores PROINFRA ou engenheiros fiscais vinculados podem definir a foto principal.')
+
+        origem_tipo = (request.data.get('origem_tipo') or '').strip()
+        anexo_id = request.data.get('anexo_id')
+
+        if not origem_tipo or anexo_id in (None, ''):
+            obra.foto_principal_tipo = ''
+            obra.foto_principal_id = None
+            obra.save(update_fields=['foto_principal_tipo', 'foto_principal_id', 'atualizado_em'])
+            return Response({
+                'mensagem': 'Foto principal removida. O portal usará a foto pública mais recente.',
+                'foto_principal_tipo': '',
+                'foto_principal_id': None,
+                'tornou_publica': False,
+            })
+
+        try:
+            anexo_id_int = int(anexo_id)
+        except (TypeError, ValueError):
+            return Response({'detail': 'ID de foto inválido.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        # Toggle: se já for a foto principal atual, desmarca
+        if obra.foto_principal_tipo == origem_tipo and obra.foto_principal_id == anexo_id_int:
+            obra.foto_principal_tipo = ''
+            obra.foto_principal_id = None
+            obra.save(update_fields=['foto_principal_tipo', 'foto_principal_id', 'atualizado_em'])
+            return Response({
+                'mensagem': 'Foto principal removida. O portal usará a foto pública mais recente.',
+                'foto_principal_tipo': '',
+                'foto_principal_id': None,
+                'tornou_publica': False,
+            })
+
+        tornou_publica = False
+        if origem_tipo == 'diario':
+            from apps.diarios.models import AnexoDiario
+            foto = AnexoDiario.objects.filter(
+                id=anexo_id_int,
+                diario__obra=obra,
+                tipo=AnexoDiario.TIPO_FOTO
+            ).first()
+            if not foto:
+                return Response({'detail': 'Foto de diário não encontrada para esta obra.'}, status=status.HTTP_404_NOT_FOUND)
+            if not foto.publico:
+                foto.publico = True
+                foto.save(update_fields=['publico'])
+                tornou_publica = True
+        elif origem_tipo == 'vistoria':
+            from apps.vistorias.models import FotoVistoria
+            foto = FotoVistoria.objects.filter(
+                id=anexo_id_int,
+                vistoria__obra=obra
+            ).first()
+            if not foto:
+                return Response({'detail': 'Foto de vistoria não encontrada para esta obra.'}, status=status.HTTP_404_NOT_FOUND)
+            if not foto.publico:
+                foto.publico = True
+                foto.save(update_fields=['publico'])
+                tornou_publica = True
+        else:
+            return Response({'detail': 'origem_tipo deve ser "diario" ou "vistoria".'}, status=status.HTTP_400_BAD_REQUEST)
+
+        obra.foto_principal_tipo = origem_tipo
+        obra.foto_principal_id = anexo_id_int
+        obra.save(update_fields=['foto_principal_tipo', 'foto_principal_id', 'atualizado_em'])
+
+        return Response({
+            'mensagem': (
+                'Foto definida como principal e marcada como pública no portal.'
+                if tornou_publica
+                else 'Foto definida como principal no portal público.'
+            ),
+            'foto_principal_tipo': obra.foto_principal_tipo,
+            'foto_principal_id': obra.foto_principal_id,
+            'tornou_publica': tornou_publica,
+        })
+
     @action(detail=False, methods=['get'], url_path='dashboard-geral', permission_classes=[permissions.IsAuthenticated, IsProinfra])
     def dashboard_geral(self, request):
         hoje = datetime.date.today()

@@ -278,7 +278,12 @@ class VistoriaViewSet(viewsets.ModelViewSet):
         else:
             raise PermissionDenied('Permissão negada.')
 
+        obra = foto.vistoria.obra
         if request.method == 'DELETE':
+            if obra.foto_principal_tipo == 'vistoria' and obra.foto_principal_id == foto.id:
+                obra.foto_principal_tipo = ''
+                obra.foto_principal_id = None
+                obra.save(update_fields=['foto_principal_tipo', 'foto_principal_id'])
             foto.delete()
             return Response({'mensagem': 'Foto removida com sucesso.'}, status=status.HTTP_204_NO_CONTENT)
 
@@ -298,6 +303,11 @@ class VistoriaViewSet(viewsets.ModelViewSet):
 
         if campos_atualizados:
             foto.save(update_fields=campos_atualizados)
+
+        if not foto.publico and obra.foto_principal_tipo == 'vistoria' and obra.foto_principal_id == foto.id:
+            obra.foto_principal_tipo = ''
+            obra.foto_principal_id = None
+            obra.save(update_fields=['foto_principal_tipo', 'foto_principal_id'])
 
         serializer = FotoVistoriaSerializer(foto, context={'request': request})
         return Response(serializer.data, status=status.HTTP_200_OK)

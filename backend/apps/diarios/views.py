@@ -208,6 +208,37 @@ class DiarioViewSet(viewsets.ModelViewSet):
             'diario': serializer.data
         })
 
+    @action(detail=True, methods=['patch', 'post'], url_path='visibilidade')
+    def visibilidade(self, request, pk=None):
+        """Alterna ou define a visibilidade pública de um diário específico."""
+        diario = self.get_object()
+        user = request.user
+
+        if user.tipo == 'proinfra' or user.is_superuser:
+            pass
+        elif user.tipo == 'engenheiro' and hasattr(user, 'engenheiro'):
+            if not diario.obra.engenheiros.filter(id=user.engenheiro.id).exists():
+                raise PermissionDenied('Apenas engenheiros fiscais vinculados à obra podem alterar a visibilidade do diário.')
+        else:
+            raise PermissionDenied('Permissão negada.')
+
+        if 'publico' in request.data:
+            pub_raw = request.data.get('publico')
+            if isinstance(pub_raw, str):
+                diario.publico = pub_raw.lower() in ['true', '1', 't', 'yes']
+            else:
+                diario.publico = bool(pub_raw)
+        else:
+            diario.publico = not diario.publico
+
+        diario.save(update_fields=['publico'])
+
+        serializer = self.get_serializer(diario)
+        return Response({
+            'mensagem': 'Diário definido como público.' if diario.publico else 'Diário ocultado do portal público.',
+            'diario': serializer.data,
+        })
+
     @action(detail=True, methods=['post'], url_path='comentar')
     def comentar(self, request, pk=None):
         """Adiciona um comentário de fiscalização no diário."""
@@ -310,25 +341,68 @@ class DiarioViewSet(viewsets.ModelViewSet):
         serializer = AnexoDiarioSerializer(anexo, context={'request': request})
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
-    @action(detail=False, methods=['delete'], url_path='anexos/(?P<anexo_id>[^/.]+)')
+    @action(detail=False, methods=['patch', 'delete'], url_path='anexos/(?P<anexo_id>[^/.]+)')
     def remover_anexo(self, request, anexo_id=None):
-        """Remove um anexo de diário específico."""
+        """Atualiza visibilidade/legenda ou remove um anexo de diário específico."""
         try:
-            anexo = AnexoDiario.objects.select_related('diario').get(id=anexo_id)
+            anexo = AnexoDiario.objects.select_related('diario__obra').get(id=anexo_id)
         except AnexoDiario.DoesNotExist:
             return Response({'erro': 'Anexo não encontrado.'}, status=status.HTTP_404_NOT_FOUND)
 
         user = request.user
-        if user.tipo == 'empresa' and (not hasattr(user, 'empresa') or anexo.diario.empresa_id != user.empresa.id):
+        obra = anexo.diario.obra
+
+        if request.method == 'DELETE':
+            if user.tipo == 'empresa' and (not hasattr(user, 'empresa') or anexo.diario.empresa_id != user.empresa.id):
+                raise PermissionDenied('Permissão negada.')
+            elif user.tipo not in ['empresa', 'proinfra'] and not user.is_superuser:
+                raise PermissionDenied('Permissão negada.')
+
+            if obra.foto_principal_tipo == 'diario' and obra.foto_principal_id == anexo.id:
+                obra.foto_principal_tipo = ''
+                obra.foto_principal_id = None
+                obra.save(update_fields=['foto_principal_tipo', 'foto_principal_id'])
+
+            anexo.delete()
+            return Response({'mensagem': 'Anexo removido com sucesso.'}, status=status.HTTP_204_NO_CONTENT)
+
+        # PATCH: atualiza publico e/ou legenda (PROINFRA ou engenheiro fiscal vinculado à obra)
+        if user.tipo == 'proinfra' or user.is_superuser:
+            pass
+        elif user.tipo == 'engenheiro' and hasattr(user, 'engenheiro'):
+            if not obra.engenheiros.filter(id=user.engenheiro.id).exists():
+                raise PermissionDenied('Apenas engenheiros fiscais vinculados à obra podem alterar este anexo.')
+        else:
             raise PermissionDenied('Permissão negada.')
 
-        anexo.delete()
-        return Response({'mensagem': 'Anexo removido com sucesso.'}, status=status.HTTP_204_NO_CONTENT)
+        campos_atualizados = []
+        if 'publico' in request.data:
+            pub_raw = request.data.get('publico')
+            if isinstance(pub_raw, str):
+                anexo.publico = pub_raw.lower() in ['true', '1', 't', 'yes']
+            else:
+                anexo.publico = bool(pub_raw)
+            campos_atualizados.append('publico')
+
+        if 'legenda' in request.data:
+            anexo.legenda = str(request.data.get('legenda') or '')
+            campos_atualizados.append('legenda')
+
+        if campos_atualizados:
+            anexo.save(update_fields=campos_atualizados)
+
+        if not anexo.publico and obra.foto_principal_tipo == 'diario' and obra.foto_principal_id == anexo.id:
+            obra.foto_principal_tipo = ''
+            obra.foto_principal_id = None
+            obra.save(update_fields=['foto_principal_tipo', 'foto_principal_id'])
+
+        serializer = AnexoDiarioSerializer(anexo, context={'request': request})
+        return Response(serializer.data, status=status.HTTP_200_OK)
 
 
 class GaleriaObraViewSet(viewsets.ViewSet):
     """
-    Retorna fotos e vídeos públicos de diários e vistorias da obra especificada.
+    Retorna fotos e vídeos (públicos e privados) de diários e vistorias da obra especificada.
     Endpoint: GET /api/v1/obras/{id}/galeria/
     """
     permission_classes = [permissions.IsAuthenticated]
@@ -345,10 +419,9 @@ class GaleriaObraViewSet(viewsets.ViewSet):
 
         itens_galeria = []
 
-        # 1. Anexos de Diários públicos
+        # 1. Anexos de Diários (públicos e privados para gestão na galeria)
         anexos_diario = AnexoDiario.objects.filter(
             diario__obra=obra,
-            publico=True,
             tipo__in=[AnexoDiario.TIPO_FOTO, AnexoDiario.TIPO_VIDEO]
         ).select_related('diario')
 
@@ -360,6 +433,12 @@ class GaleriaObraViewSet(viewsets.ViewSet):
                 'tipo': anexo.tipo,
                 'arquivo_url': url,
                 'legenda': anexo.legenda,
+                'publico': anexo.publico,
+                'eh_principal': (
+                    anexo.tipo == AnexoDiario.TIPO_FOTO
+                    and obra.foto_principal_tipo == 'diario'
+                    and obra.foto_principal_id == anexo.id
+                ),
                 'data': anexo.criado_em.strftime('%d/%m/%Y %H:%M'),
                 'origem': 'Diário de Obra',
                 'origem_tipo': 'diario',
@@ -367,12 +446,11 @@ class GaleriaObraViewSet(viewsets.ViewSet):
                 'timestamp': anexo.criado_em.timestamp(),
             })
 
-        # 2. Fotos de Vistorias públicas (se o model FotoVistoria existir)
+        # 2. Fotos de Vistorias (públicas e privadas para gestão na galeria)
         try:
             from apps.vistorias.models import FotoVistoria
             fotos_vistoria = FotoVistoria.objects.filter(
                 vistoria__obra=obra,
-                publico=True
             ).select_related('vistoria')
 
             for fv in fotos_vistoria:
@@ -383,6 +461,11 @@ class GaleriaObraViewSet(viewsets.ViewSet):
                     'tipo': 'foto',
                     'arquivo_url': url,
                     'legenda': fv.legenda,
+                    'publico': fv.publico,
+                    'eh_principal': (
+                        obra.foto_principal_tipo == 'vistoria'
+                        and obra.foto_principal_id == fv.id
+                    ),
                     'data': fv.criado_em.strftime('%d/%m/%Y %H:%M'),
                     'origem': 'Vistoria Técnica',
                     'origem_tipo': 'vistoria',

@@ -771,3 +771,136 @@ class ObraAPITests(APITestCase):
         self.assertEqual(clima_map['ventoso']['quantidade'], 1)
         self.assertEqual(clima_map['ventoso']['dias_nao_trabalhados'], 1)
 
+    def test_diarios_publicos_e_toggle_visibilidade_individual(self):
+        from apps.diarios.models import Diario, AnexoDiario
+
+        self.obra1.visibilidade_tabs = {'dashboard': True, 'diarios': True, 'galeria': True}
+        self.obra1.save(update_fields=['visibilidade_tabs'])
+
+        d1 = Diario.objects.create(
+            obra=self.obra1,
+            empresa=self.empresa1,
+            descricao='Escavação de fundação',
+            clima=['ensolarado'],
+            dia_trabalhado=True,
+            publico=True,
+        )
+        d2 = Diario.objects.create(
+            obra=self.obra1,
+            empresa=self.empresa1,
+            descricao='Registro interno confidencial',
+            clima=['nublado'],
+            dia_trabalhado=True,
+            publico=True,
+        )
+        AnexoDiario.objects.create(
+            diario=d1,
+            arquivo=SimpleUploadedFile('foto_d1.jpg', b'\xff\xd8\xff\xe0d1', content_type='image/jpeg'),
+            tipo=AnexoDiario.TIPO_FOTO,
+            publico=True,
+            legenda='Foto D1',
+        )
+        AnexoDiario.objects.create(
+            diario=d2,
+            arquivo=SimpleUploadedFile('foto_d2.jpg', b'\xff\xd8\xff\xe0d2', content_type='image/jpeg'),
+            tipo=AnexoDiario.TIPO_FOTO,
+            publico=True,
+            legenda='Foto D2',
+        )
+
+        # Ambos aparecem inicialmente no endpoint público
+        self.client.logout()
+        res_ini = self.client.get(f'/api/v1/publico/obras/{self.obra1.id}/diarios/')
+        self.assertEqual(res_ini.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(res_ini.data), 2)
+
+        # Empresa não pode alterar visibilidade do diário
+        self.client.force_authenticate(user=self.emp_user1)
+        res_forbidden = self.client.patch(f'/api/v1/diarios/{d2.id}/visibilidade/', {'publico': False})
+        self.assertEqual(res_forbidden.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Engenheiro vinculado oculta d2 individualmente
+        self.client.force_authenticate(user=self.eng_user1)
+        res_hide = self.client.patch(f'/api/v1/diarios/{d2.id}/visibilidade/', {'publico': False})
+        self.assertEqual(res_hide.status_code, status.HTTP_200_OK)
+        self.assertFalse(res_hide.data['diario']['publico'])
+
+        # No portal público, apenas d1 aparece nos diários e apenas foto de d1 aparece na galeria pública
+        self.client.logout()
+        res_pub = self.client.get(f'/api/v1/publico/obras/{self.obra1.id}/diarios/')
+        self.assertEqual(res_pub.status_code, status.HTTP_200_OK)
+        self.assertEqual([d['id'] for d in res_pub.data], [d1.id])
+        self.assertEqual(len(res_pub.data[0]['fotos']), 1)
+
+        res_fotos = self.client.get(f'/api/v1/publico/obras/{self.obra1.id}/fotos/')
+        self.assertEqual(res_fotos.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(res_fotos.data), 1)
+        self.assertEqual(res_fotos.data[0]['origem_id'], d1.id)
+
+        # Se aba diários for privada, endpoint público retorna lista vazia
+        self.obra1.visibilidade_tabs = {'dashboard': True, 'diarios': False, 'galeria': True}
+        self.obra1.save(update_fields=['visibilidade_tabs'])
+        res_priv = self.client.get(f'/api/v1/publico/obras/{self.obra1.id}/diarios/')
+        self.assertEqual(res_priv.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_priv.data, [])
+
+    def test_galeria_admin_visibilidade_e_foto_principal_no_portal_publico(self):
+        from apps.diarios.models import Diario, AnexoDiario
+
+        self.obra1.visibilidade_tabs = {'dashboard': True, 'galeria': True}
+        self.obra1.save(update_fields=['visibilidade_tabs'])
+
+        d1 = Diario.objects.create(
+            obra=self.obra1,
+            empresa=self.empresa1,
+            descricao='Concretagem',
+            publico=True,
+        )
+        f1 = AnexoDiario.objects.create(
+            diario=d1,
+            arquivo=SimpleUploadedFile('foto_antiga.jpg', b'\xff\xd8\xff\xe0f1', content_type='image/jpeg'),
+            tipo=AnexoDiario.TIPO_FOTO,
+            publico=True,
+            legenda='Foto Antiga',
+        )
+        f2 = AnexoDiario.objects.create(
+            diario=d1,
+            arquivo=SimpleUploadedFile('foto_recente.jpg', b'\xff\xd8\xff\xe0f2', content_type='image/jpeg'),
+            tipo=AnexoDiario.TIPO_FOTO,
+            publico=False,
+            legenda='Foto Privada',
+        )
+
+        # Galeria admin lista ambas (pública e privada)
+        self.client.force_authenticate(user=self.proinfra)
+        res_gal = self.client.get(f'/api/v1/obras/{self.obra1.id}/galeria/')
+        self.assertEqual(res_gal.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(res_gal.data), 2)
+        by_id = {item['anexo_id']: item for item in res_gal.data}
+        self.assertTrue(by_id[f1.id]['publico'])
+        self.assertFalse(by_id[f2.id]['publico'])
+
+        # Definir f2 (privada) como foto principal -> torna f2 pública e vira foto_destaque no portal público
+        res_pref = self.client.post(f'/api/v1/obras/{self.obra1.id}/foto-principal/', {
+            'origem_tipo': 'diario',
+            'anexo_id': f2.id,
+        })
+        self.assertEqual(res_pref.status_code, status.HTTP_200_OK)
+        self.assertTrue(res_pref.data['tornou_publica'])
+
+        self.client.logout()
+        res_list = self.client.get('/api/v1/publico/obras/')
+        self.assertEqual(res_list.status_code, status.HTTP_200_OK)
+        self.assertIn('foto_recente', res_list.data[0]['foto_destaque'])
+
+        # Ocultar f2 pelo PATCH de anexo -> limpa foto_principal e faz fallback para f1
+        self.client.force_authenticate(user=self.proinfra)
+        res_hide_f2 = self.client.patch(f'/api/v1/diarios/anexos/{f2.id}/', {'publico': False})
+        self.assertEqual(res_hide_f2.status_code, status.HTTP_200_OK)
+        self.assertFalse(res_hide_f2.data['publico'])
+
+        self.client.logout()
+        res_list2 = self.client.get('/api/v1/publico/obras/')
+        self.assertIn('foto_antiga', res_list2.data[0]['foto_destaque'])
+
+

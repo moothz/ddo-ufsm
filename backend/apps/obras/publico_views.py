@@ -11,7 +11,7 @@ from rest_framework.response import Response
 
 from .models import Obra, PastaDocumento, DocumentoObra
 from .views import _gerar_zip_documentos_obra
-from apps.diarios.models import AnexoDiario
+from apps.diarios.models import Diario, AnexoDiario
 from apps.vistorias.models import FotoVistoria
 
 
@@ -59,21 +59,42 @@ class PublicoObraListView(APIView):
             # Foto destaque pública (somente se a aba galeria estiver pública)
             foto_destaque = None
             if vis_tabs.get('galeria', False):
-                primeira_foto_diario = AnexoDiario.objects.filter(
-                    diario__obra=obra,
-                    tipo='foto',
-                    publico=True
-                ).order_by('-criado_em').first()
-
-                if primeira_foto_diario and primeira_foto_diario.arquivo:
-                    foto_destaque = request.build_absolute_uri(primeira_foto_diario.arquivo.url) if request else primeira_foto_diario.arquivo.url
-                else:
-                    primeira_foto_vistoria = FotoVistoria.objects.filter(
+                if obra.foto_principal_tipo == 'diario' and obra.foto_principal_id:
+                    foto_pref = AnexoDiario.objects.filter(
+                        id=obra.foto_principal_id,
+                        diario__obra=obra,
+                        diario__publico=True,
+                        tipo='foto',
+                        publico=True
+                    ).first()
+                    if foto_pref and foto_pref.arquivo:
+                        foto_destaque = request.build_absolute_uri(foto_pref.arquivo.url) if request else foto_pref.arquivo.url
+                elif obra.foto_principal_tipo == 'vistoria' and obra.foto_principal_id:
+                    foto_pref = FotoVistoria.objects.filter(
+                        id=obra.foto_principal_id,
                         vistoria__obra=obra,
                         publico=True
+                    ).first()
+                    if foto_pref and foto_pref.arquivo:
+                        foto_destaque = request.build_absolute_uri(foto_pref.arquivo.url) if request else foto_pref.arquivo.url
+
+                if not foto_destaque:
+                    primeira_foto_diario = AnexoDiario.objects.filter(
+                        diario__obra=obra,
+                        diario__publico=True,
+                        tipo='foto',
+                        publico=True
                     ).order_by('-criado_em').first()
-                    if primeira_foto_vistoria and primeira_foto_vistoria.arquivo:
-                        foto_destaque = request.build_absolute_uri(primeira_foto_vistoria.arquivo.url) if request else primeira_foto_vistoria.arquivo.url
+
+                    if primeira_foto_diario and primeira_foto_diario.arquivo:
+                        foto_destaque = request.build_absolute_uri(primeira_foto_diario.arquivo.url) if request else primeira_foto_diario.arquivo.url
+                    else:
+                        primeira_foto_vistoria = FotoVistoria.objects.filter(
+                            vistoria__obra=obra,
+                            publico=True
+                        ).order_by('-criado_em').first()
+                        if primeira_foto_vistoria and primeira_foto_vistoria.arquivo:
+                            foto_destaque = request.build_absolute_uri(primeira_foto_vistoria.arquivo.url) if request else primeira_foto_vistoria.arquivo.url
 
             resultado.append({
                 'id': obra.id,
@@ -131,7 +152,7 @@ class PublicoObraDetailView(APIView):
 
         perc_exec = float(round((total_aprovado / valor_orc) * Decimal('100.0'), 2)) if valor_orc > 0 else 0.0
 
-        num_diarios = obra.diarios.count() if vis_tabs.get('diarios', False) and hasattr(obra, 'diarios') else 0
+        num_diarios = obra.diarios.filter(publico=True).count() if vis_tabs.get('diarios', False) and hasattr(obra, 'diarios') else 0
         num_vistorias = obra.vistorias.count() if vis_tabs.get('vistorias', False) and hasattr(obra, 'vistorias') else 0
 
         engenheiros_vinculados = []
@@ -289,9 +310,10 @@ class PublicoObraFotosView(APIView):
             return Response([])
         fotos = []
 
-        # Fotos de Diários com publico=True
+        # Fotos de Diários com publico=True (apenas de diários públicos)
         anexos_diarios = AnexoDiario.objects.filter(
             diario__obra=obra,
+            diario__publico=True,
             tipo='foto',
             publico=True
         ).select_related('diario').order_by('-diario__data_publicacao', 'ordem')
@@ -328,4 +350,47 @@ class PublicoObraFotosView(APIView):
 
         fotos.sort(key=lambda x: x['data'] if x['data'] else datetime.datetime.min, reverse=True)
         return Response(fotos)
+
+
+class PublicoObraDiariosView(APIView):
+    """
+    Endpoint público para listagem de diários de obra públicos (quando a aba Diários está pública).
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request, id):
+        obra = get_object_or_404(Obra, pk=id)
+        if not obra.is_tab_publica('dashboard'):
+            return Response({'detail': 'Obra não disponível no painel público.'}, status=status.HTTP_404_NOT_FOUND)
+        if not obra.is_tab_publica('diarios'):
+            return Response([])
+
+        diarios_qs = (
+            Diario.objects.filter(obra=obra, publico=True)
+            .prefetch_related('anexos')
+            .order_by('-data_publicacao', '-id')
+        )
+
+        resultado = []
+        for diario in diarios_qs:
+            fotos_diario = []
+            for anexo in diario.anexos.all():
+                if anexo.tipo == AnexoDiario.TIPO_FOTO and anexo.publico and anexo.arquivo:
+                    url = request.build_absolute_uri(anexo.arquivo.url) if request else anexo.arquivo.url
+                    fotos_diario.append({
+                        'id': f"diario_{anexo.id}",
+                        'arquivo_url': url,
+                        'legenda': anexo.legenda or f"Foto do Diário #{diario.id}",
+                    })
+
+            resultado.append({
+                'id': diario.id,
+                'data_publicacao': diario.data_publicacao,
+                'dia_trabalhado': diario.dia_trabalhado,
+                'clima': diario.clima or [],
+                'descricao': diario.descricao,
+                'fotos': fotos_diario,
+            })
+
+        return Response(resultado)
 

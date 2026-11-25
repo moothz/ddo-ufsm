@@ -79,7 +79,7 @@
         </q-card>
 
         <!-- Galeria de Fotos Públicas -->
-        <q-card v-if="visibilidadeTabs.galeria" class="shadow-1 card-rounded bg-white">
+        <q-card v-if="visibilidadeTabs.galeria" class="shadow-1 card-rounded bg-white q-mb-lg">
           <q-card-section class="row justify-between items-center">
             <div>
               <div class="text-subtitle1 text-weight-bold text-primary">Galeria de Fotos Públicas</div>
@@ -119,6 +119,100 @@
                     {{ foto.legenda }}
                   </div>
                 </q-img>
+              </div>
+            </div>
+          </q-card-section>
+        </q-card>
+
+        <!-- Diários de Obra Públicos -->
+        <q-card v-if="visibilidadeTabs.diarios" class="shadow-1 card-rounded bg-white">
+          <q-card-section class="row justify-between items-center">
+            <div>
+              <div class="text-subtitle1 text-weight-bold text-primary">Diários de Obra</div>
+              <div class="text-caption text-grey-7">Registros públicos das atividades executadas na obra</div>
+            </div>
+            <span class="text-caption text-grey-8">{{ diarios.length }} registro(s)</span>
+          </q-card-section>
+
+          <q-separator />
+
+          <q-card-section>
+            <div v-if="loadingDiarios" class="text-center q-py-lg">
+              <q-spinner size="32px" color="primary" />
+            </div>
+            <div v-else-if="diarios.length === 0" class="text-grey-6 text-center q-py-xl">
+              <q-icon name="menu_book" size="48px" color="grey-4" class="q-mb-sm" />
+              <div>Nenhum diário de obra público registrado até o momento.</div>
+            </div>
+            <div v-else class="q-gutter-y-md">
+              <div
+                v-for="diario in diariosVisiveis"
+                :key="diario.id"
+                class="diario-item q-pa-md rounded-borders bg-grey-1"
+              >
+                <div class="row items-center justify-between q-gutter-sm q-mb-xs">
+                  <div class="row items-center q-gutter-xs">
+                    <span class="text-subtitle2 text-weight-bold text-primary">
+                      Diário #{{ diario.id }}
+                    </span>
+                    <span class="text-caption text-grey-7">
+                      — {{ formatDataHora(diario.data_publicacao) }}
+                    </span>
+                  </div>
+                  <div class="row items-center q-gutter-xs">
+                    <q-chip
+                      :color="diario.dia_trabalhado !== false ? 'positive' : 'negative'"
+                      text-color="white"
+                      dense
+                      size="sm"
+                      :icon="diario.dia_trabalhado !== false ? 'check_circle' : 'event_busy'"
+                      class="text-weight-bold"
+                    >
+                      {{ diario.dia_trabalhado !== false ? 'Dia trabalhado' : 'Dia não trabalhado' }}
+                    </q-chip>
+                    <q-chip
+                      v-for="cond in (diario.clima || [])"
+                      :key="cond"
+                      dense
+                      size="sm"
+                      color="blue-1"
+                      text-color="primary"
+                      class="text-capitalize text-weight-medium"
+                    >
+                      {{ cond }}
+                    </q-chip>
+                  </div>
+                </div>
+
+                <div class="text-body2 text-grey-9 text-pre-line q-mt-xs">
+                  {{ diario.descricao }}
+                </div>
+
+                <div v-if="diario.fotos && diario.fotos.length > 0" class="row q-col-gutter-xs q-mt-sm">
+                  <div
+                    v-for="(foto, idx) in diario.fotos"
+                    :key="foto.id"
+                    class="col-4 col-sm-3 col-md-2"
+                  >
+                    <q-img
+                      :src="foto.arquivo_url"
+                      :ratio="4/3"
+                      class="rounded-borders cursor-pointer foto-thumb"
+                      @click="abrirLightboxDiario(diario, idx)"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div v-if="diarios.length > limiteDiarios" class="text-center q-pt-sm">
+                <q-btn
+                  outline
+                  color="primary"
+                  no-caps
+                  icon="expand_more"
+                  :label="`Carregar mais diários (${diarios.length - limiteDiarios} restante(s))`"
+                  @click="limiteDiarios += 10"
+                />
               </div>
             </div>
           </q-card-section>
@@ -325,16 +419,16 @@
           class="absolute-top-right q-ma-md z-top"
           v-close-popup
         />
-        <div v-if="fotos.length > 0" class="column items-center q-pa-md" style="max-width: 90vw; max-height: 90vh;">
+        <div v-if="lightboxFotos.length > 0" class="column items-center q-pa-md" style="max-width: 90vw; max-height: 90vh;">
           <img
-            :src="fotos[fotoIndex]?.arquivo_url"
+            :src="lightboxFotos[fotoIndex]?.arquivo_url"
             style="max-width: 100%; max-height: 75vh; object-fit: contain; border-radius: 4px;"
           />
           <div class="text-subtitle1 text-center q-mt-sm text-white">
-            {{ fotos[fotoIndex]?.legenda || 'Foto da Obra' }}
+            {{ lightboxFotos[fotoIndex]?.legenda || 'Foto da Obra' }}
           </div>
           <div class="text-caption text-grey-4 text-center">
-            {{ fotos[fotoIndex]?.origem }} | {{ formatData(fotos[fotoIndex]?.data) }} ({{ fotoIndex + 1 }} de {{ fotos.length }})
+            {{ lightboxFotos[fotoIndex]?.origem || 'Diário de Obra' }} | {{ formatData(lightboxFotos[fotoIndex]?.data) }} ({{ fotoIndex + 1 }} de {{ lightboxFotos.length }})
           </div>
 
           <!-- Controles Navegação -->
@@ -354,7 +448,7 @@
               icon="chevron_right"
               color="white"
               size="lg"
-              :disable="fotoIndex === fotos.length - 1"
+              :disable="fotoIndex === lightboxFotos.length - 1"
               @click="fotoIndex++"
             />
           </div>
@@ -377,8 +471,11 @@ const obraId = route.params.id
 
 const obra = ref(null)
 const fotos = ref([])
+const diarios = ref([])
+const limiteDiarios = ref(5)
 const loading = ref(false)
 const loadingFotos = ref(false)
+const loadingDiarios = ref(false)
 const naoEncontrada = ref(false)
 
 const pastaPublicaAtualId = ref(null)
@@ -386,9 +483,11 @@ const baixandoDocId = ref(null)
 const baixandoZip = ref(false)
 
 const lightboxAberto = ref(false)
+const lightboxFotos = ref([])
 const fotoIndex = ref(0)
 
 const visibilidadeTabs = computed(() => obra.value?.visibilidade_tabs || {})
+const diariosVisiveis = computed(() => diarios.value.slice(0, limiteDiarios.value))
 const pastasPublicas = computed(() => obra.value?.pastas_publicas || [])
 const documentosPublicos = computed(() => obra.value?.documentos_publicos || [])
 
@@ -500,7 +599,34 @@ async function carregarFotos() {
   }
 }
 
+async function carregarDiarios() {
+  if (!obra.value || !visibilidadeTabs.value.diarios) {
+    diarios.value = []
+    return
+  }
+  loadingDiarios.value = true
+  try {
+    const res = await apiService.getDiariosPublicos(obraId)
+    diarios.value = res.data || []
+  } catch (e) {
+    console.error(e)
+  } finally {
+    loadingDiarios.value = false
+  }
+}
+
 function abrirLightbox(index) {
+  lightboxFotos.value = fotos.value
+  fotoIndex.value = index
+  lightboxAberto.value = true
+}
+
+function abrirLightboxDiario(diario, index) {
+  lightboxFotos.value = (diario.fotos || []).map(f => ({
+    ...f,
+    origem: `Diário #${diario.id}`,
+    data: diario.data_publicacao,
+  }))
   fotoIndex.value = index
   lightboxAberto.value = true
 }
@@ -515,9 +641,14 @@ function formatData(dt) {
   return dayjs(dt).format('DD/MM/YYYY')
 }
 
+function formatDataHora(dt) {
+  if (!dt) return '-'
+  return dayjs(dt).format('DD/MM/YYYY [às] HH:mm')
+}
+
 onMounted(async () => {
   await carregarObra()
-  await carregarFotos()
+  await Promise.all([carregarFotos(), carregarDiarios()])
 })
 </script>
 
@@ -528,5 +659,11 @@ onMounted(async () => {
 .foto-thumb:hover {
   transform: scale(1.02);
   transition: transform 0.2s ease;
+}
+.diario-item {
+  border: 1px solid #e0e0e0;
+}
+.text-pre-line {
+  white-space: pre-line;
 }
 </style>

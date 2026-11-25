@@ -105,6 +105,12 @@ export default {
   updateVisibilidadeTab(obraId, tab, publico) {
     return api.patch(`/api/v1/obras/${obraId}/visibilidade-tabs/`, { tab, publico })
   },
+  definirFotoPrincipalObra(obraId, origemTipo, anexoId) {
+    return api.post(`/api/v1/obras/${obraId}/foto-principal/`, {
+      origem_tipo: origemTipo,
+      anexo_id: anexoId,
+    })
+  },
   getDashboardGeral() {
     return api.get('/api/v1/obras/dashboard-geral/')
   },
@@ -195,6 +201,9 @@ export default {
   marcarDiarioVisto(id) {
     return api.post(`/api/v1/diarios/${id}/marcar-visto/`)
   },
+  updateVisibilidadeDiario(id, publico) {
+    return api.patch(`/api/v1/diarios/${id}/visibilidade/`, { publico })
+  },
   comentarDiario(id, texto) {
     return api.post(`/api/v1/diarios/${id}/comentar/`, { texto })
   },
@@ -205,6 +214,9 @@ export default {
     return api.post(`/api/v1/diarios/${diarioId}/anexos/`, formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
     })
+  },
+  updateAnexoDiario(anexoId, data) {
+    return api.patch(`/api/v1/diarios/anexos/${anexoId}/`, data)
   },
   deleteAnexoDiario(anexoId) {
     return api.delete(`/api/v1/diarios/anexos/${anexoId}/`)
@@ -433,6 +445,9 @@ export default {
   },
   getFotosPublicas(obraId) {
     return api.get(`/api/v1/publico/obras/${obraId}/fotos/`)
+  },
+  getDiariosPublicos(obraId) {
+    return api.get(`/api/v1/publico/obras/${obraId}/diarios/`)
   },
   downloadDocumentoPublico(obraId, docId) {
     return api.get(`/api/v1/publico/obras/${obraId}/documentos/${docId}/download/`, {

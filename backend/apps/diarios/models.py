@@ -35,6 +35,11 @@ class Diario(models.Model):
         verbose_name='Dia Trabalhado',
         help_text='Indica se houve expediente/serviços executados na obra neste dia'
     )
+    publico = models.BooleanField(
+        default=True,
+        verbose_name='Exibir no Painel Público',
+        help_text='Quando falso, oculta este diário no portal público mesmo com a aba Diários pública'
+    )
     data_publicacao = models.DateTimeField(
         default=timezone.now,
         verbose_name='Data de Publicação'

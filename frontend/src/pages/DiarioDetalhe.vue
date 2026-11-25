@@ -66,6 +66,23 @@
           />
         </template>
 
+        <!-- Ação Engenheiro/PROINFRA: Toggle Visibilidade Pública do Diário -->
+        <q-btn
+          v-if="podeMarcarVisto"
+          :color="diario.publico !== false ? 'positive' : 'grey-7'"
+          :outline="diario.publico === false"
+          :unelevated="diario.publico !== false"
+          :icon="diario.publico !== false ? 'visibility' : 'visibility_off'"
+          :label="diario.publico !== false ? 'Diário Público' : 'Diário Privado'"
+          no-caps
+          :loading="alternandoVisibilidade"
+          @click="alternarVisibilidadeDiario"
+        >
+          <q-tooltip>
+            {{ diario.publico !== false ? 'Visível no portal público quando a aba Diários está pública (clique para ocultar)' : 'Oculto no portal público (clique para exibir)' }}
+          </q-tooltip>
+        </q-btn>
+
         <!-- Ação Engenheiro: Marcar como Visto -->
         <q-btn
           v-if="podeMarcarVisto"
@@ -408,6 +425,7 @@ const modalLightboxAberto = ref(false)
 const anexoSelecionado = ref(null)
 
 const marcandoVisto = ref(false)
+const alternandoVisibilidade = ref(false)
 const enviandoComentario = ref(false)
 const novoComentarioTexto = ref('')
 const comentarioInputRef = ref(null)
@@ -476,6 +494,29 @@ async function marcarVisto() {
     $q.notify({ type: 'negative', message: 'Erro ao marcar diário como visto.' })
   } finally {
     marcandoVisto.value = false
+  }
+}
+
+async function alternarVisibilidadeDiario() {
+  if (!diario.value) return
+  alternandoVisibilidade.value = true
+  const novoPublico = !(diario.value.publico !== false)
+  try {
+    const res = await apiService.updateVisibilidadeDiario(diario.value.id, novoPublico)
+    if (res.data?.diario) {
+      diario.value = res.data.diario
+    } else {
+      diario.value.publico = novoPublico
+    }
+    $q.notify({
+      type: 'positive',
+      message: res.data?.mensagem || (novoPublico ? 'Diário definido como público.' : 'Diário ocultado do portal público.'),
+    })
+  } catch (e) {
+    const msg = e.response?.data?.detail || 'Erro ao alterar visibilidade do diário.'
+    $q.notify({ type: 'negative', message: msg })
+  } finally {
+    alternandoVisibilidade.value = false
   }
 }
 
