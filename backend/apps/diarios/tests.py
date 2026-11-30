@@ -188,3 +188,104 @@ class DiarioPermissoesTestCase(TestCase):
         res_eng2 = self.client.get('/api/v1/diarios/respostas-rapidas/')
         self.assertEqual(res_eng2.status_code, status.HTTP_200_OK)
         self.assertEqual(res_eng2.data['respostas_rapidas'], ['De Acordo', 'Visto com ressalvas'])
+
+    def test_comentar_e_atestar_diario_restrito_a_fiscais_vinculados(self):
+        # Cria segundo engenheiro NÃO vinculado à obra
+        user_eng_nao_vinculado = Usuario.objects.create_user(
+            username='eng_nao_vinculado',
+            email='eng2@ufsm.br',
+            tipo='engenheiro',
+            nome='Engenheiro Externo'
+        )
+        Engenheiro.objects.create(
+            usuario=user_eng_nao_vinculado,
+            siape='2982736'
+        )
+
+        # Cria terceiro engenheiro que é apenas gestor do contrato (não fiscal técnico)
+        user_gestor = Usuario.objects.create_user(
+            username='eng_gestor',
+            email='gestor@ufsm.br',
+            tipo='engenheiro',
+            nome='Gestor Contrato'
+        )
+        gestor = Engenheiro.objects.create(
+            usuario=user_gestor,
+            siape='3982736'
+        )
+        self.obra.gestor_contrato = gestor
+        self.obra.save(update_fields=['gestor_contrato'])
+
+        # Cria usuário PROINFRA
+        user_proinfra = Usuario.objects.create_user(
+            username='admin_proinfra_diario',
+            email='proinfra@ufsm.br',
+            tipo='proinfra',
+            nome='Admin PROINFRA'
+        )
+
+        diario = Diario.objects.create(
+            obra=self.obra,
+            empresa=self.empresa,
+            descricao='Execução de alvenaria no térreo.',
+            clima=['seco']
+        )
+
+        # 1. Fiscal NÃO vinculado: pode visualizar, mas flags são False e comentar/marcar-visto retornam 403
+        self.client.force_authenticate(user=user_eng_nao_vinculado)
+        res_get = self.client.get(f'/api/v1/diarios/{diario.id}/')
+        self.assertEqual(res_get.status_code, status.HTTP_200_OK)
+        self.assertFalse(res_get.data['pode_comentar'])
+        self.assertFalse(res_get.data['pode_marcar_visto'])
+
+        res_com = self.client.post(f'/api/v1/diarios/{diario.id}/comentar/', {'texto': 'Comentário indevido'}, format='json')
+        self.assertEqual(res_com.status_code, status.HTTP_403_FORBIDDEN)
+
+        res_visto = self.client.post(f'/api/v1/diarios/{diario.id}/marcar-visto/')
+        self.assertEqual(res_visto.status_code, status.HTTP_403_FORBIDDEN)
+
+        # 2. Gestor do contrato (não listado em obra.engenheiros): também bloqueado
+        self.client.force_authenticate(user=user_gestor)
+        res_get_gestor = self.client.get(f'/api/v1/diarios/{diario.id}/')
+        self.assertEqual(res_get_gestor.status_code, status.HTTP_200_OK)
+        self.assertFalse(res_get_gestor.data['pode_comentar'])
+        self.assertFalse(res_get_gestor.data['pode_marcar_visto'])
+
+        res_com_gestor = self.client.post(f'/api/v1/diarios/{diario.id}/comentar/', {'texto': 'Comentário gestor'}, format='json')
+        self.assertEqual(res_com_gestor.status_code, status.HTTP_403_FORBIDDEN)
+
+        res_visto_gestor = self.client.post(f'/api/v1/diarios/{diario.id}/marcar-visto/')
+        self.assertEqual(res_visto_gestor.status_code, status.HTTP_403_FORBIDDEN)
+
+        # 3. Empresa: flags False e comentar/marcar-visto retornam 403
+        self.client.force_authenticate(user=self.user_empresa)
+        res_get_emp = self.client.get(f'/api/v1/diarios/{diario.id}/')
+        self.assertEqual(res_get_emp.status_code, status.HTTP_200_OK)
+        self.assertFalse(res_get_emp.data['pode_comentar'])
+        self.assertFalse(res_get_emp.data['pode_marcar_visto'])
+
+        res_com_emp = self.client.post(f'/api/v1/diarios/{diario.id}/comentar/', {'texto': 'Comentário empresa'}, format='json')
+        self.assertEqual(res_com_emp.status_code, status.HTTP_403_FORBIDDEN)
+
+        # 4. Fiscal técnico vinculado: flags True e pode comentar e marcar visto
+        self.client.force_authenticate(user=self.user_eng)
+        res_get_vinc = self.client.get(f'/api/v1/diarios/{diario.id}/')
+        self.assertEqual(res_get_vinc.status_code, status.HTTP_200_OK)
+        self.assertTrue(res_get_vinc.data['pode_comentar'])
+        self.assertTrue(res_get_vinc.data['pode_marcar_visto'])
+
+        res_com_vinc = self.client.post(f'/api/v1/diarios/{diario.id}/comentar/', {'texto': 'De Acordo'}, format='json')
+        self.assertEqual(res_com_vinc.status_code, status.HTTP_201_CREATED)
+
+        res_visto_vinc = self.client.post(f'/api/v1/diarios/{diario.id}/marcar-visto/')
+        self.assertEqual(res_visto_vinc.status_code, status.HTTP_200_OK)
+
+        # 5. PROINFRA (superadmin): flags True e pode comentar
+        self.client.force_authenticate(user=user_proinfra)
+        res_get_adm = self.client.get(f'/api/v1/diarios/{diario.id}/')
+        self.assertEqual(res_get_adm.status_code, status.HTTP_200_OK)
+        self.assertTrue(res_get_adm.data['pode_comentar'])
+        self.assertTrue(res_get_adm.data['pode_marcar_visto'])
+
+        res_com_adm = self.client.post(f'/api/v1/diarios/{diario.id}/comentar/', {'texto': 'Validado PROINFRA'}, format='json')
+        self.assertEqual(res_com_adm.status_code, status.HTTP_201_CREATED)

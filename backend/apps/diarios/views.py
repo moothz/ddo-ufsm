@@ -35,7 +35,8 @@ class DiarioViewSet(viewsets.ModelViewSet):
         ).prefetch_related(
             'colaboradores',
             'anexos',
-            'comentarios__engenheiro__usuario'
+            'comentarios__engenheiro__usuario',
+            'obra__engenheiros',
         ).all()
 
         # Isolamento por tipo de usuário
@@ -245,9 +246,13 @@ class DiarioViewSet(viewsets.ModelViewSet):
         diario = self.get_object()
         user = request.user
 
-        if user.tipo != 'engenheiro' or not hasattr(user, 'engenheiro'):
-            if not (user.tipo == 'proinfra' or user.is_superuser):
-                raise PermissionDenied('Apenas engenheiros podem comentar em diários de obra.')
+        if user.tipo == 'engenheiro' and hasattr(user, 'engenheiro'):
+            if not diario.obra.engenheiros.filter(id=user.engenheiro.id).exists():
+                raise PermissionDenied('Apenas fiscais técnicos vinculados a esta obra podem comentar neste diário.')
+        elif user.tipo == 'proinfra' or user.is_superuser:
+            pass
+        else:
+            raise PermissionDenied('Apenas fiscais técnicos vinculados à obra ou PROINFRA podem comentar em diários de obra.')
 
         texto = request.data.get('texto', '').strip()
         if not texto:

@@ -64,6 +64,8 @@ class DiarioSerializer(serializers.ModelSerializer):
     total_comentarios = serializers.IntegerField(source='comentarios.count', read_only=True)
     pode_editar = serializers.SerializerMethodField()
     pode_descartar = serializers.SerializerMethodField()
+    pode_comentar = serializers.SerializerMethodField()
+    pode_marcar_visto = serializers.SerializerMethodField()
 
     class Meta:
         model = Diario
@@ -92,6 +94,8 @@ class DiarioSerializer(serializers.ModelSerializer):
             'total_comentarios',
             'pode_editar',
             'pode_descartar',
+            'pode_comentar',
+            'pode_marcar_visto',
         ]
         read_only_fields = [
             'id',
@@ -148,3 +152,20 @@ class DiarioSerializer(serializers.ModelSerializer):
 
     def get_pode_descartar(self, obj):
         return self.get_pode_editar(obj)
+
+    def _usuario_eh_fiscal_vinculado_ou_proinfra(self, obj):
+        request = self.context.get('request')
+        if not request or not request.user.is_authenticated:
+            return False
+        user = request.user
+        if user.tipo == 'proinfra' or user.is_superuser:
+            return True
+        if user.tipo == 'engenheiro' and hasattr(user, 'engenheiro'):
+            return any(eng.id == user.engenheiro.id for eng in obj.obra.engenheiros.all())
+        return False
+
+    def get_pode_comentar(self, obj):
+        return self._usuario_eh_fiscal_vinculado_ou_proinfra(obj)
+
+    def get_pode_marcar_visto(self, obj):
+        return self._usuario_eh_fiscal_vinculado_ou_proinfra(obj)

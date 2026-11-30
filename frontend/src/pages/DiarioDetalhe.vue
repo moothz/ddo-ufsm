@@ -320,7 +320,7 @@
               Nenhum comentário registrado pela fiscalização.
             </div>
 
-            <!-- Formulário para Adicionar Comentário (Engenheiro ou PROINFRA) -->
+            <!-- Formulário para Adicionar Comentário (Fiscal vinculado ou PROINFRA) -->
             <div v-if="podeComentar" class="q-mt-lg">
               <q-separator class="q-mb-md" />
               <div class="text-caption text-weight-bold text-grey-8 q-mb-xs">Adicionar Comentário Técnico:</div>
@@ -363,6 +363,13 @@
                     @click="enviarComentario"
                   />
                 </div>
+              </div>
+            </div>
+            <div v-else-if="authStore.isEngenheiro" class="q-mt-md">
+              <q-separator class="q-mb-sm" />
+              <div class="text-caption text-grey-7 row items-center no-wrap q-gutter-xs">
+                <q-icon name="info_outline" size="16px" color="grey-6" />
+                <span>Somente fiscais técnicos vinculados a esta obra podem comentar ou atestar este diário.</span>
               </div>
             </div>
           </q-card-section>
@@ -432,11 +439,19 @@ const comentarioInputRef = ref(null)
 const respostasRapidas = ref(['De Acordo'])
 
 const podeMarcarVisto = computed(() => {
-  return authStore.isEngenheiro || authStore.isProinfra
+  if (!diario.value) return false
+  if (typeof diario.value.pode_marcar_visto === 'boolean') {
+    return diario.value.pode_marcar_visto
+  }
+  return authStore.isProinfra
 })
 
 const podeComentar = computed(() => {
-  return authStore.isEngenheiro || authStore.isProinfra
+  if (!diario.value) return false
+  if (typeof diario.value.pode_comentar === 'boolean') {
+    return diario.value.pode_comentar
+  }
+  return authStore.isProinfra
 })
 
 const podeEditarDescartar = computed(() => {
@@ -491,7 +506,8 @@ async function marcarVisto() {
     $q.notify({ type: 'positive', message: res.data?.mensagem || 'Diário marcado como visto com sucesso!' })
     await carregarDiario()
   } catch (e) {
-    $q.notify({ type: 'negative', message: 'Erro ao marcar diário como visto.' })
+    const msg = e.response?.data?.detail || e.response?.data?.erro || 'Erro ao marcar diário como visto.'
+    $q.notify({ type: 'negative', message: msg })
   } finally {
     marcandoVisto.value = false
   }
@@ -548,7 +564,8 @@ async function enviarComentario() {
     novoComentarioTexto.value = ''
     await carregarDiario()
   } catch (e) {
-    $q.notify({ type: 'negative', message: 'Erro ao registrar comentário.' })
+    const msg = e.response?.data?.detail || e.response?.data?.erro || 'Erro ao registrar comentário.'
+    $q.notify({ type: 'negative', message: msg })
   } finally {
     enviandoComentario.value = false
   }
@@ -575,9 +592,11 @@ function formatDataHora(dataStr) {
   return `${d.toLocaleDateString('pt-BR')} às ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
 }
 
-onMounted(() => {
-  carregarDiario()
-  carregarRespostasRapidas()
+onMounted(async () => {
+  await carregarDiario()
+  if (podeComentar.value) {
+    carregarRespostasRapidas()
+  }
 })
 </script>
 
