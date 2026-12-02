@@ -422,10 +422,15 @@ O script `check.sh` realiza validações pré-deploy (sintaxe Python, `.env`, Do
    - Execute: `make docs`
    - Isso regenera e atualiza todos os arquivos PDF na pasta `docs/` mantendo a documentação sincronizada.
 
-5. **Antes de finalizar qualquer tarefa:**
+5. **Auditoria obrigatória contra vazamento de dados sensíveis (SEMPRE antes de commitar/enviar):**
+   - Este repositório é **público**. Nunca commitar IPs de produção, acessos SSH, senhas, tokens, chaves de API, `.env`, dumps (`.tar.gz`/`.sql`), nomes reais de buckets privados, e-mails pessoais, CPFs/CNPJs reais ou documentos internos de obras/feedbacks.
+   - Revise `git diff --cached` e `git status` antes de qualquer commit.
+   - Em testes e documentação, use apenas valores fictícios/genéricos (ex.: `usuario@exemplo.com`, `seu-bucket-backup`, `ssh usuario@servidor-producao`).
+
+6. **Antes de finalizar qualquer tarefa:**
    - Execute: `make check` (ou `./check.sh`) para garantir que 100% dos testes e verificações passaram.
 
-6. **Ao criar commits Git:**
+7. **Ao criar commits Git:**
    - Escreva sempre mensagens no padrão **Conventional Commits em Português (pt-BR)** (ex.: `feat(backup): automatizar geracao de dump via Celery Beat`, `docs(agents): atualizar diretrizes de backup e deploy`).
 
 ---

@@ -12,6 +12,7 @@ Sistema web de fiscalização, medição e acompanhamento de obras públicas, de
 [![Quasar](https://img.shields.io/badge/Quasar-2.x-1976D2?style=flat-square&logo=quasar&logoColor=white)](https://quasar.dev)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791?style=flat-square&logo=postgresql&logoColor=white)](https://postgresql.org)
 [![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white)](https://docker.com)
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg?style=flat-square)](./LICENSE)
 
 </div>
 
@@ -551,8 +552,14 @@ A cor primária pode ser alterada pelo painel administrativo ou via `COR_PRIMARI
 
 A tipografia utiliza a fonte [Rawline](https://rawline.netlify.app/) (licença SIL OFL 1.1).
 
-## Contribuição e crédito institucional
+## Contribuição
 
-Antes de propor alterações no código, consulte [`AGENTS.md`](./AGENTS.md) e [`PROJECT.md`](./PROJECT.md), execute `make test` e valide o ambiente com `./check.sh`.
+Contribuições de outras universidades, institutos federais e órgãos públicos são bem-vindas via **Fork + Pull Request** ou **Issues**.
+
+Antes de propor alterações no código, consulte [`CONTRIBUTING.md`](./CONTRIBUTING.md), [`AGENTS.md`](./AGENTS.md) e [`PROJECT.md`](./PROJECT.md), execute `make test` e valide o ambiente com `./check.sh`.
+
+## Licença e crédito institucional
+
+Este projeto é distribuído sob a licença **[Apache License 2.0](./LICENSE)**, permitindo uso livre, modificação e redistribuição, desde que preservados os avisos de copyright e atribuição institucional descritos em [`NOTICE`](./NOTICE).
 
 Sistema desenvolvido originalmente pela [Pró-Reitoria de Infraestrutura (PROINFRA) da Universidade Federal de Santa Maria (UFSM)](https://www.ufsm.br/pro-reitorias/proinfra).
