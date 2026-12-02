@@ -24,6 +24,7 @@ class UsuarioAdmin(BaseUserAdmin):
                 'notif_alerta_diario',
                 'notif_nova_medicao',
                 'notif_novo_diario',
+                'notif_somente_obras_vinculadas',
             )
         }),
         ('Datas Importantes', {'fields': ('last_login', 'criado_em', 'atualizado_em')}),

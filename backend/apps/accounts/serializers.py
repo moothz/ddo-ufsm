@@ -116,6 +116,7 @@ class UsuarioSerializer(serializers.ModelSerializer):
             'notif_alerta_diario',
             'notif_nova_medicao',
             'notif_novo_diario',
+            'notif_somente_obras_vinculadas',
             'criado_em',
             'atualizado_em',
         ]
@@ -191,6 +192,7 @@ class UsuarioMeUpdateSerializer(serializers.ModelSerializer):
             'notif_alerta_diario',
             'notif_nova_medicao',
             'notif_novo_diario',
+            'notif_somente_obras_vinculadas',
         ]
 
     def validate_logo(self, value):

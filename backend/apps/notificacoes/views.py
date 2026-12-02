@@ -2,6 +2,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.mail import send_mail
 from django.core.validators import validate_email
+from django.db.models import Q
 from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -9,15 +10,34 @@ from rest_framework.views import APIView
 from apps.accounts.permissions import IsProinfra
 from .models import Notificacao, ConfiguracaoSistema
 from .serializers import NotificacaoSerializer, ConfiguracaoSistemaSerializer
+from .services import obter_ids_obras_fiscais
 
 
 class NotificacaoViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = NotificacaoSerializer
     permission_classes = [permissions.IsAuthenticated]
 
+    def _filtrar_escopo_usuario(self, qs):
+        user = self.request.user
+        if user.tipo not in ('proinfra', 'engenheiro'):
+            return qs
+
+        param = self.request.query_params.get('somente_minhas_obras')
+        if param is not None:
+            somente_minhas = param.lower() in ('true', '1', 'yes', 'sim')
+        else:
+            somente_minhas = bool(getattr(user, 'notif_somente_obras_vinculadas', False))
+
+        if not somente_minhas:
+            return qs
+
+        obra_ids = obter_ids_obras_fiscais(user)
+        return qs.filter(Q(obra_id__in=obra_ids) | Q(obra__isnull=True))
+
     def get_queryset(self):
         user = self.request.user
         qs = Notificacao.objects.filter(destinatario=user).order_by('lida', '-criado_em')
+        qs = self._filtrar_escopo_usuario(qs)
 
         lida = self.request.query_params.get('lida')
         if lida is not None:
@@ -38,8 +58,11 @@ class NotificacaoViewSet(viewsets.ReadOnlyModelViewSet):
 
     @action(detail=False, methods=['post'], url_path='marcar-todas-lidas')
     def marcar_todas_lidas(self, request):
-        """Marca todas as notificações do usuário logado como lidas."""
-        Notificacao.objects.filter(destinatario=request.user, lida=False).update(lida=True)
+        """Marca todas as notificações visíveis do usuário logado como lidas."""
+        qs = self._filtrar_escopo_usuario(
+            Notificacao.objects.filter(destinatario=request.user, lida=False)
+        )
+        qs.update(lida=True)
         return Response({
             'mensagem': 'Todas as notificações foram marcadas como lidas com sucesso.'
         })
@@ -47,7 +70,10 @@ class NotificacaoViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=False, methods=['get'], url_path='contador')
     def contador(self, request):
         """Retorna o número de notificações não lidas."""
-        total = Notificacao.objects.filter(destinatario=request.user, lida=False).count()
+        qs = self._filtrar_escopo_usuario(
+            Notificacao.objects.filter(destinatario=request.user, lida=False)
+        )
+        total = qs.count()
         return Response({
             'total_nao_lidas': total
         })

@@ -37,9 +37,25 @@
                 <div class="text-caption text-blue-2">Canal interno exclusivo da fiscalização e administração</div>
               </div>
             </div>
-            <q-badge color="blue-9" text-color="white" class="text-weight-bold">
-              {{ mensagensFiscais.length }} msg(s)
-            </q-badge>
+            <div class="row items-center q-gutter-xs">
+              <q-badge color="blue-9" text-color="white" class="text-weight-bold">
+                {{ mensagensFiscais.length }} msg(s)
+              </q-badge>
+              <q-btn
+                flat
+                dense
+                size="sm"
+                icon="picture_as_pdf"
+                label="Exportar PDF"
+                color="white"
+                no-caps
+                :loading="exportandoCanal === 'fiscais'"
+                :disable="mensagensFiscais.length === 0"
+                @click="exportarPdfMensagens('fiscais')"
+              >
+                <q-tooltip>Exportar transcrição em PDF</q-tooltip>
+              </q-btn>
+            </div>
           </q-card-section>
 
           <q-separator />
@@ -138,9 +154,25 @@
                 <div class="text-caption text-blue-1">Comunicação direta entre a fiscalização e a contratada</div>
               </div>
             </div>
-            <q-badge color="light-blue-10" text-color="white" class="text-weight-bold">
-              {{ mensagensEmpresa.length }} msg(s)
-            </q-badge>
+            <div class="row items-center q-gutter-xs">
+              <q-badge color="light-blue-10" text-color="white" class="text-weight-bold">
+                {{ mensagensEmpresa.length }} msg(s)
+              </q-badge>
+              <q-btn
+                flat
+                dense
+                size="sm"
+                icon="picture_as_pdf"
+                label="Exportar PDF"
+                color="white"
+                no-caps
+                :loading="exportandoCanal === 'empresa'"
+                :disable="mensagensEmpresa.length === 0"
+                @click="exportarPdfMensagens('empresa')"
+              >
+                <q-tooltip>Exportar transcrição em PDF</q-tooltip>
+              </q-btn>
+            </div>
           </q-card-section>
 
           <q-separator />
@@ -254,6 +286,7 @@ const obra = ref(null)
 const mensagens = ref([])
 const loading = ref(false)
 const enviandoCanal = ref(null)
+const exportandoCanal = ref(null)
 const textoFiscais = ref('')
 const textoEmpresa = ref('')
 const scrollFiscaisRef = ref(null)
@@ -361,6 +394,34 @@ function confirmarExcluirMensagem(msg) {
       $q.notify({ type: 'negative', message: e.response?.data?.detail || 'Erro ao excluir mensagem.' })
     }
   })
+}
+
+async function exportarPdfMensagens(canal) {
+  if (!obra.value?.id) return
+  exportandoCanal.value = canal
+  try {
+    const res = await apiService.getRelatorioMensagensObra(obra.value.id, {
+      canal,
+      download: true,
+    })
+    const blob = new Blob([res.data], { type: 'application/pdf' })
+    const url = window.URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    const idLimpo = (obra.value.id_obra || String(obra.value.id)).replace(/\//g, '_')
+    link.href = url
+    link.setAttribute('download', `mensagens_${canal}_${idLimpo}.pdf`)
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.URL.revokeObjectURL(url)
+  } catch (e) {
+    $q.notify({
+      type: 'negative',
+      message: 'Erro ao exportar transcrição de mensagens em PDF.',
+    })
+  } finally {
+    exportandoCanal.value = null
+  }
 }
 
 function voltar() {

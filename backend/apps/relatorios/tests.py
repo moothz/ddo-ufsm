@@ -131,3 +131,56 @@ class RelatoriosPDFTests(APITestCase):
         self.assertEqual(res_med.status_code, status.HTTP_200_OK)
         self.assertEqual(res_med['Content-Type'], 'application/pdf')
 
+    def test_relatorio_mensagens_obra_pdf_e_isolamento(self):
+        from apps.obras.models import MensagemObra
+
+        MensagemObra.objects.create(
+            obra=self.obra,
+            canal=MensagemObra.CANAL_EMPRESA,
+            autor=self.eng_user,
+            texto='Favor providenciar ajuste no canteiro até sexta-feira.',
+        )
+        MensagemObra.objects.create(
+            obra=self.obra,
+            canal=MensagemObra.CANAL_EMPRESA,
+            autor=self.emp_user,
+            texto='Ciente, equipe acionada para execução amanhã.',
+        )
+        MensagemObra.objects.create(
+            obra=self.obra,
+            canal=MensagemObra.CANAL_FISCAIS,
+            autor=self.eng_user,
+            texto='Anotação interna exclusiva da fiscalização.',
+        )
+
+        # Engenheiro pode exportar ambos os canais
+        self.client.force_authenticate(user=self.eng_user)
+        res_emp = self.client.get(f'/api/v1/obras/{self.obra.id}/relatorios/mensagens/?canal=empresa&download=true')
+        self.assertEqual(res_emp.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_emp['Content-Type'], 'application/pdf')
+        self.assertTrue(res_emp.content.startswith(b'%PDF'))
+
+        res_fisc = self.client.get(f'/api/v1/obras/{self.obra.id}/relatorios/mensagens/?canal=fiscais')
+        self.assertEqual(res_fisc.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_fisc['Content-Type'], 'application/pdf')
+
+        # Empresa vinculada pode exportar canal 'empresa', mas NÃO canal 'fiscais'
+        self.client.force_authenticate(user=self.emp_user)
+        res_emp_ok = self.client.get(f'/api/v1/obras/{self.obra.id}/relatorios/mensagens/?canal=empresa')
+        self.assertEqual(res_emp_ok.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_emp_ok['Content-Type'], 'application/pdf')
+
+        res_emp_forbidden = self.client.get(f'/api/v1/obras/{self.obra.id}/relatorios/mensagens/?canal=fiscais')
+        self.assertEqual(res_emp_forbidden.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Outra empresa não pode acessar relatórios desta obra
+        outra_user = Usuario.objects.create_user(
+            username='99999999000199',
+            nome='Outra Construtora',
+            tipo='empresa',
+        )
+        Empresa.objects.create(usuario=outra_user, cnpj='99999999000199', razao_social='Outra Construtora Ltda')
+        self.client.force_authenticate(user=outra_user)
+        res_outra = self.client.get(f'/api/v1/obras/{self.obra.id}/relatorios/mensagens/?canal=empresa')
+        self.assertEqual(res_outra.status_code, status.HTTP_403_FORBIDDEN)
+

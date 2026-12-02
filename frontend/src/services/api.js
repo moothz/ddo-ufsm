@@ -429,6 +429,12 @@ export default {
       responseType: 'blob',
     })
   },
+  getRelatorioMensagensObra(obraId, params) {
+    return api.get(`/api/v1/obras/${obraId}/relatorios/mensagens/`, {
+      params,
+      responseType: 'blob',
+    })
+  },
   getRelatorioVistoria(vistoriaId, params) {
     return api.get(`/api/v1/vistorias/${vistoriaId}/relatorios/`, {
       params,

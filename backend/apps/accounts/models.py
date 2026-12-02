@@ -69,6 +69,11 @@ class Usuario(AbstractBaseUser, PermissionsMixin):
     notif_alerta_diario = models.BooleanField(default=True)
     notif_nova_medicao = models.BooleanField(default=True)
     notif_novo_diario = models.BooleanField(default=True)
+    notif_somente_obras_vinculadas = models.BooleanField(
+        default=False,
+        verbose_name='Notificações somente das obras em que sou fiscal',
+        help_text='Quando ativo, exibe e envia notificações apenas das obras em que o usuário é fiscal ou gestor.'
+    )
 
     cpf = models.CharField(
         max_length=11,

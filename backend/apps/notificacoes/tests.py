@@ -153,3 +153,98 @@ class NotificacoesMultiEmailTests(APITestCase):
         # Cor inválida deve retornar 400
         res_bad = self.client.patch('/api/v1/configuracoes/', {'cor_primaria': 'azul'}, format='json')
         self.assertEqual(res_bad.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_notif_somente_obras_vinculadas(self):
+        """Usuário fiscal/PROINFRA com notif_somente_obras_vinculadas só recebe e vê notificações das obras em que é fiscal."""
+        from datetime import timedelta
+        from django.utils import timezone
+        from apps.accounts.models import Engenheiro
+        from apps.obras.models import Obra
+        from apps.notificacoes.models import Notificacao
+        from apps.notificacoes.services import criar_notificacao
+        from apps.notificacoes.tasks import verificar_diarios_atrasados
+
+        eng_proinfra = Engenheiro.objects.create(
+            usuario=self.proinfra,
+            siape='9998887',
+            cargo='Engenheiro Civil',
+        )
+        data_antiga = timezone.now().date() - timedelta(days=15)
+
+        obra_vinculada = Obra.objects.create(
+            id_obra='101/2026',
+            nome='Obra Vinculada',
+            objeto_contratado='Reforma bloco A',
+            empresa=self.empresa,
+            quantidade=100,
+            valor_contrato=10000,
+            status=Obra.STATUS_ATIVA,
+            data_inicio=data_antiga,
+            limiar_alerta_dias=5,
+        )
+        obra_vinculada.engenheiros.add(eng_proinfra)
+
+        obra_alheia = Obra.objects.create(
+            id_obra='102/2026',
+            nome='Obra Alheia',
+            objeto_contratado='Reforma bloco B',
+            empresa=self.empresa,
+            quantidade=100,
+            valor_contrato=10000,
+            status=Obra.STATUS_ATIVA,
+            data_inicio=data_antiga,
+            limiar_alerta_dias=5,
+        )
+
+        # Ativa preferência via endpoint /api/auth/me/
+        self.client.force_authenticate(user=self.proinfra)
+        res_me = self.client.patch(
+            '/api/auth/me/',
+            {'notif_somente_obras_vinculadas': True},
+            format='json',
+        )
+        self.assertEqual(res_me.status_code, status.HTTP_200_OK)
+        self.proinfra.refresh_from_db()
+        self.assertTrue(self.proinfra.notif_somente_obras_vinculadas)
+
+        # criar_notificacao para obra alheia deve ser ignorada
+        n_alheia = criar_notificacao(
+            destinatario=self.proinfra,
+            tipo='novo_diario',
+            titulo='Diário obra alheia',
+            mensagem='Teste',
+            link=f'/admin/obras/{obra_alheia.id}/diarios',
+            enviar_email=False,
+            obra=obra_alheia,
+        )
+        self.assertIsNone(n_alheia)
+
+        # verificar_diarios_atrasados deve notificar apenas a obra vinculada (sem duplicidade)
+        verificar_diarios_atrasados()
+        notifs_proinfra = Notificacao.objects.filter(destinatario=self.proinfra)
+        self.assertEqual(notifs_proinfra.count(), 1)
+        self.assertEqual(notifs_proinfra.first().obra_id, obra_vinculada.id)
+
+        # Cria notificação antiga de obra alheia diretamente no banco e confirma filtro na listagem/contador
+        Notificacao.objects.create(
+            destinatario=self.proinfra,
+            obra=obra_alheia,
+            tipo='alerta_diario',
+            titulo='Antiga obra alheia',
+            mensagem='Mensagem antiga',
+            link=f'/admin/obras/{obra_alheia.id}/diarios',
+        )
+        res_list = self.client.get('/api/v1/notificacoes/')
+        self.assertEqual(res_list.status_code, status.HTTP_200_OK)
+        itens = res_list.data.get('results', res_list.data)
+        self.assertEqual(len(itens), 1)
+        self.assertEqual(itens[0]['obra'], obra_vinculada.id)
+
+        res_cnt = self.client.get('/api/v1/notificacoes/contador/')
+        self.assertEqual(res_cnt.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_cnt.data['total_nao_lidas'], 1)
+
+        # Desativando a preferência, ambas aparecem
+        self.client.patch('/api/auth/me/', {'notif_somente_obras_vinculadas': False}, format='json')
+        res_cnt_all = self.client.get('/api/v1/notificacoes/contador/')
+        self.assertEqual(res_cnt_all.data['total_nao_lidas'], 2)

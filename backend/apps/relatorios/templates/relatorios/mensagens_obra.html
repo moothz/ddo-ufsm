@@ -1,0 +1,158 @@
+{% extends "relatorios/base_relatorio.html" %}
+
+{% block title %}Transcrição de Mensagens ({{ canal_label }}) — Obra {{ obra.id_obra }}{% endblock %}
+
+{% block doc_title %}Transcrição de Mensagens da Obra — {{ canal_label }}{% endblock %}
+
+{% block extra_style %}
+<style>
+  .box-resumo {
+    background-color: #f8f9fa;
+    border: 1px solid #d9e2ec;
+    border-radius: 4px;
+    padding: 10px 12px;
+    margin-bottom: 14px;
+    font-size: 8.5pt;
+  }
+  .box-resumo table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .box-resumo td {
+    padding: 3px 6px;
+    vertical-align: top;
+  }
+  .box-resumo .lbl {
+    font-weight: bold;
+    color: {{ identidade.cor_primaria|default:'#21376b' }};
+    width: 20%;
+    white-space: nowrap;
+  }
+  .msg-card {
+    border: 1px solid #d9e2ec;
+    border-left: 3px solid {{ identidade.cor_primaria|default:'#21376b' }};
+    border-radius: 4px;
+    background-color: #ffffff;
+    padding: 8px 11px;
+    margin-bottom: 8px;
+    page-break-inside: avoid;
+  }
+  .msg-card.msg-empresa {
+    border-left-color: #d97706;
+    background-color: #fffdf7;
+  }
+  .msg-header {
+    width: 100%;
+    border-collapse: collapse;
+    border-bottom: 1px solid #edf2f7;
+    margin-bottom: 6px;
+    padding-bottom: 4px;
+  }
+  .msg-header td {
+    padding: 0 0 4px 0;
+    vertical-align: middle;
+  }
+  .msg-autor {
+    font-weight: bold;
+    font-size: 9pt;
+    color: #1c1c1c;
+  }
+  .msg-cargo {
+    display: inline-block;
+    font-size: 7.5pt;
+    padding: 1px 6px;
+    border-radius: 10px;
+    background-color: #e8eef7;
+    color: {{ identidade.cor_primaria|default:'#21376b' }};
+    margin-left: 6px;
+    font-weight: 600;
+  }
+  .msg-card.msg-empresa .msg-cargo {
+    background-color: #fef3c7;
+    color: #92400e;
+  }
+  .msg-data {
+    text-align: right;
+    font-size: 8pt;
+    color: #4a5568;
+    white-space: nowrap;
+  }
+  .msg-texto {
+    font-size: 9pt;
+    line-height: 1.45;
+    color: #1c1c1c;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+  }
+  .vazio-box {
+    text-align: center;
+    padding: 24px 12px;
+    border: 1px dashed #cbd5e0;
+    border-radius: 4px;
+    color: #4a5568;
+    font-size: 9.5pt;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+  <!-- Resumo da Transcrição -->
+  <div class="box-resumo">
+    <table>
+      <tr>
+        <td class="lbl">Canal:</td>
+        <td><strong>{{ canal_label }}</strong></td>
+        <td class="lbl">Total de Mensagens:</td>
+        <td><strong>{{ total_mensagens }}</strong></td>
+      </tr>
+      {% if periodo_inicio %}
+      <tr>
+        <td class="lbl">Primeira Mensagem:</td>
+        <td>{{ periodo_inicio }}</td>
+        <td class="lbl">Última Mensagem:</td>
+        <td>{{ periodo_fim }}</td>
+      </tr>
+      {% endif %}
+      <tr>
+        <td class="lbl">Exportado em:</td>
+        <td>{{ data_emissao }}</td>
+        <td class="lbl">Exportado por:</td>
+        <td>{{ gerado_por }}</td>
+      </tr>
+      {% if participantes %}
+      <tr>
+        <td class="lbl">Participantes:</td>
+        <td colspan="3">
+          {% for p in participantes %}
+            {{ p.nome }} ({{ p.cargo }}){% if not forloop.last %}; {% endif %}
+          {% endfor %}
+        </td>
+      </tr>
+      {% endif %}
+    </table>
+  </div>
+
+  <!-- Transcrição Cronológica -->
+  <div class="secao-titulo">Transcrição Cronológica das Mensagens</div>
+
+  {% if mensagens %}
+    {% for msg in mensagens %}
+      <div class="msg-card {% if msg.autor_tipo == 'empresa' %}msg-empresa{% endif %}">
+        <table class="msg-header">
+          <tr>
+            <td>
+              <span class="msg-autor">#{{ msg.indice }} — {{ msg.autor_nome }}</span>
+              <span class="msg-cargo">{{ msg.autor_cargo }}</span>
+            </td>
+            <td class="msg-data">{{ msg.data_hora }}</td>
+          </tr>
+        </table>
+        <div class="msg-texto">{{ msg.texto }}</div>
+      </div>
+    {% endfor %}
+  {% else %}
+    <div class="vazio-box">
+      Nenhuma mensagem registrada neste canal até o momento da exportação.
+    </div>
+  {% endif %}
+{% endblock %}

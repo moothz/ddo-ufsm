@@ -1,12 +1,13 @@
 import datetime
 from decimal import Decimal
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework.views import APIView
 from rest_framework import permissions, status
 from rest_framework.response import Response
 from rest_framework.exceptions import PermissionDenied
 
-from apps.obras.models import Obra
+from apps.obras.models import Obra, MensagemObra
 from apps.orcamentos.models import Orcamento
 from apps.orcamentos.services import build_reajuste_demonstrativo
 from apps.vistorias.models import Vistoria
@@ -434,3 +435,102 @@ class RelatorioOrcamentoAcumuladoView(APIView):
         }
 
         return gerar_pdf('relatorios/orcamento_acumulado.html', contexto, nome_arquivo, request=request, download=download)
+
+
+class RelatorioMensagensObraView(APIView):
+    """
+    Gera o PDF oficial com a transcrição cronológica das mensagens do chat da obra.
+    Suporta seleção de canal ('empresa' ou 'fiscais'), mantendo isolamento da empresa.
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, id):
+        obra = get_object_or_404(
+            Obra.objects.select_related('empresa__usuario'),
+            pk=id
+        )
+        verificar_acesso_obra(request.user, obra)
+
+        canal = (request.query_params.get('canal') or MensagemObra.CANAL_EMPRESA).strip().lower()
+        if canal not in (MensagemObra.CANAL_EMPRESA, MensagemObra.CANAL_FISCAIS):
+            return Response(
+                {'erro': 'Canal inválido. Informe "empresa" ou "fiscais".'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if request.user.tipo == 'empresa' and canal == MensagemObra.CANAL_FISCAIS:
+            raise PermissionDenied('A empresa não possui acesso ao canal interno dos fiscais.')
+
+        download = request.query_params.get('download', 'false').lower() == 'true'
+
+        mensagens_qs = (
+            MensagemObra.objects.filter(obra=obra, canal=canal)
+            .select_related('autor', 'autor__engenheiro')
+            .order_by('criado_em', 'id')
+        )
+
+        mensagens_list = []
+        participantes = []
+        participantes_vistos = set()
+
+        for idx, msg in enumerate(mensagens_qs, start=1):
+            autor = msg.autor
+            if autor.tipo == 'engenheiro' and hasattr(autor, 'engenheiro') and autor.engenheiro.cargo:
+                autor_cargo = autor.engenheiro.cargo
+            elif autor.tipo == 'proinfra':
+                autor_cargo = 'Administração / PROINFRA'
+            elif autor.tipo == 'empresa':
+                autor_cargo = 'Empresa Contratada'
+            else:
+                autor_cargo = autor.get_tipo_display()
+
+            dt_local = timezone.localtime(msg.criado_em)
+            mensagens_list.append({
+                'indice': idx,
+                'id': msg.id,
+                'autor_nome': autor.nome,
+                'autor_tipo': autor.tipo,
+                'autor_cargo': autor_cargo,
+                'texto': msg.texto,
+                'data_hora': dt_local.strftime('%d/%m/%Y às %H:%M:%S'),
+                'data_curta': dt_local.strftime('%d/%m/%Y'),
+                'hora_curta': dt_local.strftime('%H:%M:%S'),
+            })
+
+            chave_part = (autor.nome, autor_cargo)
+            if chave_part not in participantes_vistos:
+                participantes_vistos.add(chave_part)
+                participantes.append({'nome': autor.nome, 'cargo': autor_cargo})
+
+        agora_local = timezone.localtime(timezone.now())
+        canal_label = (
+            'Somente Fiscais' if canal == MensagemObra.CANAL_FISCAIS else 'Fiscais e Empresa'
+        )
+        nome_arquivo = f"mensagens_{canal}_{obra.id_obra.replace('/', '_')}.pdf"
+        logo_empresa_base64 = (
+            obter_imagem_base64(obra.empresa.logo)
+            if obra.empresa and obra.empresa.logo
+            else ''
+        )
+
+        contexto = {
+            'obra': obra,
+            'canal': canal,
+            'canal_label': canal_label,
+            'mensagens': mensagens_list,
+            'total_mensagens': len(mensagens_list),
+            'participantes': participantes,
+            'periodo_inicio': mensagens_list[0]['data_hora'] if mensagens_list else None,
+            'periodo_fim': mensagens_list[-1]['data_hora'] if mensagens_list else None,
+            'data_emissao': agora_local.strftime('%d/%m/%Y às %H:%M'),
+            'gerado_por': request.user.nome,
+            'logo_empresa_base64': logo_empresa_base64,
+        }
+
+        return gerar_pdf(
+            'relatorios/mensagens_obra.html',
+            contexto,
+            nome_arquivo,
+            request=request,
+            download=download,
+        )

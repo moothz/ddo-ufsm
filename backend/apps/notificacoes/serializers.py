@@ -27,6 +27,7 @@ class NotificacaoSerializer(serializers.ModelSerializer):
         model = Notificacao
         fields = [
             'id',
+            'obra',
             'tipo',
             'tipo_display',
             'titulo',
@@ -35,7 +36,7 @@ class NotificacaoSerializer(serializers.ModelSerializer):
             'lida',
             'criado_em',
         ]
-        read_only_fields = ['id', 'tipo', 'titulo', 'mensagem', 'link', 'criado_em']
+        read_only_fields = ['id', 'obra', 'tipo', 'titulo', 'mensagem', 'link', 'criado_em']
 
 
 class ConfiguracaoSistemaSerializer(serializers.ModelSerializer):

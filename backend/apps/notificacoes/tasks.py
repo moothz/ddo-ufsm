@@ -154,7 +154,11 @@ def verificar_diarios_atrasados():
     enviar_email = bool(config.email_notificacoes_ativas and config.email_alerta_diarios_ativo)
 
     hoje = timezone.now().date()
-    obras_ativas = Obra.objects.filter(status=Obra.STATUS_ATIVA).select_related('empresa__usuario').prefetch_related('engenheiros__usuario')
+    obras_ativas = (
+        Obra.objects.filter(status=Obra.STATUS_ATIVA)
+        .select_related('empresa__usuario', 'gestor_contrato__usuario')
+        .prefetch_related('engenheiros__usuario')
+    )
 
     for obra in obras_ativas:
         ultimo_diario = Diario.objects.filter(obra=obra).order_by('-data_publicacao').first()
@@ -172,8 +176,11 @@ def verificar_diarios_atrasados():
                 f"está há {dias_sem_diario} dias sem publicação de diário de obras."
             )
 
+            notificados_ids = set()
+
             # Notificar empresa
-            if obra.empresa and obra.empresa.usuario:
+            if obra.empresa and obra.empresa.usuario and obra.empresa.usuario.ativo:
+                notificados_ids.add(obra.empresa.usuario.id)
                 criar_notificacao(
                     destinatario=obra.empresa.usuario,
                     tipo='alerta_diario',
@@ -181,22 +188,38 @@ def verificar_diarios_atrasados():
                     mensagem=mensagem,
                     link=f"/empresa/obras/{obra.id}/diarios",
                     enviar_email=enviar_email,
+                    obra=obra,
                 )
 
-            # Notificar engenheiros vinculados
-            for eng in obra.engenheiros.all():
-                if eng.usuario:
+            # Notificar engenheiros fiscais e gestor de contrato vinculados
+            fiscais_usuarios = [
+                eng.usuario for eng in obra.engenheiros.all()
+                if eng.usuario and eng.usuario.ativo
+            ]
+            if obra.gestor_contrato and obra.gestor_contrato.usuario and obra.gestor_contrato.usuario.ativo:
+                fiscais_usuarios.append(obra.gestor_contrato.usuario)
+
+            for fiscal_user in fiscais_usuarios:
+                if fiscal_user.id not in notificados_ids:
+                    notificados_ids.add(fiscal_user.id)
+                    prefixo = 'admin' if fiscal_user.tipo == 'proinfra' else 'engenheiro'
                     criar_notificacao(
-                        destinatario=eng.usuario,
+                        destinatario=fiscal_user,
                         tipo='alerta_diario',
                         titulo=titulo,
                         mensagem=mensagem,
-                        link=f"/engenheiro/obras/{obra.id}/diarios",
+                        link=f"/{prefixo}/obras/{obra.id}/diarios",
                         enviar_email=enviar_email,
+                        obra=obra,
                     )
 
-            # Notificar PROINFRA superadmins
+            # Notificar PROINFRA superadmins (respeitando quem optou por receber somente das obras em que é fiscal)
             for admin_user in Usuario.objects.filter(tipo='proinfra', ativo=True):
+                if admin_user.id in notificados_ids:
+                    continue
+                if admin_user.notif_somente_obras_vinculadas:
+                    continue
+                notificados_ids.add(admin_user.id)
                 criar_notificacao(
                     destinatario=admin_user,
                     tipo='alerta_diario',
@@ -204,4 +227,5 @@ def verificar_diarios_atrasados():
                     mensagem=mensagem,
                     link=f"/admin/obras/{obra.id}/diarios",
                     enviar_email=enviar_email,
+                    obra=obra,
                 )

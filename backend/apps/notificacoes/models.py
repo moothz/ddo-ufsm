@@ -34,6 +34,14 @@ class Notificacao(models.Model):
         related_name='notificacoes',
         verbose_name='Destinatário'
     )
+    obra = models.ForeignKey(
+        'obras.Obra',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='notificacoes',
+        verbose_name='Obra'
+    )
     tipo = models.CharField(
         max_length=50,
         choices=TIPO_CHOICES,

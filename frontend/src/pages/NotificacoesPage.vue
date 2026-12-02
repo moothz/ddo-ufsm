@@ -27,40 +27,52 @@
     <!-- Filtros -->
     <q-card class="card-rounded shadow-1 q-mb-lg">
       <q-card-section class="q-py-sm">
-        <div class="row q-gutter-sm items-center">
-          <q-btn
-            :flat="filtroLida !== null"
-            :unelevated="filtroLida === null"
-            :color="filtroLida === null ? 'primary' : 'grey-7'"
-            label="Todas"
+        <div class="row items-center justify-between q-gutter-sm">
+          <div class="row q-gutter-sm items-center">
+            <q-btn
+              :flat="filtroLida !== null"
+              :unelevated="filtroLida === null"
+              :color="filtroLida === null ? 'primary' : 'grey-7'"
+              label="Todas"
+              dense
+              no-caps
+              class="q-px-sm"
+              @click="setFiltro(null)"
+            />
+            <q-btn
+              :flat="filtroLida !== false"
+              :unelevated="filtroLida === false"
+              :color="filtroLida === false ? 'primary' : 'grey-7'"
+              label="Não Lidas"
+              dense
+              no-caps
+              class="q-px-sm"
+              @click="setFiltro(false)"
+            >
+              <q-badge v-if="notificacoesStore.contador > 0" color="negative" class="q-ml-xs">
+                {{ notificacoesStore.contador }}
+              </q-badge>
+            </q-btn>
+            <q-btn
+              :flat="filtroLida !== true"
+              :unelevated="filtroLida === true"
+              :color="filtroLida === true ? 'primary' : 'grey-7'"
+              label="Lidas"
+              dense
+              no-caps
+              class="q-px-sm"
+              @click="setFiltro(true)"
+            />
+          </div>
+
+          <q-toggle
+            v-if="authStore.isProinfra || authStore.isEngenheiro"
+            v-model="somenteMinhasObras"
+            color="primary"
             dense
-            no-caps
-            class="q-px-sm"
-            @click="setFiltro(null)"
-          />
-          <q-btn
-            :flat="filtroLida !== false"
-            :unelevated="filtroLida === false"
-            :color="filtroLida === false ? 'primary' : 'grey-7'"
-            label="Não Lidas"
-            dense
-            no-caps
-            class="q-px-sm"
-            @click="setFiltro(false)"
-          >
-            <q-badge v-if="notificacoesStore.contador > 0" color="negative" class="q-ml-xs">
-              {{ notificacoesStore.contador }}
-            </q-badge>
-          </q-btn>
-          <q-btn
-            :flat="filtroLida !== true"
-            :unelevated="filtroLida === true"
-            :color="filtroLida === true ? 'primary' : 'grey-7'"
-            label="Lidas"
-            dense
-            no-caps
-            class="q-px-sm"
-            @click="setFiltro(true)"
+            label="Somente obras em que sou fiscal"
+            :disable="salvandoPref"
+            @update:model-value="alternarSomenteMinhasObras"
           />
         </div>
       </q-card-section>
@@ -137,17 +149,40 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { useAuthStore } from 'src/stores/auth'
 import { useNotificacoesStore } from 'src/stores/notificacoes'
 import apiService from 'src/services/api'
 import { useQuasar } from 'quasar'
 
 const $q = useQuasar()
 const router = useRouter()
+const authStore = useAuthStore()
 const notificacoesStore = useNotificacoesStore()
 
 const notificacoes = ref([])
 const loading = ref(false)
 const filtroLida = ref(null)
+const somenteMinhasObras = ref(Boolean(authStore.user?.notif_somente_obras_vinculadas))
+const salvandoPref = ref(false)
+
+async function alternarSomenteMinhasObras(val) {
+  salvandoPref.value = true
+  try {
+    await authStore.updateProfile({ notif_somente_obras_vinculadas: Boolean(val) })
+    await carregarNotificacoes()
+    $q.notify({
+      type: 'positive',
+      message: val
+        ? 'Exibindo e recebendo notificações somente das obras em que você é fiscal.'
+        : 'Exibindo e recebendo notificações de todas as obras.',
+    })
+  } catch (e) {
+    somenteMinhasObras.value = !val
+    $q.notify({ type: 'negative', message: 'Erro ao atualizar preferência de notificações.' })
+  } finally {
+    salvandoPref.value = false
+  }
+}
 
 async function carregarNotificacoes() {
   loading.value = true

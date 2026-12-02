@@ -245,6 +245,25 @@
 
           <q-card-section class="q-pa-none">
             <q-list separator>
+              <q-item
+                v-if="authStore.isProinfra || authStore.isEngenheiro"
+                tag="label"
+                v-ripple
+                class="bg-blue-1"
+              >
+                <q-item-section>
+                  <q-item-label class="text-weight-bold text-primary">
+                    Somente obras em que sou fiscal
+                  </q-item-label>
+                  <q-item-label caption>
+                    Receber e exibir notificações apenas das obras em que você está vinculado como fiscal ou gestor
+                  </q-item-label>
+                </q-item-section>
+                <q-item-section side>
+                  <q-toggle color="primary" v-model="form.notif_somente_obras_vinculadas" />
+                </q-item-section>
+              </q-item>
+
               <q-item tag="label" v-ripple>
                 <q-item-section>
                   <q-item-label class="text-weight-medium">Medição Retornada</q-item-label>
@@ -377,6 +396,7 @@ const form = reactive({
   notif_alerta_diario: true,
   notif_nova_medicao: true,
   notif_novo_diario: true,
+  notif_somente_obras_vinculadas: false,
 })
 
 const logoPreviewAtual = computed(() => {
@@ -457,6 +477,7 @@ function popularFormulario(user) {
   form.notif_alerta_diario = user.notif_alerta_diario ?? true
   form.notif_nova_medicao = user.notif_nova_medicao ?? true
   form.notif_novo_diario = user.notif_novo_diario ?? true
+  form.notif_somente_obras_vinculadas = user.notif_somente_obras_vinculadas ?? false
 }
 
 onMounted(async () => {
@@ -525,6 +546,7 @@ async function salvarPerfil() {
         notif_alerta_diario: form.notif_alerta_diario,
         notif_nova_medicao: form.notif_nova_medicao,
         notif_novo_diario: form.notif_novo_diario,
+        notif_somente_obras_vinculadas: form.notif_somente_obras_vinculadas,
       }
 
       if (authStore.isEmpresa) {
