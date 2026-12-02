@@ -38,46 +38,48 @@
             </div>
           </q-card-section>
           <q-separator />
-          <q-card-section class="q-gutter-md">
+          <q-card-section>
             <!-- Logo da Instituição -->
-            <div class="row items-center q-col-gutter-md bg-grey-1 q-pa-md card-rounded">
-              <div class="col-auto">
-                <div
-                  class="bg-white flex flex-center card-rounded"
-                  style="width: 92px; height: 92px; border: 1px solid #d0d7de; padding: 6px;"
-                >
-                  <img
-                    v-if="logoPreviewAtual"
-                    :src="logoPreviewAtual"
-                    alt="Logo da Instituição"
-                    style="max-width: 100%; max-height: 100%; object-fit: contain;"
-                  />
-                  <q-icon v-else name="account_balance" size="42px" color="grey-5" />
+            <div class="bg-grey-1 q-pa-md card-rounded q-mb-md" style="border: 1px solid #e6ebf1;">
+              <div class="row items-center q-col-gutter-md">
+                <div class="col-auto">
+                  <div
+                    class="bg-white flex flex-center card-rounded"
+                    style="width: 92px; height: 92px; border: 1px solid #d0d7de; padding: 6px;"
+                  >
+                    <img
+                      v-if="logoPreviewAtual"
+                      :src="logoPreviewAtual"
+                      alt="Logo da Instituição"
+                      style="max-width: 100%; max-height: 100%; object-fit: contain;"
+                    />
+                    <q-icon v-else name="account_balance" size="42px" color="grey-5" />
+                  </div>
                 </div>
-              </div>
-              <div class="col">
-                <q-file
-                  v-model="logoArquivo"
-                  outlined
-                  dense
-                  accept=".png,.jpg,.jpeg,.webp,.gif,.svg,image/*"
-                  label="Logo / Brasão da Instituição (PNG, JPG, SVG)"
-                  hint="Exibida no cabeçalho, tela de login, portal público e cabeçalho dos relatórios PDF"
-                  @update:model-value="onSelecionarLogo"
-                >
-                  <template v-slot:prepend><q-icon name="image" /></template>
-                </q-file>
-                <div class="q-mt-xs" v-if="logoPreviewAtual">
-                  <q-btn
-                    flat
+                <div class="col">
+                  <q-file
+                    v-model="logoArquivo"
+                    outlined
                     dense
-                    size="sm"
-                    color="negative"
-                    icon="delete"
-                    label="Remover logo atual"
-                    no-caps
-                    @click="removerLogoAtual"
-                  />
+                    accept=".png,.jpg,.jpeg,.webp,.gif,.svg,image/*"
+                    label="Logo / Brasão da Instituição (PNG, JPG, SVG)"
+                    hint="Exibida no cabeçalho, tela de login, portal público e cabeçalho dos relatórios PDF"
+                    @update:model-value="onSelecionarLogo"
+                  >
+                    <template v-slot:prepend><q-icon name="image" /></template>
+                  </q-file>
+                  <div class="q-mt-sm" v-if="logoPreviewAtual">
+                    <q-btn
+                      flat
+                      dense
+                      size="sm"
+                      color="negative"
+                      icon="delete"
+                      label="Remover logo atual"
+                      no-caps
+                      @click="removerLogoAtual"
+                    />
+                  </div>
                 </div>
               </div>
             </div>
@@ -103,9 +105,7 @@
                   placeholder="Ex: UFSM"
                 />
               </div>
-            </div>
 
-            <div class="row q-col-gutter-md">
               <div class="col-12 col-sm-8">
                 <q-input
                   v-model="form.orgao_nome"
@@ -126,9 +126,7 @@
                   placeholder="Ex: PROINFRA"
                 />
               </div>
-            </div>
 
-            <div class="row q-col-gutter-md">
               <div class="col-12 col-sm-6">
                 <q-input
                   v-model="form.setor_nome"
@@ -149,9 +147,7 @@
                   hint="Fallback quando uma obra não tiver endereço"
                 />
               </div>
-            </div>
 
-            <div class="row items-center q-col-gutter-md">
               <div class="col-12 col-sm-6">
                 <q-input
                   v-model="form.cor_primaria"
