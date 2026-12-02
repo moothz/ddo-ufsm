@@ -9,7 +9,7 @@ ifeq (import-dump,$(firstword $(MAKECMDGOALS)))
   $(eval $(IMPORT_ARGS):;@:)
 endif
 
-.PHONY: help up down restart build rebuild update-git frontend backend nginx restart-be restart-fe \
+.PHONY: help setup up down restart build rebuild update-git frontend backend nginx restart-be restart-fe \
         migrate makemigrations collectstatic superadmin check check-fe check-be dev dev-down clean \
         dump dump-remote import-dump test-s3-remote docs docs-pdf \
         logs logs-backend logs-frontend logs-nginx logs-celery shell-backend test
@@ -21,10 +21,13 @@ RESET := \033[0m
 
 help: ## Exibe os comandos disponíveis
 	@echo ""
-	@echo "  $(GREEN)Diário de Obras PROINFRA UFSM — Comandos Rápidos$(RESET)"
+	@echo "  $(GREEN)Sistema Diário de Obras (DDO) — Comandos Rápidos$(RESET)"
 	@echo "  -------------------------------------------------"
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  $(CYAN)make %-18s$(RESET) %s\n", $$1, $$2}'
 	@echo ""
+
+setup: ## Assistente interativo de configuração inicial para novas instituições (gera .env e sobe o sistema)
+	@./setup.sh
 
 # --- Ciclo de Vida do Sistema (Docker Compose Principal) ---
 

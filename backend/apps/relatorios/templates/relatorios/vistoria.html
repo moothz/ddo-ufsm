@@ -2,7 +2,7 @@
 
 {% block title %}Relatório de Vistoria Técnica — Obra {{ obra.id_obra }}{% endblock %}
 
-{% block doc_title %}Relatório de Vistoria Técnica Fiscal — PROINFRA{% endblock %}
+{% block doc_title %}Relatório de Vistoria Técnica Fiscal — {{ identidade.orgao_sigla|default:"PROINFRA" }}{% endblock %}
 
 {% block extra_style %}
 <style>
@@ -38,20 +38,20 @@
   <div class="box-destaque">
     <table style="width: 100%; border-collapse: collapse; font-size: 9pt;">
       <tr>
-        <td style="width: 25%; font-weight: bold; color: #21376b;">Número da Vistoria:</td>
+        <td style="width: 25%; font-weight: bold; color: {{ identidade.cor_primaria|default:'#21376b' }};">Número da Vistoria:</td>
         <td style="width: 25%;">#{{ vistoria.id }} ({{ vistoria.get_tipo_display }})</td>
-        <td style="width: 25%; font-weight: bold; color: #21376b;">Data e Hora da Realização:</td>
+        <td style="width: 25%; font-weight: bold; color: {{ identidade.cor_primaria|default:'#21376b' }};">Data e Hora da Realização:</td>
         <td style="width: 25%;">{{ vistoria.data_vistoria|date:"d/m/Y H:i" }}</td>
       </tr>
       <tr>
-        <td style="font-weight: bold; color: #21376b;">Fiscal Responsável:</td>
-        <td>{{ vistoria.engenheiro.usuario.nome }} (SIAPE: {{ vistoria.engenheiro.siape }})</td>
-        <td style="font-weight: bold; color: #21376b;">Status da Vistoria:</td>
+        <td style="font-weight: bold; color: {{ identidade.cor_primaria|default:'#21376b' }};">Fiscal Responsável:</td>
+        <td>{{ vistoria.engenheiro.usuario.nome }} (Matrícula: {{ vistoria.engenheiro.siape }})</td>
+        <td style="font-weight: bold; color: {{ identidade.cor_primaria|default:'#21376b' }};">Status da Vistoria:</td>
         <td><strong>{{ vistoria.get_status_display }}</strong></td>
       </tr>
       {% if vistoria.medicao_vinculada %}
       <tr>
-        <td style="font-weight: bold; color: #21376b;">Medição Vinculada:</td>
+        <td style="font-weight: bold; color: {{ identidade.cor_primaria|default:'#21376b' }};">Medição Vinculada:</td>
         <td colspan="3">
           <strong>Medição #{{ vistoria.medicao_vinculada.numero }}</strong> ({{ vistoria.medicao_vinculada.get_status_display }})
           {% if vistoria.medicao_vinculada.data_inicio and vistoria.medicao_vinculada.data_fim %}
@@ -62,7 +62,7 @@
       {% endif %}
       {% if vistoria.clima %}
       <tr>
-        <td style="font-weight: bold; color: #21376b;">Condições Climáticas:</td>
+        <td style="font-weight: bold; color: {{ identidade.cor_primaria|default:'#21376b' }};">Condições Climáticas:</td>
         <td colspan="3">
           {% for c in vistoria.clima %}
             <span class="clima-tag">{{ c }}</span>
@@ -79,9 +79,9 @@
     {% for parecer in vistoria.pareceres.all %}
       <div style="background: #ffffff; padding: 10px 14px; border: 1px solid #cbd5e0; border-radius: 4px; margin-bottom: 15px; page-break-inside: avoid;">
         <div style="border-bottom: 1px solid #edf2f7; padding-bottom: 6px; margin-bottom: 8px;">
-          <strong style="color: #21376b; font-size: 10pt;">{{ parecer.engenheiro.usuario.nome }}</strong>
+          <strong style="color: {{ identidade.cor_primaria|default:'#21376b' }}; font-size: 10pt;">{{ parecer.engenheiro.usuario.nome }}</strong>
           <span style="font-size: 8.5pt; color: #4a5568;">
-            — {{ parecer.engenheiro.cargo|default:"Fiscal" }} (SIAPE: {{ parecer.engenheiro.siape }}) | Registrado em {{ parecer.criado_em|date:"d/m/Y H:i" }}
+            — {{ parecer.engenheiro.cargo|default:"Fiscal" }} (Matrícula: {{ parecer.engenheiro.siape }}) | Registrado em {{ parecer.criado_em|date:"d/m/Y H:i" }}
           </span>
         </div>
         <div style="font-size: 9pt; text-align: justify; line-height: 1.4; white-space: pre-wrap;">
@@ -128,8 +128,8 @@
   <div style="margin-top: 50px; text-align: center; page-break-inside: avoid;">
     <div style="display: inline-block; width: 320px; border-top: 1px solid #2d3748; padding-top: 6px; font-size: 9pt;">
       <strong>{{ vistoria.engenheiro.usuario.nome }}</strong><br>
-      Engenheiro(a) Fiscal de Obras — UFSM<br>
-      SIAPE: {{ vistoria.engenheiro.siape }}
+      Engenheiro(a) Fiscal de Obras{% if identidade.instituicao_sigla %} — {{ identidade.instituicao_sigla }}{% endif %}<br>
+      Matrícula: {{ vistoria.engenheiro.siape }}
     </div>
   </div>
 {% endblock %}

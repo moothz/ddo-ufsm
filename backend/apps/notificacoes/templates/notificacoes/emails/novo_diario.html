@@ -6,7 +6,7 @@
 <p>{{ mensagem }}</p>
 {% if link %}
 <p style="text-align: center;">
-  <a href="http://{{ host }}{{ link }}" class="btn">Visualizar Diário de Obra</a>
+  <a href="{{ site_url }}{{ link }}" class="btn">Visualizar Diário de Obra</a>
 </p>
 {% endif %}
 {% endblock %}

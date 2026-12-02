@@ -12,7 +12,7 @@
     <div v-else-if="obras.length === 0" class="text-center q-py-xl">
       <q-icon name="business_center" size="64px" color="grey-4" />
       <div class="text-h6 text-grey-6 q-mt-md">Nenhuma obra vinculada à sua empresa</div>
-      <div class="text-caption text-grey-5">Aguarde o cadastro e vínculo contratual realizado pelo PROINFRA.</div>
+      <div class="text-caption text-grey-5">Aguarde o cadastro e vínculo contratual realizado pela administração.</div>
     </div>
 
     <div v-else class="row q-col-gutter-lg">

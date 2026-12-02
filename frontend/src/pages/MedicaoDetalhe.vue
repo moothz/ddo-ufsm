@@ -146,7 +146,7 @@
 
           <div class="text-caption text-grey-8">
             Realizada em {{ formatData(medicao.vistoria_pre_medicao_data.data_vistoria) }} |
-            Fiscal: {{ medicao.vistoria_pre_medicao_data.engenheiro_nome || 'Fiscal PROINFRA' }} |
+            Fiscal: {{ medicao.vistoria_pre_medicao_data.engenheiro_nome || 'Fiscal Responsável' }} |
             {{ medicao.vistoria_pre_medicao_data.total_pareceres }} parecer(es) técnico(s) registrado(s)
           </div>
 
@@ -664,7 +664,7 @@ const vistoriasDisponiveisOptions = computed(() => {
     const statusLabel = v.status === 'concluida' ? 'Concluída' : 'Aguardando Pareceres'
     return {
       value: v.id,
-      label: `#${v.id} — ${formatData(v.data_vistoria)} (${statusLabel}) — ${v.engenheiro_nome || 'Fiscal PROINFRA'}`,
+      label: `#${v.id} — ${formatData(v.data_vistoria)} (${statusLabel}) — ${v.engenheiro_nome || 'Fiscal Responsável'}`,
     }
   })
 })
@@ -1035,7 +1035,7 @@ onMounted(() => {
   padding: 6px 8px;
 }
 .linha-pai {
-  color: #21376b;
+  color: var(--q-primary, #21376b);
 }
 .linha-alterada,
 .linha-alterada td {

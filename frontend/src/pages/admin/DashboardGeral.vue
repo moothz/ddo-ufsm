@@ -2,8 +2,8 @@
   <q-page class="q-pa-md q-pa-md-lg">
     <div class="row justify-between items-center q-mb-lg">
       <div>
-        <h1 class="text-h5 text-weight-bold text-primary q-ma-none">Dashboard Geral — PROINFRA</h1>
-        <div class="text-caption text-grey-7">Visão geral e monitoramento de todas as obras da UFSM</div>
+        <h1 class="text-h5 text-weight-bold text-primary q-ma-none">Dashboard Geral — {{ identidadeStore.orgao_sigla || 'Administração' }}</h1>
+        <div class="text-caption text-grey-7">Visão geral e monitoramento de todas as obras{{ identidadeStore.instituicao_sigla ? ` (${identidadeStore.instituicao_sigla})` : '' }}</div>
       </div>
       <q-btn
         flat
@@ -231,8 +231,10 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import apiService from 'src/services/api'
 import { useQuasar } from 'quasar'
+import { useIdentidadeStore } from 'src/stores/identidade'
 
 const $q = useQuasar()
+const identidadeStore = useIdentidadeStore()
 const loading = ref(false)
 const filtroBusca = ref('')
 

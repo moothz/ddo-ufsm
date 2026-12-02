@@ -6,7 +6,8 @@ module.exports = configure(function (ctx) {
   return {
     boot: [
       'axios',
-      'pinia'
+      'pinia',
+      'identidade'
     ],
 
     css: [
@@ -101,9 +102,9 @@ module.exports = configure(function (ctx) {
         clientsClaim: true,
       },
       manifest: {
-        name: 'Diário de Obras PROINFRA UFSM',
-        short_name: 'DDO UFSM',
-        description: 'Sistema web para fiscalização e registro de obras da UFSM',
+        name: 'Diário de Obras',
+        short_name: 'DDO',
+        description: 'Sistema web para fiscalização e registro de obras públicas',
         display: 'standalone',
         orientation: 'portrait',
         background_color: '#21376b',

@@ -38,8 +38,8 @@
 
         <div v-if="obrasVinculadas.length === 0" class="card-rounded bg-grey-1 q-pa-lg text-center text-grey-7">
           <q-icon name="assignment_late" size="40px" color="grey-5" class="q-mb-xs" />
-          <div class="text-weight-medium">Nenhuma obra vinculada diretamente ao seu SIAPE</div>
-          <div class="text-caption text-grey-5">O administrador do PROINFRA pode vincular seu perfil às obras de sua responsabilidade técnica.</div>
+          <div class="text-weight-medium">Nenhuma obra vinculada diretamente à sua matrícula</div>
+          <div class="text-caption text-grey-5">O administrador pode vincular seu perfil às obras de sua responsabilidade técnica.</div>
         </div>
 
         <div v-else class="row q-col-gutter-lg">

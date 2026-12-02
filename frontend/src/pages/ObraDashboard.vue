@@ -53,7 +53,7 @@
                 Fiscais Vinculados à Obra
               </div>
               <div class="text-caption text-grey-7">
-                Servidores técnicos da PROINFRA/UFSM responsáveis pelo acompanhamento e fiscalização deste contrato
+                Servidores técnicos ({{ identidadeStore.orgaoBarraInstituicao }}) responsáveis pelo acompanhamento e fiscalização deste contrato
               </div>
             </div>
           </div>
@@ -79,7 +79,7 @@
               <q-item-section>
                 <q-item-label class="text-subtitle1 text-weight-bold text-primary">{{ eng.nome }}</q-item-label>
                 <q-item-label caption class="text-grey-8">
-                  <strong>SIAPE:</strong> {{ eng.siape }}
+                  <strong>Matrícula:</strong> {{ eng.siape }}
                   <span v-if="eng.email" class="q-ml-md"><strong>E-mail:</strong> {{ eng.email }}</span>
                 </q-item-label>
               </q-item-section>
@@ -666,7 +666,7 @@
           <span class="text-weight-bold text-primary">Gestor do Contrato:</span>
           <span>{{ dashboard.gestor_contrato_detalhes.nome }}</span>
           <span v-if="dashboard.gestor_contrato_detalhes.cargo" class="text-caption text-grey-7">({{ dashboard.gestor_contrato_detalhes.cargo }})</span>
-          <span class="text-caption text-grey-7">• SIAPE: {{ dashboard.gestor_contrato_detalhes.siape }}</span>
+          <span class="text-caption text-grey-7">• Matrícula: {{ dashboard.gestor_contrato_detalhes.siape }}</span>
         </div>
       </q-card-section>
       <q-separator v-if="dashboard.gestor_contrato_detalhes" />
@@ -681,7 +681,7 @@
               <q-avatar color="primary" text-color="white" icon="engineering" size="38px" class="q-mr-sm" />
               <div class="ellipsis">
                 <div class="text-weight-bold text-primary ellipsis">{{ eng.nome }}</div>
-                <div class="text-caption text-grey-8">{{ eng.cargo ? `${eng.cargo} • ` : '' }}SIAPE: {{ eng.siape }}</div>
+                <div class="text-caption text-grey-8">{{ eng.cargo ? `${eng.cargo} • ` : '' }}Matrícula: {{ eng.siape }}</div>
                 <div v-if="eng.email" class="text-caption text-grey-6 ellipsis">{{ eng.email }}</div>
               </div>
             </div>
@@ -701,6 +701,7 @@ import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { useAuthStore } from 'src/stores/auth'
+import { useIdentidadeStore } from 'src/stores/identidade'
 import apiService from 'src/services/api'
 import ObraTabNav from 'src/components/ObraTabNav.vue'
 import dayjs from 'dayjs'
@@ -735,6 +736,7 @@ const route = useRoute()
 const router = useRouter()
 const $q = useQuasar()
 const authStore = useAuthStore()
+const identidadeStore = useIdentidadeStore()
 const obraId = route.params.id
 
 const loading = ref(false)
@@ -845,7 +847,7 @@ const chartDataMedicoes = computed(() => {
       },
       {
         label: 'Total Acumulado (R$)',
-        backgroundColor: '#21376b',
+        backgroundColor: identidadeStore.cor_primaria || '#21376b',
         data: acumulados,
       },
     ],
@@ -880,7 +882,7 @@ const chartDataCronograma = computed(() => {
   const datasets = [
     {
       label: 'Previsto Acumulado (%)',
-      borderColor: '#21376b',
+      borderColor: identidadeStore.cor_primaria || '#21376b',
       backgroundColor: 'rgba(33, 55, 107, 0.1)',
       borderWidth: 2.5,
       pointRadius: 3.5,

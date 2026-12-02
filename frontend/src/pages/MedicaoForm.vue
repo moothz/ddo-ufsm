@@ -751,7 +751,7 @@ onMounted(async () => {
   padding: 6px 8px;
 }
 .linha-pai {
-  color: #21376b;
+  color: var(--q-primary, #21376b);
 }
 .linha-alterada,
 .linha-alterada td {

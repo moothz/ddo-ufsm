@@ -19,7 +19,7 @@
       box-shadow: 0 2px 8px rgba(0,0,0,0.08);
     }
     .header {
-      background-color: #21376b;
+      background-color: {{ identidade.cor_primaria|default:"#21376b" }};
       color: #ffffff;
       padding: 20px 24px;
       text-align: center;
@@ -40,7 +40,7 @@
     }
     .btn {
       display: inline-block;
-      background-color: #21376b;
+      background-color: {{ identidade.cor_primaria|default:"#21376b" }};
       color: #ffffff !important;
       text-decoration: none;
       padding: 12px 24px;
@@ -61,8 +61,8 @@
 <body>
   <div class="container">
     <div class="header">
-      <h2>DDO PROINFRA — UFSM</h2>
-      <p>Sistema de Diário de Obras</p>
+      <h2>DDO {{ identidade.orgao_instituicao|default:"PROINFRA" }}</h2>
+      <p>Sistema de {{ identidade.sistema_nome|default:"Diário de Obras" }}</p>
     </div>
     <div class="content">
       {% block content %}
@@ -70,13 +70,13 @@
       <p>{{ mensagem }}</p>
       {% if link %}
       <p style="text-align: center;">
-        <a href="http://{{ host }}{{ link }}" class="btn">Acessar no Sistema</a>
+        <a href="{{ site_url }}{{ link }}" class="btn">Acessar no Sistema</a>
       </p>
       {% endif %}
       {% endblock %}
     </div>
     <div class="footer">
-      <p>Pró-Reitoria de Infraestrutura — Universidade Federal de Santa Maria</p>
+      <p>{% if identidade.orgao_nome %}{{ identidade.orgao_nome }}{% if identidade.instituicao_nome %} — {% endif %}{% endif %}{{ identidade.instituicao_nome|default:identidade.orgao_instituicao }}</p>
       <p>Esta é uma mensagem automática. Por favor, não responda a este e-mail.</p>
     </div>
   </div>

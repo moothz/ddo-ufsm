@@ -1,6 +1,6 @@
 <template>
   <q-layout view="lHh Lpr lFf">
-    <!-- Header UFSM -->
+    <!-- Header Institucional -->
     <q-header elevated class="bg-primary text-white">
       <q-toolbar>
         <q-btn
@@ -13,12 +13,23 @@
         />
 
         <q-toolbar-title class="row items-center q-gutter-sm">
-          <q-avatar size="32px" square>
+          <div
+            v-if="identidadeStore.logo_url"
+            class="bg-white rounded-borders flex flex-center"
+            style="width: 34px; height: 34px; padding: 2px;"
+          >
+            <img
+              :src="identidadeStore.logo_url"
+              :alt="identidadeStore.instituicao_sigla || 'Logo'"
+              style="max-width: 100%; max-height: 100%; object-fit: contain;"
+            />
+          </div>
+          <q-avatar v-else size="32px" square>
             <q-icon name="apartment" size="28px" />
           </q-avatar>
           <div>
-            <div class="text-weight-bold text-subtitle1">Diário de Obras</div>
-            <div class="text-caption text-blue-2" style="font-size: 10px; line-height: 10px;">PROINFRA UFSM</div>
+            <div class="text-weight-bold text-subtitle1">{{ identidadeStore.sistema_nome || 'Diário de Obras' }}</div>
+            <div class="text-caption text-blue-2" style="font-size: 10px; line-height: 10px;">{{ identidadeStore.orgaoInstituicao }}</div>
           </div>
         </q-toolbar-title>
 
@@ -30,11 +41,11 @@
           dense
           no-caps
           icon="admin_panel_settings"
-          label="Voltar para Admin PROINFRA"
+          :label="`Voltar para Admin ${identidadeStore.orgao_sigla || 'PROINFRA'}`"
           class="q-mr-sm text-weight-bold"
           @click="voltarAoAdmin"
         >
-          <q-tooltip>Sair da visualização como {{ authStore.user?.nome }} e retornar ao painel PROINFRA</q-tooltip>
+          <q-tooltip>Sair da visualização como {{ authStore.user?.nome }} e retornar ao painel {{ identidadeStore.orgao_sigla || 'administrativo' }}</q-tooltip>
         </q-btn>
 
         <!-- Sino de Notificações -->
@@ -211,6 +222,15 @@
           <q-item-section>Painel Público</q-item-section>
         </q-item>
       </q-list>
+
+      <div class="q-pa-md text-center text-caption text-grey-6" style="font-size: 11px; opacity: 0.78;">
+        <a
+          href="https://www.ufsm.br/pro-reitorias/proinfra"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="footer-credit-link"
+        >Desenvolvido pela UFSM</a>
+      </div>
     </q-drawer>
 
     <!-- Conteúdo Principal -->
@@ -225,10 +245,12 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from 'src/stores/auth'
 import { useNotificacoesStore } from 'src/stores/notificacoes'
+import { useIdentidadeStore } from 'src/stores/identidade'
 
 const router = useRouter()
 const authStore = useAuthStore()
 const notificacoesStore = useNotificacoesStore()
+const identidadeStore = useIdentidadeStore()
 
 const leftDrawerOpen = ref(false)
 let pollingTimer = null
@@ -238,7 +260,7 @@ function toggleLeftDrawer() {
 }
 
 const userRoleLabel = computed(() => {
-  if (authStore.isProinfra) return 'Administração PROINFRA'
+  if (authStore.isProinfra) return `Administração ${identidadeStore.orgao_sigla || 'PROINFRA'}`
   if (authStore.isEngenheiro) return 'Fiscalização Engenheiro'
   if (authStore.isEmpresa) return 'Área da Empresa Contratada'
   return 'Navegação'

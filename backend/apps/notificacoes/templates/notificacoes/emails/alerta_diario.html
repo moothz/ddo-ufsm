@@ -1,14 +1,14 @@
 {% extends "notificacoes/emails/base_email.html" %}
 
 {% block content %}
-<h3 style="color: #ffc107; background: #21376b; padding: 6px 12px; border-radius: 4px; display: inline-block;">
+<h3 style="color: #ffc107; background: {{ identidade.cor_primaria|default:'#21376b' }}; padding: 6px 12px; border-radius: 4px; display: inline-block;">
   ⚠️ Alerta de Diário de Obra Atrasado
 </h3>
 <p>Olá, {{ usuario.nome }}.</p>
 <p>{{ mensagem }}</p>
 {% if link %}
 <p style="text-align: center;">
-  <a href="http://{{ host }}{{ link }}" class="btn">Acessar Diários da Obra</a>
+  <a href="{{ site_url }}{{ link }}" class="btn">Acessar Diários da Obra</a>
 </p>
 {% endif %}
 {% endblock %}

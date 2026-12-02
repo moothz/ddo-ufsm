@@ -1167,8 +1167,8 @@ onMounted(async () => {
 }
 
 .linha-pai {
-  border-top: 2px solid #21376b;
-  border-bottom: 2px solid #21376b;
+  border-top: 2px solid var(--q-primary, #21376b);
+  border-bottom: 2px solid var(--q-primary, #21376b);
 }
 
 .linha-subpai {

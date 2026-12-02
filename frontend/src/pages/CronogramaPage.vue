@@ -338,6 +338,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from 'src/stores/auth'
+import { useIdentidadeStore } from 'src/stores/identidade'
 import apiService from 'src/services/api'
 import ObraTabNav from 'src/components/ObraTabNav.vue'
 import { useQuasar } from 'quasar'
@@ -358,6 +359,7 @@ ChartJS.register(Title, Tooltip, Legend, LineElement, PointElement, CategoryScal
 const route = useRoute()
 const $q = useQuasar()
 const authStore = useAuthStore()
+const identidadeStore = useIdentidadeStore()
 
 const obraId = computed(() => route.params.id)
 const obra = ref(null)
@@ -417,8 +419,8 @@ const chartData = computed(() => {
   const datasets = [
     {
       label: 'Previsto Acumulado (%)',
-      backgroundColor: '#21376b',
-      borderColor: '#21376b',
+      backgroundColor: identidadeStore.cor_primaria || '#21376b',
+      borderColor: identidadeStore.cor_primaria || '#21376b',
       borderWidth: 2,
       data: previstoAcumulado,
       tension: 0.2,

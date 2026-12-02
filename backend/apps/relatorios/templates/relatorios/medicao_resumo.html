@@ -20,7 +20,7 @@
     background-color: #fff9c4 !important;
   }
   .tr-destaque td {
-    color: #21376b;
+    color: {{ identidade.cor_primaria|default:"#21376b" }};
   }
   .badge-medido {
     background-color: #198754;
@@ -47,7 +47,7 @@
         <td class="label">Medições Selecionadas:</td>
         <td class="value">{{ medicoes|length }} de {{ todas_medicoes_count }} medição(ões)</td>
         <td class="label">Total Nesta Seleção:</td>
-        <td class="value text-bold" style="color: #21376b;">R$ {{ total_selecionado|moeda_br }} ({{ percentual_selecionado }}% da obra)</td>
+        <td class="value text-bold" style="color: {{ identidade.cor_primaria|default:'#21376b' }};">R$ {{ total_selecionado|moeda_br }} ({{ percentual_selecionado }}% da obra)</td>
       </tr>
       <tr>
         <td class="label">Saldo Contratual a Executar:</td>
@@ -97,7 +97,7 @@
           R$ {{ m.valor_total|moeda_br }}
           <div style="font-size: 7.5pt; color: #555; font-weight: normal;">({{ m.percentual_obra }}% da obra)</div>
         </td>
-        <td class="text-right text-bold" style="color: #21376b;">R$ {{ m.valor_acumulado|moeda_br }}</td>
+        <td class="text-right text-bold" style="color: {{ identidade.cor_primaria|default:'#21376b' }};">R$ {{ m.valor_acumulado|moeda_br }}</td>
       </tr>
       {% endfor %}
     </tbody>
@@ -166,7 +166,7 @@
       {% endfor %}
     </tbody>
     <tfoot>
-      <tr style="background-color: #21376b; color: #ffffff; font-weight: bold; font-size: 9pt;">
+      <tr style="background-color: {{ identidade.cor_primaria|default:'#21376b' }}; color: #ffffff; font-weight: bold; font-size: 9pt;">
         <td colspan="6" class="text-right">Total Medido nesta Seleção:</td>
         <td colspan="4" class="text-right" style="color: #fff9c4; font-size: 10pt;">
           R$ {{ total_selecionado|moeda_br }}
@@ -189,8 +189,8 @@
         <td style="width: 10%;"></td>
         <td style="width: 45%;">
           __________________________________________________<br>
-          <strong>Fiscal da UFSM</strong><br>
-          PROINFRA / UFSM
+          <strong>Fiscal {% if identidade.instituicao_sigla %}({{ identidade.instituicao_sigla }}){% else %}Responsável{% endif %}</strong><br>
+          {{ identidade.orgao_barra_instituicao|default:"PROINFRA" }}
         </td>
       </tr>
     </table>

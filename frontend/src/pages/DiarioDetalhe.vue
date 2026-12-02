@@ -305,7 +305,7 @@
               >
                 <div class="row items-center justify-between q-mb-xs">
                   <div class="text-weight-bold text-primary text-caption">
-                    {{ comentario.engenheiro_nome }} (SIAPE: {{ comentario.engenheiro_siape }})
+                    {{ comentario.engenheiro_nome }} (Matrícula: {{ comentario.engenheiro_siape }})
                   </div>
                   <div class="text-caption text-grey-6">
                     {{ formatDataHora(comentario.criado_em) }}

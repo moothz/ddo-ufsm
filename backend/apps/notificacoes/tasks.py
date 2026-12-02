@@ -41,10 +41,15 @@ def enviar_email_notificacao(usuario_id, assunto, template_name, contexto):
             logger.info(f"Usuário {usuario_id} não possui e-mail cadastrado.")
             return
 
+        identidade = config.get_identidade_dict()
+        site_url = config.get_site_url()
+
         # Contexto padrão
         contexto_completo = {
             'usuario': usuario,
             'assunto': assunto,
+            'identidade': identidade,
+            'site_url': site_url,
             'host': getattr(settings, 'ALLOWED_HOSTS', ['localhost'])[0],
             **contexto
         }
@@ -57,10 +62,15 @@ def enviar_email_notificacao(usuario_id, assunto, template_name, contexto):
             html_message = None
             plain_message = contexto.get('mensagem', assunto)
 
-        remetente = config.copa_email_remetente or getattr(settings, 'DEFAULT_FROM_EMAIL', 'copaproinfra@ufsm.br')
+        remetente = (
+            config.copa_email_remetente
+            or getattr(settings, 'DEFAULT_FROM_EMAIL', '')
+            or getattr(settings, 'EMAIL_HOST_USER', '')
+            or 'noreply@localhost'
+        )
 
         send_mail(
-            subject=f"[DDO PROINFRA UFSM] {assunto}",
+            subject=f"{identidade['prefixo_email']} {assunto}",
             message=plain_message,
             from_email=remetente,
             recipient_list=destinatarios,
@@ -90,22 +100,36 @@ def enviar_email_boas_vindas_empresa(empresa_id, senha):
         if not destinatarios:
             return
 
-        remetente = config.copa_email_remetente or getattr(settings, 'DEFAULT_FROM_EMAIL', 'copaproinfra@ufsm.br')
-        assunto = "Acesso ao Sistema de Diário de Obras (DDO UFSM)"
+        identidade = config.get_identidade_dict()
+        site_url = config.get_site_url()
+        remetente = (
+            config.copa_email_remetente
+            or getattr(settings, 'DEFAULT_FROM_EMAIL', '')
+            or getattr(settings, 'EMAIL_HOST_USER', '')
+            or 'noreply@localhost'
+        )
+        assunto = f"Acesso ao Sistema de {identidade['sistema_nome']} ({identidade['sigla_sistema']})"
+        assinatura_linhas = [
+            p for p in [
+                identidade['setor_nome'] or identidade['orgao_nome'] or identidade['orgao_sigla'],
+                identidade['instituicao_nome'],
+            ]
+            if p
+        ]
+        assinatura = "\n".join(assinatura_linhas) or identidade['orgao_instituicao']
         mensagem = (
             f"Prezada empresa {empresa.razao_social or usuario.nome},\n\n"
-            f"Seu cadastro no Sistema de Diário de Obras da PROINFRA UFSM foi concluído com sucesso.\n\n"
+            f"Seu cadastro no Sistema de {identidade['sistema_nome']} ({identidade['orgao_instituicao']}) foi concluído com sucesso.\n\n"
             f"Dados para acesso:\n"
             f"• Identificador (CNPJ): {empresa.cnpj}\n"
             f"• Senha inicial: {senha}\n\n"
-            f"Acesse o sistema pelo link: http://{getattr(settings, 'ALLOWED_HOSTS', ['localhost'])[0]}/login\n\n"
+            f"Acesse o sistema pelo link: {site_url}/login\n\n"
             f"Atenciosamente,\n"
-            f"Coordenação de Obras e Planejamento Ambiental (COPA/PROINFRA)\n"
-            f"Universidade Federal de Santa Maria"
+            f"{assinatura}"
         )
 
         send_mail(
-            subject=f"[DDO PROINFRA UFSM] {assunto}",
+            subject=f"{identidade['prefixo_email']} {assunto}",
             message=mensagem,
             from_email=remetente,
             recipient_list=destinatarios,

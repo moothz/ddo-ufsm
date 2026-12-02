@@ -7,9 +7,14 @@ from django.conf import settings
 from django.conf.urls.static import static
 
 # Personalização do Django Admin
-admin.site.site_header = 'PROINFRA UFSM — Administração'
-admin.site.site_title = 'DDO UFSM Admin'
-admin.site.index_title = 'Painel de Administração — Diário de Obras PROINFRA UFSM'
+_orgao_sigla = getattr(settings, 'ORGAO_SIGLA', 'PROINFRA')
+_instituicao_sigla = getattr(settings, 'INSTITUICAO_SIGLA', 'UFSM')
+_sistema_nome = getattr(settings, 'SISTEMA_NOME', 'Diário de Obras')
+_rotulo_inst = ' '.join(p for p in [_orgao_sigla, _instituicao_sigla] if p).strip() or 'Admin'
+
+admin.site.site_header = f'{_rotulo_inst} — Administração'
+admin.site.site_title = f'DDO {_instituicao_sigla} Admin'.strip()
+admin.site.index_title = f'Painel de Administração — {_sistema_nome} {_rotulo_inst}'.strip()
 
 api_v1_patterns = [
     path('', include('apps.accounts.urls')),

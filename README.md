@@ -2,9 +2,9 @@
 
 <img src="https://www.ufsm.br/app/themes/ufsm/images/brasao.svg" width="80" alt="Brasão UFSM" />
 
-# Diário de Obras PROINFRA UFSM
+# Sistema Diário de Obras (DDO)
 
-**Sistema de fiscalização e acompanhamento de obras da Universidade Federal de Santa Maria**
+Sistema web de fiscalização, medição e acompanhamento de obras públicas, desenvolvido pela Pró-Reitoria de Infraestrutura (PROINFRA) da Universidade Federal de Santa Maria (UFSM).
 
 [![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white)](https://python.org)
 [![Django](https://img.shields.io/badge/Django-5.x-092E20?style=flat-square&logo=django&logoColor=white)](https://djangoproject.com)
@@ -12,77 +12,72 @@
 [![Quasar](https://img.shields.io/badge/Quasar-2.x-1976D2?style=flat-square&logo=quasar&logoColor=white)](https://quasar.dev)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791?style=flat-square&logo=postgresql&logoColor=white)](https://postgresql.org)
 [![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white)](https://docker.com)
-[![License](https://img.shields.io/badge/License-Privado-red?style=flat-square)](.)
 
 </div>
 
----
+## Sobre o projeto
 
-## 📌 Sobre o Projeto
+O Sistema Diário de Obras (DDO) foi desenvolvido pela Pró-Reitoria de Infraestrutura (PROINFRA) da Universidade Federal de Santa Maria para digitalizar e centralizar a fiscalização de obras contratadas. A aplicação permite implantação independente em outras universidades, institutos federais e órgãos públicos, com identidade visual, denominação institucional, cor primária e logomarca configuráveis por meio de variáveis de ambiente e do painel administrativo.
 
-O **Diário de Obras PROINFRA UFSM** é um sistema web desenvolvido para a Pró-Reitoria de Infraestrutura (PROINFRA) da Universidade Federal de Santa Maria, com o objetivo de digitalizar e centralizar a fiscalização de obras contratadas pela universidade.
+Empresas contratadas registram diários de obra, colaboradores e boletins de medição. Fiscais técnicos acompanham a execução em campo, registram vistorias, analisam medições e emitem relatórios em PDF. A aplicação funciona em navegadores de desktop e dispositivos móveis (PWA) e oferece portal público de transparência sem exigência de autenticação.
 
-O sistema permite que empresas contratadas publiquem diários de obra, medições e vistorias, enquanto engenheiros da PROINFRA fiscalizam, aprovam e geram relatórios — tudo em um ambiente seguro, rastreável e acessível via web e dispositivos móveis (PWA).
+### Funcionalidades principais
 
-### Principais Funcionalidades
+- Diário de obras digital com registro de expediente, condições climáticas, equipe presente, fotos, vídeos, áudios, visto fiscal e comentários.
+- Fluxo de medições com estados de rascunho, submissão pela empresa, retorno com justificativa obrigatória, aprovação imutável e reabertura restrita ao fiscal vinculado.
+- Importação de planilhas de orçamento, termos aditivos e cronogramas físico-financeiros no padrão Excel exportado pelo OrcaFascio, com cálculo dinâmico de saldo e reajuste contratual.
+- Registro de vistorias ordinárias e de pré-medição com pareceres individuais por fiscal e documentação fotográfica.
+- Painéis gerenciais com percentual executado, valor acumulado e comparativo entre cronograma previsto e realizado.
+- Gestão documental por pastas com controle individual de visibilidade pública e importação ou exportação em arquivo ZIP.
+- Notificações internas na interface e envio opcional por e-mail para eventos de diário, medição, vistoria e alertas de atraso.
+- Geração de relatórios em PDF via WeasyPrint para diário de obras, extrato de medições, orçamento acumulado, demonstrativo de reajustes e vistorias, já adaptados à logomarca e à cor primária da instituição.
+- Portal público com consulta aberta às obras, progresso físico-financeiro, galeria fotográfica pública e documentos liberados.
 
-- 📒 **Diário de Obras Digital** — publicação diária com fotos, vídeos e áudios
-- 📊 **Medições com fluxo de aprovação** — submissão pela empresa, aprovação pelo engenheiro
-- 🏗️ **Importação de Orçamento e Cronograma** — via arquivos Excel exportados do OrcaFascio
-- 📋 **Vistorias de campo** — publicação pelo engenheiro com fotos e registro de clima
-- 📈 **Dashboards e KPIs** — % executado, valor acumulado, cronograma previsto vs real
-- 🔔 **Notificações in-app + e-mail** — alertas para cada evento relevante
-- 📄 **Exportação em PDF** — diário de obras, medições, orçamento e vistorias
-- 🌐 **Painel público** — transparência com dados e fotos das obras sem necessidade de login
+## Perfis de acesso
 
----
+| Perfil | Identificador de login | Escopo de atuação |
+|--------|------------------------|-------------------|
+| Administração (chave interna `proinfra`) | Nome de usuário (`ADMIN_USERNAME`) | Gerenciamento completo de obras, fiscais, empresas, auditoria e configurações institucionais |
+| Engenheiro / Fiscal | Matrícula (campo `siape`) | Visualização de todas as obras cadastradas e edição restrita às obras em que está vinculado |
+| Empresa contratada | CNPJ (14 dígitos) ou CPF de membro (11 dígitos) | Acesso e publicação restritos às obras vinculadas à própria empresa |
+| Público | Sem autenticação | Consulta a dados básicos, fotos e documentos marcados como públicos |
 
-## 👥 Atores do Sistema
-
-| Perfil | Login | Acesso |
-|--------|-------|--------|
-| **PROINFRA** | Username | Superadmin — cadastra tudo, vê tudo |
-| **Engenheiro** | SIAPE | Vê todas as obras, edita apenas as vinculadas |
-| **Empresa** | CNPJ | Vê e publica apenas nas obras vinculadas |
-| **Público** | — | Dados básicos e fotos públicas (sem login) |
-
----
-
-## 🛠️ Stack Tecnológica
+## Stack tecnológica
 
 ### Backend
-| Tecnologia | Versão | Uso |
-|-----------|--------|-----|
-| Python | 3.12+ | Runtime |
+
+| Tecnologia | Versão | Finalidade |
+|------------|--------|------------|
+| Python | 3.12+ | Interpretador |
 | Django | 5.x | Framework web |
 | Django REST Framework | 3.15+ | API REST |
-| simplejwt | 5.x | Autenticação JWT |
-| Celery + Redis | 5.x / 7.x | Tarefas assíncronas e e-mails |
-| WeasyPrint | latest | Geração de PDFs |
-| openpyxl | latest | Importação de Excel |
-| django-storages + RustFS | latest | Armazenamento de arquivos (S3-compatible) |
-| PostgreSQL | 16+ | Banco de dados |
+| djangorestframework-simplejwt | 5.x | Autenticação JWT com rotação e blacklist |
+| Celery e Redis | 5.x / 7.x | Filas assíncronas, envio de e-mails e rotinas agendadas |
+| WeasyPrint | latest | Geração de relatórios em PDF |
+| openpyxl | latest | Leitura de planilhas Excel |
+| django-storages e RustFS | latest | Armazenamento de objetos compatível com S3 |
+| PostgreSQL | 16+ | Banco de dados relacional |
 
 ### Frontend
-| Tecnologia | Versão | Uso |
-|-----------|--------|-----|
-| Vue 3 | 3.4+ | Framework reativo |
-| Quasar Framework | 2.x | UI components + PWA |
-| Pinia | 2.x | Estado global |
-| Axios | latest | Cliente HTTP |
-| Chart.js + vue-chartjs | latest | Gráficos e dashboards |
+
+| Tecnologia | Versão | Finalidade |
+|------------|--------|------------|
+| Vue 3 | 3.4+ | Interface reativa |
+| Quasar Framework | 2.x | Componentes de interface e suporte a PWA |
+| Pinia | 2.x | Gerenciamento de estado |
+| Axios | latest | Comunicação HTTP com renovação automática de token |
+| Chart.js e vue-chartjs | latest | Gráficos de execução e cronograma |
 
 ### Infraestrutura
-| Tecnologia | Uso |
-|-----------|-----|
-| Docker + Docker Compose | Containerização |
-| Nginx | Proxy reverso + servir frontend |
-| RustFS | Armazenamento S3-compatible (self-hosted) |
-| Redis | Broker Celery + cache |
 
----
+| Tecnologia | Finalidade |
+|------------|------------|
+| Docker e Docker Compose | Empacotamento e orquestração dos serviços |
+| Nginx | Proxy reverso e distribuição dos arquivos estáticos do frontend |
+| RustFS | Armazenamento S3 auto-hospedado para fotos, documentos e logomarcas |
+| Redis | Broker do Celery e cache |
 
-## 🏛️ Arquitetura
+## Arquitetura
 
 ```
                           ┌─────────────────┐
@@ -106,39 +101,57 @@ O sistema permite que empresas contratadas publiquem diários de obra, mediçõe
                           └─────────────────┘
 ```
 
----
-
-## 🚀 Instalação e Deploy
+## Implantação para novas instituições
 
 ### Pré-requisitos
 
-- [Docker](https://docs.docker.com/get-docker/) 24+
-- [Docker Compose](https://docs.docker.com/compose/) 2.x
+- [Docker](https://docs.docker.com/get-docker/) 24 ou superior
+- [Docker Compose](https://docs.docker.com/compose/) v2 (`docker compose`)
 - Git
+- Utilitário `make` (opcional, utilizado para atalhos operacionais)
 
-### 1. Clone o repositório
+### Instalação guiada (recomendada)
+
+O repositório inclui o assistente interativo `setup.sh`, acessível via `make setup`, para conduzir a primeira implantação sem edição manual do arquivo `.env`.
+
+Antes de iniciar, reúna as seguintes informações:
+
+- Dados obrigatórios: nome e sigla da instituição, nome e sigla do órgão responsável (padrão `PROINFRA`), domínio ou endereço IP de acesso, porta HTTP e credenciais do administrador inicial (login, nome exibido, e-mail e senha).
+- Dados opcionais: credenciais SMTP para disparo de e-mails e credenciais de um bucket S3 externo (Cloudflare R2, Backblaze B2 ou AWS S3) para cópia remota de backups. Ambos podem ser omitidos na instalação inicial e configurados posteriormente.
+
+Execute os comandos:
 
 ```bash
 git clone https://github.com/seu-usuario/ddo-ufsm.git
 cd ddo-ufsm
+make setup
 ```
 
-### 2. Configure o ambiente
+O assistente valida a presença do Docker, apresenta o checklist de dados, solicita confirmação para prosseguir e gera automaticamente segredos fortes para `SECRET_KEY`, `DB_PASSWORD` e `S3_STORAGE_SECRET_KEY`. Caso já exista um arquivo `.env`, o script oferece a criação de uma cópia de segurança com data e hora antes de sobrescrevê-lo.
+
+Ao final da coleta, o `setup.sh` grava o arquivo `.env` com permissão `600` e oferece executar automaticamente a compilação das imagens, a inicialização dos containers, a aplicação das migrations, a criação do usuário administrador (`create_admin`), a coleta de estáticos e a criação do bucket no RustFS.
+
+### Instalação manual
+
+Para configurar o ambiente sem o assistente interativo:
+
+1. Clone o repositório e copie o modelo de variáveis de ambiente:
 
 ```bash
+git clone https://github.com/seu-usuario/ddo-ufsm.git
+cd ddo-ufsm
 cp .env.example .env
 ```
 
-Edite o `.env` com suas configurações (veja a seção [Variáveis de Ambiente](#-variáveis-de-ambiente)).
-
-### 3. Verifique antes de subir *(recomendado)*
+2. Edite o arquivo `.env` com os dados da instituição, credenciais do banco, credenciais do RustFS e dados do administrador inicial.
+3. Valide a configuração antes da compilação:
 
 ```bash
 chmod +x check.sh
 ./check.sh
 ```
 
-### 4. Suba os containers
+4. Construa e inicie os serviços:
 
 ```bash
 # Produção
@@ -148,42 +161,150 @@ docker compose up -d --build
 docker compose -f docker-compose.dev.yml up -d
 ```
 
-### 5. Inicialize o banco e o admin
+5. Inicialize o banco de dados, os arquivos estáticos, o administrador e o bucket S3 local:
 
 ```bash
-# Aplicar migrations
 docker compose exec backend python manage.py migrate
-
-# Coletar estáticos
 docker compose exec backend python manage.py collectstatic --noinput
-
-# Criar usuário PROINFRA inicial (usa ADMIN_USERNAME, ADMIN_PASSWORD, ADMIN_EMAIL do .env)
 docker compose exec backend python manage.py create_admin
+./create_bucket.sh
 ```
 
-### 6. (Opcional) Criar bucket no RustFS
+### URLs padrão após a inicialização
+
+| Serviço | Endereço padrão |
+|---------|-----------------|
+| Interface web (produção) | `http://localhost:6005` ou endereço definido em `SITE_URL` |
+| Interface web (desenvolvimento) | `http://localhost:8085` |
+| API REST | `http://localhost:6005/api/v1/` |
+| Identidade pública da instituição | `http://localhost:6005/api/v1/publico/identidade/` |
+| Django Admin | `http://localhost:6005/django-admin/` |
+| Console RustFS | `http://localhost:9101` |
+
+### Personalização da identidade visual pelo painel administrativo
+
+Após o primeiro acesso com a conta administrativa, abra o menu Configurações (`/admin/configuracoes`). Na seção Identidade Visual e Institucional é possível alterar em tempo real, sem recompilar containers:
+
+- Logomarca ou brasão da instituição (PNG, JPG, WEBP, GIF ou SVG), armazenado no RustFS e exibido no cabeçalho da aplicação, na tela de login, no portal público e no cabeçalho de todos os relatórios PDF.
+- Nome completo e sigla da instituição.
+- Nome e sigla do órgão responsável (o valor de `orgao_sigla` define também o rótulo da aba administrativa na tela de login).
+- Nome do setor ou coordenação utilizado em assinaturas de e-mail e localização padrão exibida quando uma obra não tiver endereço informado.
+- Cor primária em formato hexadecimal (`#RRGGBB`), aplicada automaticamente aos menus, botões, gráficos, e-mails HTML e cabeçalhos dos PDFs.
+
+Caso nenhuma logomarca seja enviada no painel, os relatórios PDF exibem um selo tipográfico com a sigla institucional definida. Para instalações configuradas com sigla `UFSM`, o brasão institucional incluso em `backend/apps/relatorios/assets/ufsm_brasao.png` atua como padrão até que outra imagem seja cadastrada.
+
+### Integração com proxy reverso e HTTPS em produção
+
+Em ambiente de produção acessível pela internet, recomenda-se manter um proxy reverso externo (Nginx, Caddy, Traefik ou Apache) terminando TLS/HTTPS e encaminhando requisições HTTP para a porta configurada em `PORT` no `.env` (por exemplo, `6005`), preservando os cabeçalhos `Host`, `X-Forwarded-For` e `X-Forwarded-Proto`.
+
+No arquivo `.env` de produção, ajuste os parâmetros de domínio e segurança:
+
+```dotenv
+DEBUG=False
+HOST=obras.instituicao.edu.br
+PORT=6005
+SITE_URL=https://obras.instituicao.edu.br
+ALLOWED_HOSTS=localhost,127.0.0.1,backend,nginx,obras.instituicao.edu.br
+CORS_ALLOWED_ORIGINS=https://obras.instituicao.edu.br
+SECURE_SSL_REDIRECT=False
+SESSION_COOKIE_SECURE=True
+CSRF_COOKIE_SECURE=True
+DJANGO_SETTINGS_MODULE=config.settings.production
+```
+
+A variável `SITE_URL` define o endereço base usado nos links dos e-mails enviados aos fiscais e às empresas contratadas.
+
+## Variáveis de ambiente
+
+O arquivo `.env.example` lista todos os parâmetros aceitos. Valores que contenham espaços ou caracteres especiais devem permanecer entre aspas duplas para compatibilidade com scripts shell (`check.sh`, `dump.sh` e `import-dump.sh`).
+
+```dotenv
+# ── Identidade Institucional (defaults iniciais) ────────────────────────
+INSTITUICAO_NOME="Universidade Exemplo"
+INSTITUICAO_SIGLA=UNIV
+ORGAO_NOME="Pró-Reitoria de Infraestrutura"
+ORGAO_SIGLA=PROINFRA
+SETOR_NOME="Coordenação de Obras"
+INSTITUICAO_CAMPUS_PADRAO="Campus Sede"
+SISTEMA_NOME="Diário de Obras"
+COR_PRIMARIA=#21376b
+TIME_ZONE=America/Sao_Paulo
+
+# ── Django e Rede ───────────────────────────────────────────────────────
+SECRET_KEY=chave_aleatoria_forte
+DEBUG=False
+HOST=localhost
+PORT=6005
+SITE_URL=http://localhost:6005
+ALLOWED_HOSTS=localhost,127.0.0.1,backend,nginx
+CORS_ALLOWED_ORIGINS=http://localhost:6005
+
+# ── Banco de Dados (PostgreSQL) ─────────────────────────────────────────
+DB_NAME=ddo_db
+DB_USER=ddo_user
+DB_PASSWORD=senha_forte_banco
+DB_HOST=db
+DB_PORT=5432
+
+# ── Storage S3 Local (RustFS) ───────────────────────────────────────────
+S3_STORAGE_ENDPOINT=http://rustfs:9000
+S3_STORAGE_PUBLIC_URL=/s3/
+S3_STORAGE_ACCESS_KEY=s3localadmin
+S3_STORAGE_SECRET_KEY=senha_forte_s3
+S3_STORAGE_BUCKET=ddo-storage
+
+# ── Admin Inicial (executado via make superadmin) ───────────────────────
+ADMIN_USERNAME=proinfra
+ADMIN_NAME="Administrador PROINFRA"
+ADMIN_PASSWORD=troque_em_producao
+ADMIN_EMAIL=admin@instituicao.gov.br
+
+# ── E-mail / SMTP (opcional) ────────────────────────────────────────────
+EMAIL_HOST=smtp.gmail.com
+EMAIL_PORT=587
+EMAIL_USE_TLS=True
+EMAIL_HOST_USER=
+EMAIL_HOST_PASSWORD=
+DEFAULT_FROM_EMAIL="Diário de Obras <noreply@localhost>"
+
+# ── Celery e Upload ─────────────────────────────────────────────────────
+REDIS_URL=redis://redis:6379/0
+CELERY_BROKER_URL=redis://redis:6379/0
+CELERY_RESULT_BACKEND=redis://redis:6379/0
+MAX_UPLOAD_SIZE_MB=50
+```
+
+## Configuração de e-mail institucional (opcional)
+
+O envio de e-mails é opcional. Quando `EMAIL_HOST_PASSWORD` permanece vazio, o Django utiliza `django.core.mail.backends.console.EmailBackend` automaticamente e o sistema opera normalmente com notificações internas na interface.
+
+Para habilitar disparos SMTP em contas Google Workspace ou Gmail, o provedor exige autenticação por Senha de App:
+
+1. Acesse [https://myaccount.google.com/](https://myaccount.google.com/) com a conta institucional remetente.
+2. Em Segurança, ative a Verificação em duas etapas (2FA).
+3. Acesse [https://myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords), informe um nome para o aplicativo (por exemplo, `Diario de Obras`) e gere a senha de 16 caracteres.
+4. Preencha as variáveis no `.env` sem espaços na senha gerada:
+
+```dotenv
+EMAIL_HOST=smtp.gmail.com
+EMAIL_PORT=587
+EMAIL_USE_TLS=True
+EMAIL_HOST_USER=obras@instituicao.edu.br
+EMAIL_HOST_PASSWORD=abcdefghijklmnop
+DEFAULT_FROM_EMAIL="Diário de Obras <obras@instituicao.edu.br>"
+```
+
+5. Reinicie os processos backend e Celery:
 
 ```bash
-# Executar script automatizado:
-./create_bucket.sh
-# Ou acessar console RustFS em http://localhost:9101
+make restart-be
 ```
 
-### 7. Acesse o sistema
+6. Valide o envio diretamente pela tela Configurações (`/admin/configuracoes`), na opção de teste de disparo SMTP. Instituições que utilizem Microsoft 365 ou servidor SMTP próprio devem ajustar `EMAIL_HOST`, `EMAIL_PORT` e `EMAIL_USE_TLS` conforme orientação da equipe de TI local.
 
-| Serviço | URL padrão |
-|---------|-----------|
-| Frontend (produção) | `http://localhost:6005` ou `http://seu-dominio` |
-| Frontend (dev) | `http://localhost:9000` |
-| API Django | `http://localhost:6005/api/v1/` |
-| Django Admin | `http://localhost:6005/django-admin/` |
-| RustFS Console | `http://localhost:9101` |
+## Desenvolvimento local
 
----
-
-## 🖥️ Desenvolvimento Frontend (sem Docker)
-
-Para hot-reload no frontend com backend já rodando:
+Para executar o frontend com hot-reload fora do Docker enquanto o backend permanece ativo:
 
 ```bash
 cd frontend
@@ -191,409 +312,247 @@ npm install
 npm run dev
 ```
 
----
+Para iniciar o ambiente completo de desenvolvimento em containers:
 
-## 🔧 Variáveis de Ambiente
-
-Copie `.env.example` para `.env` e ajuste os valores:
-
-```dotenv
-# ── Django ──────────────────────────────────────────────────────────────
-SECRET_KEY=django-insecure-troque-em-producao
-DEBUG=False
-ALLOWED_HOSTS=obras.ufsm.br,localhost
-HOST=localhost          # domínio usado no Nginx
-
-# ── Banco de Dados ───────────────────────────────────────────────────────
-DB_NAME=ddo_ufsm
-DB_USER=ddo_user
-DB_PASSWORD=senha_forte
-DB_HOST=db
-DB_PORT=5432
-
-# ── Storage S3 Local (RustFS) ───────────────────────────────────────────
-S3_STORAGE_ENDPOINT=http://rustfs:9000
-S3_STORAGE_ACCESS_KEY=s3localadmin
-S3_STORAGE_SECRET_KEY=s3localadmin
-S3_STORAGE_BUCKET=ddo-ufsm
-
-# ── E-mail (Google Workspace / Gmail @ufsm.br) ───────────────────────────
-EMAIL_HOST=smtp.gmail.com
-EMAIL_PORT=587
-EMAIL_USE_TLS=True
-EMAIL_HOST_USER=copaproinfra@ufsm.br
-EMAIL_HOST_PASSWORD=sua_senha_de_app_16_digitos
-DEFAULT_FROM_EMAIL=Diário de Obras PROINFRA <copaproinfra@ufsm.br>
-
-# ── Celery ───────────────────────────────────────────────────────────────
-CELERY_BROKER_URL=redis://redis:6379/0
-
-# ── Admin inicial ────────────────────────────────────────────────────────
-ADMIN_USERNAME=proinfra
-ADMIN_PASSWORD=troque_em_producao
-ADMIN_EMAIL=proinfra@ufsm.br
-
-# ── Upload ───────────────────────────────────────────────────────────────
-MAX_UPLOAD_SIZE_MB=50
+```bash
+make dev
 ```
 
----
-
-### 📧 Configuração de E-mail Institucional (Google Workspace / Gmail UFSM)
-
-Os endereços de e-mail institucionais `@ufsm.br` (como `copaproinfra@ufsm.br`) são hospedados na plataforma **Google Workspace**. Por segurança, o Google exige autenticação via **Senha de App** para envio de e-mails automatizados via protocolo SMTP.
-
-#### Passo a Passo para Gerar a Senha de App:
-
-1. **Acesse a Conta Google do E-mail Institucional:**
-   - Faça login com a conta remetente (ex: `copaproinfra@ufsm.br`) em [https://myaccount.google.com/](https://myaccount.google.com/).
-2. **Ative a Verificação em Duas Etapas (2FA):**
-   - Acesse **Segurança** no menu lateral.
-   - Certifique-se de que a **Verificação em duas etapas** está **Ativada**. (O Google só permite gerar senhas de app com 2FA ativo).
-3. **Crie a Senha de App:**
-   - Acesse diretamente: [https://myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords)
-   - No campo **Nome do app**, digite: `DDO PROINFRA UFSM` (ou nome de sua preferência).
-   - Clique em **Criar**.
-   - O Google gerará uma senha de 16 caracteres (ex: `abcd efgh ijkl mnop`).
-4. **Preencha o `.env` do Servidor:**
-   - No arquivo `.env` na raiz do projeto:
-     ```dotenv
-     EMAIL_HOST=smtp.gmail.com
-     EMAIL_PORT=587
-     EMAIL_USE_TLS=True
-     EMAIL_HOST_USER=copaproinfra@ufsm.br
-     EMAIL_HOST_PASSWORD=abcdefghijklmnop
-     DEFAULT_FROM_EMAIL=Diário de Obras PROINFRA <copaproinfra@ufsm.br>
-     ```
-     *(Dica: remova os espaços da senha gerada).*
-5. **Reinicie os Serviços de E-mail:**
-   ```bash
-   make restart-be
-   # ou: docker compose restart backend celery celery-beat
-   ```
-6. **Gerenciamento Global no Painel:**
-   - Superadministradores PROINFRA podem ativar/desativar notificações por e-mail e ajustar os prazos de alerta em tempo real através do menu **Configurações** (`http://localhost:6005/admin/configuracoes`).
-
----
-
-## ⚡ Comandos Rápidos (`Makefile` & `check.sh`)
-
-O projeto possui um **`Makefile`** completo para gerenciar o ciclo de vida da aplicação e rebuilds direcionados:
-
-### 🛠️ Tabela de Comandos `make`
+## Comandos rápidos (`Makefile` e `check.sh`)
 
 | Comando | Descrição |
 |---------|-----------|
 | `make help` | Lista todos os comandos disponíveis |
-| `make check` | Executa o script `./check.sh` |
-| `make frontend` | Rebuild apenas do frontend SPA e sincronização com Nginx |
-| `make backend` | Rebuild do backend Django, Celery e Celery-Beat |
-| `make restart-be` | Reinicia processos backend sem rebuild |
-| `make build` | Rebuild total de todas as imagens e containers |
-| `make up` / `make down` | Inicia ou para todos os serviços em background |
+| `make setup` | Executa o assistente interativo de configuração inicial (`./setup.sh`) |
+| `make check` | Executa as verificações de integridade (`./check.sh`) |
+| `make update-git` | Obtém atualizações do repositório, executa migrations, testes, `check.sh` e recompila os containers |
+| `make frontend` | Reconstrói o bundle SPA do frontend e reinicia o Nginx |
+| `make backend` | Reconstrói os containers backend, Celery e Celery-Beat |
+| `make restart-be` | Reinicia backend, Celery e Celery-Beat sem rebuild |
+| `make build` | Reconstrução completa de todas as imagens e containers |
+| `make up` / `make down` | Inicia ou encerra todos os serviços em segundo plano |
 | `make restart` | Reinicia todos os containers sem rebuild |
-| `make migrate` | Aplica migrations pendentes no banco |
-| `make makemigrations` | Cria novas migrations a partir dos models |
-| `make superadmin` | Cria/atualiza o usuário PROINFRA inicial |
-| `make dump` | Exporta banco PostgreSQL e arquivos de storage S3 para `.tar.gz` |
-| `make dump-remote` | Gera dump local e faz upload imediato para S3 remoto (R2/B2) |
-| `make test-s3-remote` | Testa conectividade e permissões no bucket S3 remoto |
-| `make import-dump <arquivo>` | Restaura banco PostgreSQL e arquivos de storage a partir de dump |
+| `make migrate` | Aplica migrations pendentes no PostgreSQL |
+| `make makemigrations` | Gera novas migrations a partir dos models Django |
+| `make superadmin` | Cria ou atualiza o usuário administrador inicial (`create_admin`) |
 | `make collectstatic` | Coleta arquivos estáticos do Django |
-| `make docs` | Converte todos os arquivos `.md` do projeto em PDFs na pasta `docs/` |
-| `make dev` | Sobe o ambiente de desenvolvimento local (hot-reload) |
-| `make dev-down` | Para o ambiente de desenvolvimento |
-| `make logs` | Exibe os logs unificados em tempo real |
-| `make logs-backend` | Exibe logs do backend Django |
-| `make logs-frontend` | Exibe logs do frontend |
-| `make logs-nginx` | Exibe logs do proxy Nginx |
-| `make shell-backend` | Abre terminal bash dentro do container backend |
-| `make test` | Executa a suíte de testes Django |
-| `make clean` | Para containers e remove volumes (reset completo) |
+| `make dump` | Exporta banco PostgreSQL e arquivos do RustFS para `.tar.gz` em `dumps/` |
+| `make dump-remote` | Gera dump local e envia para o bucket S3 remoto configurado |
+| `make test-s3-remote` | Valida conectividade e permissões no bucket S3 remoto |
+| `make import-dump <arquivo>` | Restaura PostgreSQL e storage RustFS a partir de um arquivo `.tar.gz` |
+| `make docs` | Converte os arquivos `.md` do projeto para PDF em `docs/` |
+| `make dev` / `make dev-down` | Inicia ou encerra o ambiente de desenvolvimento com hot-reload |
+| `make logs` | Exibe logs combinados de todos os containers |
+| `make logs-backend` | Exibe logs do Django/Gunicorn |
+| `make logs-nginx` | Exibe logs do Nginx |
+| `make shell-backend` | Abre terminal bash no container backend |
+| `make test` | Executa a suíte de testes automatizados do Django |
+| `make clean` | Encerra containers e remove volumes locais |
 
----
+### Uso do script `check.sh`
 
-## ✅ Script `check.sh`
-
-Execute para validar a integridade do projeto (sintaxe Python, `.env`, Dockerfiles, migrations e Django check):
+O script `./check.sh` verifica sintaxe Python, presença de variáveis obrigatórias no `.env`, validade dos arquivos Docker Compose, migrations pendentes e `manage.py check`:
 
 ```bash
-# 1. Apenas verificar integridade:
+# Somente verificação de integridade
 ./check.sh
 
-# 2. Verificar e fazer rebuild total:
+# Verificação seguida de rebuild completo
 ./check.sh run
 
-# 3. Verificar e reconstruir apenas o frontend (atualiza volume e Nginx):
+# Verificação seguida de rebuild apenas do frontend
 ./check.sh frontend   # ou: ./check.sh fe
 
-# 4. Verificar e reconstruir apenas o backend (Django + Celery):
+# Verificação seguida de rebuild apenas do backend
 ./check.sh backend    # ou: ./check.sh be
 
-# 5. Verificar e iniciar ambiente de desenvolvimento com hot-reload:
+# Verificação seguida de inicialização do ambiente de desenvolvimento
 ./check.sh dev
 ```
 
----
-
-## 📁 Estrutura do Repositório
+## Estrutura do repositório
 
 ```
 ddo-ufsm/
 ├── backend/
-│   ├── config/                 # Settings Django (base, dev, prod)
+│   ├── config/                 # Settings Django (base, development, production) e URLs
 │   └── apps/
-│       ├── accounts/           # Usuários (PROINFRA, Engenheiro, Empresa)
-│       ├── obras/              # Obras e documentos
-│       ├── diarios/            # Diários, anexos, comentários
-│       ├── medicoes/           # Medições e fluxo de aprovação
-│       ├── orcamentos/         # Orçamento + importer Excel (OrcaFascio)
-│       ├── cronogramas/        # Cronograma + importer Excel
-│       ├── vistorias/          # Vistorias de campo
-│       ├── colaboradores/      # Colaboradores da empresa
-│       ├── notificacoes/       # Notificações in-app + e-mail (Celery)
-│       └── relatorios/         # Geração PDF (WeasyPrint)
+│       ├── accounts/           # Usuários, perfis (admin, engenheiro, empresa) e create_admin
+│       ├── obras/              # Obras, documentos, pastas, mensagens e portal público
+│       ├── diarios/            # Diários de obra, anexos, visto e comentários
+│       ├── medicoes/           # Medições, itens e fluxo de aprovação
+│       ├── orcamentos/         # Orçamentos, aditivos, reajustes e importador Excel
+│       ├── cronogramas/        # Cronograma físico-financeiro e importador Excel
+│       ├── vistorias/          # Vistorias de campo, pareceres e problemas reportados
+│       ├── colaboradores/      # Efetivo / colaboradores das contratadas
+│       ├── notificacoes/       # Notificações, ConfiguracaoSistema, identidade e e-mails
+│       ├── relatorios/         # Geração de relatórios PDF (WeasyPrint)
+│       └── auditoria/          # Trilhas de auditoria e rotinas de backup
 ├── frontend/
 │   └── src/
-│       ├── layouts/            # MainLayout, AuthLayout, PublicLayout
+│       ├── boot/               # Axios, Pinia e inicialização da identidade visual
+│       ├── layouts/            # MainLayout, AuthLayout e PublicLayout
 │       ├── pages/
-│       │   ├── admin/          # Páginas PROINFRA
-│       │   ├── engenheiro/     # Páginas Engenheiro
-│       │   ├── empresa/        # Páginas Empresa
-│       │   └── publico/        # Painel público sem login
-│       ├── stores/             # Pinia (auth, obras, notificacoes)
-│       └── services/           # Axios wrappers por recurso
+│       │   ├── admin/          # Gestão de obras, fiscais, empresas e configurações
+│       │   ├── engenheiro/     # Painel de fiscalização
+│       │   ├── empresa/        # Painel da empresa contratada
+│       │   └── publico/        # Portal público sem login
+│       ├── stores/             # Pinia (auth, identidade, notificacoes, obras)
+│       └── services/           # Cliente central de chamadas à API
 ├── nginx/nginx.conf
 ├── docker-compose.yml          # Produção
 ├── docker-compose.dev.yml      # Desenvolvimento
 ├── .env.example
+├── setup.sh                    # Assistente guiado de configuração inicial
 ├── check.sh                    # Verificação pré-deploy
-├── AGENTS.md                   # Guidelines para agentes de IA
+├── dump.sh / import-dump.sh    # Exportação e restauração completa
+├── create_bucket.sh            # Criação inicial do bucket no RustFS
+├── Makefile
+├── AGENTS.md                   # Diretrizes técnicas do repositório
 ├── PROJECT.md                  # Especificação técnica completa
-└── TODOLIST.md                 # Lista de tarefas por fase
+└── TODOLIST.md                 # Registro de entregas por fase
 ```
 
----
-
-## 📚 Documentação
+## Documentação complementar
 
 | Arquivo | Conteúdo |
 |---------|----------|
-| [`PROJECT.md`](./PROJECT.md) | Especificação técnica completa: modelos, API, frontend, infra, identidade visual |
-| [`TODOLIST.md`](./TODOLIST.md) | Lista de tarefas em 13 fases para implementação do sistema |
-| [`AGENTS.md`](./AGENTS.md) | Guidelines e convenções para agentes de IA que trabalharão no projeto |
+| [`PROJECT.md`](./PROJECT.md) | Especificação técnica de modelos, API, frontend, infraestrutura e identidade visual |
+| [`TODOLIST.md`](./TODOLIST.md) | Planejamento de tarefas por fase de implementação |
+| [`AGENTS.md`](./AGENTS.md) | Convenções de arquitetura, segurança e operação do repositório |
 
----
+## Formato Excel OrcaFascio
 
-## 📊 Formato Excel OrcaFascio
-
-Os arquivos de orçamento e cronograma são exportados pelo **OrcaFascio** (software de orçamentação da UFSM).
+Os arquivos de orçamento e cronograma seguem o formato exportado pelo OrcaFascio. Arquivos de referência estão disponíveis em `example-assets/`.
 
 ### Orçamento (`example-assets/Orcamento_exemplo.xlsx`)
 
-- **Linhas 4–5:** cabeçalho da tabela
-- **A partir da linha 6:** dados dos itens
-- **Colunas identificadas por cabeçalho** (case-insensitive, tolerante a variações):
-  - `Código`, `Descrição`, `Un.`, `Qtd.`, `P. Unit.`, `Total`, `MO`, `MAT.`, `BDI`
-- **Hierarquia:** itens sem ponto (`1`, `2`) são **itens pai**; itens com ponto (`1.1`, `1.2`) são **subitens**
-- **Medições** só permitem lançar quantidade em **subitens** (itens folha)
+As linhas 4 e 5 compõem o cabeçalho e os itens começam na linha 6. O importador identifica as colunas pelo texto do cabeçalho (`Código`, `Descrição`, `Un.`, `Qtd.`, `P. Unit.`, `Total`, `MO`, `MAT.`, `BDI`), sem depender da posição fixa das letras das colunas. Códigos sem ponto (`1`, `2`) representam grupos totalizadores (itens pai) e códigos com ponto (`1.1`, `1.2`) representam subitens executáveis. O lançamento de quantidades em medições é permitido somente nos subitens.
 
 ### Cronograma (`example-assets/Cronograma_exemplo.xlsx`)
 
-- Estrutura similar ao orçamento
-- Colunas mensais identificadas por padrão de data no cabeçalho
-- O campo `dados_mensais` armazena percentuais/valores por coluna de período
+Segue estrutura semelhante à do orçamento, com colunas mensais identificadas por padrão de data no cabeçalho. O campo `dados_mensais` armazena os percentuais e valores previstos por período.
 
-### Exemplo de importação
+### Exemplo de importação via API
 
 ```bash
-# Via interface web (PROINFRA ou Engenheiro vinculado):
-# → Acesse a obra → Orçamento → Importar Planilha
-
-# Via API diretamente:
-curl -X POST "http://localhost/api/v1/obras/{id}/orcamento/importar/" \
+curl -X POST "http://localhost:6005/api/v1/obras/{id}/orcamento/importar/" \
   -H "Authorization: Bearer <token>" \
   -F "arquivo=@example-assets/Orcamento_exemplo.xlsx"
 ```
 
----
+## Backup, dump e migração
 
-## 🗃️ Backup, Dump e Migração (Local ↔ Remoto)
+### Rotina automática integrada
 
-### Como funciona a arquitetura de backup automático
+A rotina de backup opera dentro do Docker Compose por meio do Celery Beat, sem necessidade de `crontab` externo no servidor host.
 
-O sistema possui uma rotina de backup **100% integrada ao Docker Compose e ao Celery Beat** — **não requer `crontab` externo no servidor host**.
+Diariamente às 12h00 e às 21h00 (conforme `TIME_ZONE`), o Celery Beat aciona `apps.auditoria.tasks.executar_backup_remoto_agendado`, que executa `python manage.py backup_to_s3 --generate --skip-remote-if-unconfigured`:
 
-Diariamente às **12:00 e 21:00 (BRT / `America/Sao_Paulo`)**, o **Celery Beat** dispara a task `apps.auditoria.tasks.executar_backup_remoto_agendado`, que executa `python manage.py backup_to_s3 --generate --skip-remote-if-unconfigured`:
+1. Gera um arquivo compactado em `dumps/ddo_dump_YYYYMMDD_HHMMSS.tar.gz` contendo `database.sql` (gerado via `pg_dump --clean --if-exists --no-owner --no-privileges`), `s3_data/<bucket>/` (cópia do volume RustFS montado em `/rustfs_data:ro`, com alternativa pela API S3) e `manifest.json`.
+2. Remove arquivos locais `ddo_dump_*.tar.gz` mais antigos que `LOCAL_BACKUP_RETENTION_DAYS` (padrão de 7 dias).
+3. Envia o arquivo para `s3://<REMOTE_BACKUP_S3_BUCKET>/ddo_backups/` e aplica retenção de `REMOTE_BACKUP_RETENTION_DAYS` quando `REMOTE_BACKUP_ENABLED=True` e as credenciais S3 remotas estiverem definidas. Caso contrário, encerra sem erro preservando o backup local.
+4. Utiliza bloqueio em `/tmp/ddo_backup.lock` para impedir execuções simultâneas.
 
-1. **Geração atômica do pacote completo (`dumps/ddo_dump_YYYYMMDD_HHMMSS.tar.gz`):**
-   - `database.sql` — dump completo do PostgreSQL (`pg_dump --clean --if-exists --no-owner --no-privileges`)
-   - `s3_data/<bucket>/` — cópia íntegra dos arquivos e metadados do **RustFS** (volume montado em modo somente-leitura `/rustfs_data:ro`, com fallback automático via API S3)
-   - `manifest.json` — metadados do pacote (data UTC, banco, bucket, serviço de storage)
-2. **Retenção local automática:** remove de `dumps/` arquivos `ddo_dump_*.tar.gz` com idade superior a `LOCAL_BACKUP_RETENTION_DAYS` (padrão: `7` dias).
-3. **Envio S3 off-site condicional + retenção remota:**
-   - Se `REMOTE_BACKUP_ENABLED=True` **e** o bucket/endpoint/chaves S3 estiverem definidos no `.env`, o pacote é enviado para `s3://<REMOTE_BACKUP_S3_BUCKET>/ddo_backups/` e backups remotos com idade superior a `REMOTE_BACKUP_RETENTION_DAYS` (padrão: `7` dias) são expurgados automaticamente.
-   - Se `REMOTE_BACKUP_ENABLED=False` **ou** `REMOTE_BACKUP_S3_BUCKET` (ou credenciais/endpoint) não estiverem definidos no `.env`, o envio remoto é ignorado sem erro e **o backup local com retenção continua funcionando normalmente**.
-4. **Trava de concorrência (`flock`):** `/tmp/ddo_backup.lock` impede que duas rotinas de backup rodem simultaneamente.
-
----
-
-### Variáveis de Ambiente (`.env`)
-
-Defina as variáveis abaixo no `.env` na raiz do projeto (e reinicie os serviços backend/Celery com `make restart-be` após alterar):
+### Variáveis de backup no `.env`
 
 ```dotenv
-# ── Backup Local Automático (sempre ativo via Celery Beat às 12:00 e 21:00 BRT) ──
 LOCAL_BACKUP_RETENTION_DAYS=7
 
-# ── Backup Remoto Off-Site Opcional (Backblaze B2 / Cloudflare R2 / AWS S3) ──────
-# Se False ou se REMOTE_BACKUP_S3_BUCKET estiver vazio, mantém apenas o backup local:
-REMOTE_BACKUP_ENABLED=True
+REMOTE_BACKUP_ENABLED=False
 REMOTE_BACKUP_S3_ENDPOINT=https://s3.us-east-005.backblazeb2.com
 REMOTE_BACKUP_S3_REGION=us-east-005
-REMOTE_BACKUP_S3_BUCKET=seu-bucket-backup
-REMOTE_BACKUP_S3_ACCESS_KEY=sua_access_key_ou_keyID
-REMOTE_BACKUP_S3_SECRET_KEY=sua_secret_key_ou_applicationKey
+REMOTE_BACKUP_S3_BUCKET=nome-do-bucket-remoto
+REMOTE_BACKUP_S3_ACCESS_KEY=sua_access_key
+REMOTE_BACKUP_S3_SECRET_KEY=sua_secret_key
 REMOTE_BACKUP_RETENTION_DAYS=7
 ```
 
-#### Referência de Variáveis e Endpoints S3
+| Variável | Obrigatória | Descrição |
+|----------|-------------|-----------|
+| `LOCAL_BACKUP_RETENTION_DAYS` | Não | Dias de retenção dos pacotes locais em `dumps/` (padrão `7`) |
+| `REMOTE_BACKUP_ENABLED` | Não | `True` ativa envio remoto; `False` (padrão) mantém apenas cópia local |
+| `REMOTE_BACKUP_S3_ENDPOINT` | Para remoto | URL da API S3 do provedor |
+| `REMOTE_BACKUP_S3_REGION` | Para remoto | Região do bucket (`us-east-005` no Backblaze B2, `auto` no Cloudflare R2, `sa-east-1` na AWS) |
+| `REMOTE_BACKUP_S3_BUCKET` | Para remoto | Nome do bucket de destino |
+| `REMOTE_BACKUP_S3_ACCESS_KEY` | Para remoto | Chave de acesso (`keyID` no B2 ou Access Key ID no R2/AWS) |
+| `REMOTE_BACKUP_S3_SECRET_KEY` | Para remoto | Chave secreta (`applicationKey` no B2 ou Secret Access Key no R2/AWS) |
+| `REMOTE_BACKUP_RETENTION_DAYS` | Não | Dias de retenção no bucket remoto (padrão `7`) |
 
-| Variável | Obrigatória | Descrição / Formato |
-|----------|-------------|---------------------|
-| `LOCAL_BACKUP_RETENTION_DAYS` | Não | Dias de retenção dos `.tar.gz` locais em `dumps/` (padrão: `7`). |
-| `REMOTE_BACKUP_ENABLED` | Não | `True` habilita o upload automático para S3 remoto; `False` (padrão) mantém apenas o backup local. |
-| `REMOTE_BACKUP_S3_ENDPOINT` | Só p/ remoto | URL da API S3 do provedor (ver tabela de provedores abaixo). |
-| `REMOTE_BACKUP_S3_REGION` | Só p/ remoto | Região do bucket (ex.: `us-east-005` no Backblaze B2, `auto` no Cloudflare R2, `sa-east-1` na AWS). |
-| `REMOTE_BACKUP_S3_BUCKET` | Só p/ remoto | Nome exato do bucket remoto. Se vazio, o envio remoto é desativado automaticamente. |
-| `REMOTE_BACKUP_S3_ACCESS_KEY` | Só p/ remoto | Chave de acesso da API S3 (`keyID` no Backblaze B2 / Access Key ID no R2 e AWS). |
-| `REMOTE_BACKUP_S3_SECRET_KEY` | Só p/ remoto | Chave secreta da API S3 (`applicationKey` no Backblaze B2 / Secret Access Key no R2 e AWS). |
-| `REMOTE_BACKUP_RETENTION_DAYS` | Não | Dias de retenção no bucket remoto antes do expurgo automático (padrão: `7`). |
-
-#### Exemplos de Endpoint por Provedor
+### Endpoints por provedor S3
 
 | Provedor | `REMOTE_BACKUP_S3_ENDPOINT` | `REMOTE_BACKUP_S3_REGION` | Onde gerar credenciais |
 |----------|-----------------------------|---------------------------|------------------------|
-| **Backblaze B2** | `https://s3.<regiao>.backblazeb2.com` (ex.: `https://s3.us-east-005.backblazeb2.com`) | `<regiao>` (ex.: `us-east-005`) | Console B2 → *Application Keys* → *Add a New Application Key* (escopo no bucket, *Read and Write*) |
-| **Cloudflare R2** | `https://<account_id>.r2.cloudflarestorage.com` | `auto` | Dashboard Cloudflare → *R2* → *Manage R2 API Tokens* (*Object Read & Write* no bucket) |
-| **AWS S3** | `https://s3.<regiao>.amazonaws.com` | `<regiao>` (ex.: `sa-east-1`) | IAM → Usuário/Role com política de acesso ao bucket |
+| Backblaze B2 | `https://s3.<regiao>.backblazeb2.com` | `<regiao>` (ex.: `us-east-005`) | Console B2, Application Keys, escopo no bucket com leitura e escrita |
+| Cloudflare R2 | `https://<account_id>.r2.cloudflarestorage.com` | `auto` | Painel Cloudflare, R2, Manage R2 API Tokens com Object Read & Write |
+| AWS S3 | `https://s3.<regiao>.amazonaws.com` | `<regiao>` (ex.: `sa-east-1`) | IAM com política restrita ao bucket de destino |
 
-#### Permissões Mínimas da Chave S3
+A credencial remota exige as permissões `s3:PutObject`, `s3:GetObject`, `s3:ListBucket` e `s3:DeleteObject`, validadas pelo comando `make test-s3-remote`.
 
-A chave configurada precisa das 4 permissões abaixo no bucket de destino (validadas automaticamente por `make test-s3-remote`):
-
-- `s3:PutObject` (envio do `.tar.gz`)
-- `s3:GetObject` (validação de leitura)
-- `s3:ListBucket` (listagem para política de retenção)
-- `s3:DeleteObject` (expurgo de backups antigos)
+### Operação manual e restauração
 
 ```bash
-# Validar endpoint, credenciais e todas as 4 permissões acima:
-make test-s3-remote
-```
-
----
-
-### Operação Manual, Restauração e Verificação
-
-#### Exportação e Restauração Unificada
-
-```bash
-# 1. Gerar dump completo local via script de host (cria dumps/ddo_dump_YYYYMMDD_HHMMSS.tar.gz)
+# Gerar dump completo local
 make dump
 
-# 2. Gerar dump e enviar imediatamente para o bucket S3 remoto
+# Gerar dump local e enviar imediatamente ao S3 remoto
 make dump-remote
 
-# 3. Disparar manualmente a mesma rotina automática do Celery dentro do container backend
+# Executar a rotina agendada manualmente dentro do container
 docker compose exec backend python manage.py backup_to_s3 --generate --skip-remote-if-unconfigured
 
-# 4. Enviar um dump específico já existente para o S3 remoto
-docker compose exec backend python manage.py backup_to_s3 --file /app/dumps/ddo_dump_YYYYMMDD_HHMMSS.tar.gz --retention-days 7
-
-# 5. Restaurar dump completo (PostgreSQL + RustFS) no ambiente local ou remoto
+# Restaurar dump completo (PostgreSQL e RustFS)
 make import-dump ddo_dump_YYYYMMDD_HHMMSS.tar.gz
-# ou passando o caminho completo:
-make import-dump dumps/ddo_dump_YYYYMMDD_HHMMSS.tar.gz
-```
 
-#### Verificação e Monitoramento
-
-```bash
-# Acompanhar execuções agendadas nos logs do Celery / Celery Beat
+# Conferir logs de backup do Celery
 docker compose logs --tail=100 celery celery-beat | grep -i backup
 
-# Conferir dumps locais gerados em dumps/ e respectivos tamanhos
-ls -lh dumps/
-
-# Testar conectividade/permissões no bucket S3 remoto
+# Validar credenciais do bucket S3 remoto
 make test-s3-remote
 ```
 
-#### Backup Manual por Camada (Emergência)
+Em cenários de emergência por camada isolada:
 
 ```bash
-# PostgreSQL — exportar
+# Exportar somente PostgreSQL
 docker compose exec -T db pg_dump -U "$DB_USER" "$DB_NAME" > backup_$(date +%Y%m%d).sql
 
-# PostgreSQL — restaurar
+# Restaurar somente PostgreSQL
 cat backup_YYYYMMDD.sql | docker compose exec -T db psql -U "$DB_USER" "$DB_NAME"
 
-# Storage S3 Local (RustFS) — exportar volume
+# Exportar somente volume RustFS
 docker run --rm -v ddo-ufsm_s3_data:/data -v "$(pwd)/dumps:/backup" alpine tar czf /backup/s3_data_$(date +%Y%m%d).tar.gz -C /data .
 ```
 
----
-
-## ⚙️ Management Commands
+## Management commands
 
 ```bash
-# Criar usuário PROINFRA inicial
+# Criar ou atualizar o usuário administrador inicial
 docker compose exec backend python manage.py create_admin
 
-# Verificar configuração Django
+# Validar configuração Django
 docker compose exec backend python manage.py check
 
-# Listar tarefas Celery agendadas
-docker compose exec backend python manage.py celery_beat list
+# Executar backup completo sob demanda
+docker compose exec backend python manage.py backup_to_s3 --generate --skip-remote-if-unconfigured
 ```
 
----
+## Identidade visual padrão
 
-## 🎨 Identidade Visual
+A cor primária pode ser alterada pelo painel administrativo ou via `COR_PRIMARIA` no `.env`. Os demais tokens seguem a paleta padrão adotada pelo sistema:
 
-O sistema segue a identidade visual oficial da UFSM (extraída do CSS oficial em `ufsm.br`):
+| Token | Hex padrão | Aplicação |
+|-------|------------|-----------|
+| Primary | `#21376b` (customizável) | Barra superior, botões principais, cabeçalhos de e-mail e PDF |
+| Secondary | `#007abb` | Ações secundárias e destaques informativos |
+| Positive | `#198754` | Medições aprovadas e confirmações |
+| Negative | `#dc3545` | Erros, cancelamentos e alertas críticos |
+| Warning | `#ffc107` | Medições retornadas e avisos |
 
-| Token | Hex | Uso |
-|-------|-----|-----|
-| Primary — Azul Marinho | `#21376b` | Navbar, botões, destaques |
-| Secondary — Azul Info | `#007abb` | Links, informações |
-| Positive — Verde | `#198754` | Aprovado, sucesso |
-| Negative — Vermelho | `#dc3545` | Erro, cancelado |
-| Warning — Amarelo | `#ffc107` | Alerta, retornado |
+A tipografia utiliza a fonte [Rawline](https://rawline.netlify.app/) (licença SIL OFL 1.1).
 
-**Fonte:** [Rawline](https://rawline.netlify.app/) (fonte oficial da UFSM, SIL OFL 1.1)
+## Contribuição e crédito institucional
 
----
+Antes de propor alterações no código, consulte [`AGENTS.md`](./AGENTS.md) e [`PROJECT.md`](./PROJECT.md), execute `make test` e valide o ambiente com `./check.sh`.
 
-## 🤝 Contribuindo
-
-Este é um sistema interno da UFSM/PROINFRA. Para contribuir:
-
-1. Leia [`AGENTS.md`](./AGENTS.md) e [`PROJECT.md`](./PROJECT.md) antes de qualquer alteração
-2. Consulte [`TODOLIST.md`](./TODOLIST.md) para ver o que está pendente
-3. Execute `./check.sh` antes de qualquer commit
-4. Siga as convenções de código descritas no `AGENTS.md`
-
----
-
-## 📄 Licença
-
-Sistema de uso interno — Universidade Federal de Santa Maria / PROINFRA.  
-Todos os direitos reservados.
-
----
-
-<div align="center">
-  <sub>Desenvolvido para a Pró-Reitoria de Infraestrutura (PROINFRA) — UFSM • Santa Maria, RS</sub>
-</div>
+Sistema desenvolvido originalmente pela [Pró-Reitoria de Infraestrutura (PROINFRA) da Universidade Federal de Santa Maria (UFSM)](https://www.ufsm.br/pro-reitorias/proinfra).

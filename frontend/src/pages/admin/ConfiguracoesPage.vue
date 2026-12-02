@@ -4,7 +4,7 @@
       <div>
         <h1 class="text-h5 text-weight-bold text-primary q-ma-none">Configurações do Sistema</h1>
         <div class="text-caption text-grey-7">
-          Gestão de notificações por e-mail, limiares de alerta e parâmetros gerais (Exclusivo PROINFRA)
+          Identidade institucional, notificações por e-mail, limiares de alerta e parâmetros gerais (Exclusivo {{ identidadeStore.orgao_sigla || 'Administração' }})
         </div>
       </div>
       <q-btn
@@ -24,8 +24,171 @@
     </div>
 
     <div v-else class="row q-col-gutter-lg">
-      <!-- Coluna Esquerda: Notificações e Limiares -->
+      <!-- Coluna Esquerda: Identidade Visual, Notificações e Limiares -->
       <div class="col-12 col-md-7">
+        <!-- Identidade Visual da Instituição -->
+        <q-card class="card-rounded shadow-1 q-mb-lg">
+          <q-card-section>
+            <div class="text-subtitle1 text-weight-bold text-primary row items-center q-gutter-sm">
+              <q-icon name="account_balance" size="22px" />
+              <span>Identidade Visual e Institucional</span>
+            </div>
+            <div class="text-caption text-grey-6">
+              Personalize nome, sigla, cor primária e logo exibidos no sistema, portal público, e-mails e relatórios PDF
+            </div>
+          </q-card-section>
+          <q-separator />
+          <q-card-section class="q-gutter-md">
+            <!-- Logo da Instituição -->
+            <div class="row items-center q-col-gutter-md bg-grey-1 q-pa-md card-rounded">
+              <div class="col-auto">
+                <div
+                  class="bg-white flex flex-center card-rounded"
+                  style="width: 92px; height: 92px; border: 1px solid #d0d7de; padding: 6px;"
+                >
+                  <img
+                    v-if="logoPreviewAtual"
+                    :src="logoPreviewAtual"
+                    alt="Logo da Instituição"
+                    style="max-width: 100%; max-height: 100%; object-fit: contain;"
+                  />
+                  <q-icon v-else name="account_balance" size="42px" color="grey-5" />
+                </div>
+              </div>
+              <div class="col">
+                <q-file
+                  v-model="logoArquivo"
+                  outlined
+                  dense
+                  accept=".png,.jpg,.jpeg,.webp,.gif,.svg,image/*"
+                  label="Logo / Brasão da Instituição (PNG, JPG, SVG)"
+                  hint="Exibida no cabeçalho, tela de login, portal público e cabeçalho dos relatórios PDF"
+                  @update:model-value="onSelecionarLogo"
+                >
+                  <template v-slot:prepend><q-icon name="image" /></template>
+                </q-file>
+                <div class="q-mt-xs" v-if="logoPreviewAtual">
+                  <q-btn
+                    flat
+                    dense
+                    size="sm"
+                    color="negative"
+                    icon="delete"
+                    label="Remover logo atual"
+                    no-caps
+                    @click="removerLogoAtual"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div class="row q-col-gutter-md">
+              <div class="col-12 col-sm-8">
+                <q-input
+                  v-model="form.instituicao_nome"
+                  outlined
+                  dense
+                  label="Nome da Instituição"
+                  placeholder="Ex: Universidade Federal de Santa Maria"
+                >
+                  <template v-slot:prepend><q-icon name="school" /></template>
+                </q-input>
+              </div>
+              <div class="col-12 col-sm-4">
+                <q-input
+                  v-model="form.instituicao_sigla"
+                  outlined
+                  dense
+                  label="Sigla da Instituição"
+                  placeholder="Ex: UFSM"
+                />
+              </div>
+            </div>
+
+            <div class="row q-col-gutter-md">
+              <div class="col-12 col-sm-8">
+                <q-input
+                  v-model="form.orgao_nome"
+                  outlined
+                  dense
+                  label="Nome do Órgão / Pró-Reitoria"
+                  placeholder="Ex: Pró-Reitoria de Infraestrutura"
+                >
+                  <template v-slot:prepend><q-icon name="domain" /></template>
+                </q-input>
+              </div>
+              <div class="col-12 col-sm-4">
+                <q-input
+                  v-model="form.orgao_sigla"
+                  outlined
+                  dense
+                  label="Sigla do Órgão"
+                  placeholder="Ex: PROINFRA"
+                />
+              </div>
+            </div>
+
+            <div class="row q-col-gutter-md">
+              <div class="col-12 col-sm-6">
+                <q-input
+                  v-model="form.setor_nome"
+                  outlined
+                  dense
+                  label="Setor / Coordenação (opcional)"
+                  placeholder="Ex: Coordenação de Obras"
+                  hint="Usado em assinaturas de e-mails automáticos"
+                />
+              </div>
+              <div class="col-12 col-sm-6">
+                <q-input
+                  v-model="form.campus_padrao"
+                  outlined
+                  dense
+                  label="Localização / Campus Padrão (opcional)"
+                  placeholder="Ex: Campus Sede"
+                  hint="Fallback quando uma obra não tiver endereço"
+                />
+              </div>
+            </div>
+
+            <div class="row items-center q-col-gutter-md">
+              <div class="col-12 col-sm-6">
+                <q-input
+                  v-model="form.cor_primaria"
+                  outlined
+                  dense
+                  label="Cor Primária do Tema (Hex)"
+                  placeholder="#21376b"
+                  hint="Aplicada na barra superior, botões, e-mails e PDFs"
+                >
+                  <template v-slot:prepend>
+                    <div
+                      class="rounded-borders cursor-pointer"
+                      :style="{
+                        width: '22px',
+                        height: '22px',
+                        backgroundColor: form.cor_primaria || '#21376b',
+                        border: '1px solid #ccc'
+                      }"
+                    >
+                      <q-popup-proxy cover transition-show="scale" transition-hide="scale">
+                        <q-color v-model="form.cor_primaria" no-header-tabs default-view="palette" />
+                      </q-popup-proxy>
+                    </div>
+                  </template>
+                  <template v-slot:append>
+                    <q-icon name="colorize" class="cursor-pointer">
+                      <q-popup-proxy cover transition-show="scale" transition-hide="scale">
+                        <q-color v-model="form.cor_primaria" />
+                      </q-popup-proxy>
+                    </q-icon>
+                  </template>
+                </q-input>
+              </div>
+            </div>
+          </q-card-section>
+        </q-card>
+
         <q-card class="card-rounded shadow-1 q-mb-lg">
           <q-card-section>
             <div class="text-subtitle1 text-weight-bold text-primary row items-center q-gutter-sm">
@@ -115,8 +278,8 @@
               type="email"
               outlined
               dense
-              label="E-mail Remetente (COPA / PROINFRA)"
-              hint="Endereço institucional que assina as mensagens enviadas"
+              label="E-mail Remetente Institucional"
+              hint="Endereço institucional que assina as mensagens enviadas (opcional)"
             >
               <template v-slot:prepend><q-icon name="alternate_email" /></template>
             </q-input>
@@ -290,7 +453,7 @@
               outlined
               dense
               label="E-mail de destino para teste *"
-              placeholder="seuemail@ufsm.br"
+              placeholder="seuemail@instituicao.gov.br"
             >
               <template v-slot:prepend><q-icon name="mail" /></template>
             </q-input>
@@ -327,23 +490,23 @@
           <q-card-section>
             <div class="text-subtitle1 text-weight-bold row items-center q-gutter-sm">
               <q-icon name="info" size="24px" />
-              <span>Instruções do Servidor SMTP UFSM</span>
+              <span>Instruções do Servidor SMTP</span>
             </div>
           </q-card-section>
           <q-card-section class="q-pt-none text-body2" style="color: #1a2c56; line-height: 1.6;">
             <p>
-              O e-mail institucional da UFSM (ex: <code>copaproinfra@ufsm.br</code>) opera sob o <strong>Google Workspace (Gmail)</strong>. O envio SMTP utiliza autenticação via <strong>Senha de App</strong> no arquivo <strong><code>.env</code></strong>:
+              Para ativar disparos reais de e-mail, configure as credenciais SMTP da sua instituição (ex.: <strong>Google Workspace / Gmail</strong>, Microsoft 365 ou servidor SMTP próprio) no arquivo <strong><code>.env</code></strong>:
             </p>
             <div class="bg-white q-pa-sm card-rounded text-caption text-dark" style="font-family: monospace; border: 1px solid #c5d5ea;">
               EMAIL_HOST=smtp.gmail.com<br>
               EMAIL_PORT=587<br>
               EMAIL_USE_TLS=True<br>
-              EMAIL_HOST_USER=copaproinfra@ufsm.br<br>
-              EMAIL_HOST_PASSWORD=sua_senha_de_app_google<br>
-              DEFAULT_FROM_EMAIL=COPA PROINFRA &lt;copaproinfra@ufsm.br&gt;
+              EMAIL_HOST_USER=obras@instituicao.gov.br<br>
+              EMAIL_HOST_PASSWORD=sua_senha_de_app<br>
+              DEFAULT_FROM_EMAIL=Diário de Obras &lt;obras@instituicao.gov.br&gt;
             </div>
             <p class="q-mt-md text-caption">
-              <strong>Como gerar a Senha de App:</strong> Com a verificação em duas etapas ativada na Conta Google institucional, acesse <a href="https://myaccount.google.com/apppasswords" target="_blank" class="text-primary text-weight-bold">myaccount.google.com/apppasswords</a>, crie uma senha para o aplicativo "DDO PROINFRA" e cole o código de 16 letras no campo <code>EMAIL_HOST_PASSWORD</code> do <code>.env</code>.
+              <strong>Google Workspace / Gmail:</strong> com a verificação em duas etapas ativada na conta institucional, acesse <a href="https://myaccount.google.com/apppasswords" target="_blank" class="text-primary text-weight-bold">myaccount.google.com/apppasswords</a>, gere uma Senha de App e preencha <code>EMAIL_HOST_PASSWORD</code> no <code>.env</code>. Sem senha configurada, o sistema opera normalmente apenas com notificações in-app.
             </p>
           </q-card-section>
         </q-card>
@@ -353,17 +516,24 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { useQuasar } from 'quasar'
 import apiService from 'src/services/api'
+import { useIdentidadeStore } from 'src/stores/identidade'
 
 const $q = useQuasar()
+const identidadeStore = useIdentidadeStore()
 const loading = ref(false)
 const salvando = ref(false)
 const emailTeste = ref('')
 const testandoEmail = ref(false)
 const resultadoTesteEmail = ref(null)
 const novaRespostaRapida = ref('')
+const logoArquivo = ref(null)
+const logoPreviewUrl = ref('')
+const logoUrlAtual = ref('')
+const removerLogoFlag = ref(false)
+
 const diagnosticoSmtp = reactive({
   loaded: false,
   email_backend: '',
@@ -371,13 +541,47 @@ const diagnosticoSmtp = reactive({
 })
 
 const form = reactive({
+  instituicao_nome: '',
+  instituicao_sigla: '',
+  orgao_nome: '',
+  orgao_sigla: 'PROINFRA',
+  setor_nome: '',
+  campus_padrao: '',
+  cor_primaria: '#21376b',
   email_notificacoes_ativas: true,
   email_cadastro_empresa_ativo: true,
   email_alerta_diarios_ativo: true,
   limiar_alerta_padrao_dias: 5,
-  copa_email_remetente: 'copaproinfra@ufsm.br',
+  copa_email_remetente: '',
   respostas_rapidas_diario: ['De Acordo'],
 })
+
+const logoPreviewAtual = computed(() => {
+  if (removerLogoFlag.value) return ''
+  if (logoPreviewUrl.value) return logoPreviewUrl.value
+  return logoUrlAtual.value || ''
+})
+
+function onSelecionarLogo(file) {
+  if (logoPreviewUrl.value) {
+    URL.revokeObjectURL(logoPreviewUrl.value)
+    logoPreviewUrl.value = ''
+  }
+  if (file) {
+    removerLogoFlag.value = false
+    logoPreviewUrl.value = URL.createObjectURL(file)
+  }
+}
+
+function removerLogoAtual() {
+  logoArquivo.value = null
+  if (logoPreviewUrl.value) {
+    URL.revokeObjectURL(logoPreviewUrl.value)
+    logoPreviewUrl.value = ''
+  }
+  logoUrlAtual.value = ''
+  removerLogoFlag.value = true
+}
 
 function adicionarRespostaRapida() {
   const texto = novaRespostaRapida.value.trim()
@@ -419,6 +623,8 @@ async function carregarConfiguracoes() {
     form.respostas_rapidas_diario = Array.isArray(res.data.respostas_rapidas_diario)
       ? [...res.data.respostas_rapidas_diario]
       : ['De Acordo']
+    logoUrlAtual.value = res.data.logo_url || ''
+    removerLogoFlag.value = false
     diagnosticoSmtp.email_backend = res.data.email_backend || ''
     diagnosticoSmtp.smtp_senha_configurada = !!res.data.smtp_senha_configurada
     diagnosticoSmtp.loaded = true
@@ -456,21 +662,68 @@ async function enviarEmailTeste() {
 async function salvarConfiguracoes() {
   salvando.value = true
   try {
-    const res = await apiService.updateConfiguracoes({
-      email_notificacoes_ativas: form.email_notificacoes_ativas,
-      email_cadastro_empresa_ativo: form.email_cadastro_empresa_ativo,
-      email_alerta_diarios_ativo: form.email_alerta_diarios_ativo,
-      limiar_alerta_padrao_dias: form.limiar_alerta_padrao_dias,
-      copa_email_remetente: form.copa_email_remetente,
-      respostas_rapidas_diario: form.respostas_rapidas_diario,
-    })
+    let payload
+    if (logoArquivo.value || removerLogoFlag.value) {
+      payload = new FormData()
+      payload.append('instituicao_nome', form.instituicao_nome || '')
+      payload.append('instituicao_sigla', form.instituicao_sigla || '')
+      payload.append('orgao_nome', form.orgao_nome || '')
+      payload.append('orgao_sigla', form.orgao_sigla || '')
+      payload.append('setor_nome', form.setor_nome || '')
+      payload.append('campus_padrao', form.campus_padrao || '')
+      payload.append('cor_primaria', form.cor_primaria || '#21376b')
+      payload.append('email_notificacoes_ativas', String(!!form.email_notificacoes_ativas))
+      payload.append('email_cadastro_empresa_ativo', String(!!form.email_cadastro_empresa_ativo))
+      payload.append('email_alerta_diarios_ativo', String(!!form.email_alerta_diarios_ativo))
+      payload.append('limiar_alerta_padrao_dias', String(form.limiar_alerta_padrao_dias || 5))
+      payload.append('copa_email_remetente', form.copa_email_remetente || '')
+      payload.append('respostas_rapidas_diario', JSON.stringify(form.respostas_rapidas_diario))
+      if (removerLogoFlag.value) {
+        payload.append('remover_logo', 'true')
+      } else if (logoArquivo.value) {
+        payload.append('logo', logoArquivo.value)
+      }
+    } else {
+      payload = {
+        instituicao_nome: form.instituicao_nome,
+        instituicao_sigla: form.instituicao_sigla,
+        orgao_nome: form.orgao_nome,
+        orgao_sigla: form.orgao_sigla,
+        setor_nome: form.setor_nome,
+        campus_padrao: form.campus_padrao,
+        cor_primaria: form.cor_primaria,
+        email_notificacoes_ativas: form.email_notificacoes_ativas,
+        email_cadastro_empresa_ativo: form.email_cadastro_empresa_ativo,
+        email_alerta_diarios_ativo: form.email_alerta_diarios_ativo,
+        limiar_alerta_padrao_dias: form.limiar_alerta_padrao_dias,
+        copa_email_remetente: form.copa_email_remetente,
+        respostas_rapidas_diario: form.respostas_rapidas_diario,
+      }
+    }
+
+    const res = await apiService.updateConfiguracoes(payload)
     Object.assign(form, res.data)
     form.respostas_rapidas_diario = Array.isArray(res.data.respostas_rapidas_diario)
       ? [...res.data.respostas_rapidas_diario]
       : ['De Acordo']
+    logoUrlAtual.value = res.data.logo_url || ''
+    logoArquivo.value = null
+    removerLogoFlag.value = false
+    if (logoPreviewUrl.value) {
+      URL.revokeObjectURL(logoPreviewUrl.value)
+      logoPreviewUrl.value = ''
+    }
+    identidadeStore.atualizarDados(res.data)
     $q.notify({ type: 'positive', message: 'Configurações atualizadas com sucesso!' })
   } catch (e) {
-    $q.notify({ type: 'negative', message: 'Erro ao salvar configurações.' })
+    const errData = e.response?.data
+    const msg =
+      errData?.cor_primaria?.[0] ||
+      errData?.logo?.[0] ||
+      errData?.copa_email_remetente?.[0] ||
+      errData?.detail ||
+      'Erro ao salvar configurações.'
+    $q.notify({ type: 'negative', message: msg })
   } finally {
     salvando.value = false
   }

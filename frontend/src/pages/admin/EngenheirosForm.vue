@@ -51,11 +51,11 @@
 
               <q-input
                 v-model="form.siape"
-                label="Matrícula SIAPE (login) *"
+                label="Matrícula (login) *"
                 outlined
                 dense
                 lazy-rules
-                :rules="[val => !!val || 'Informe o número do SIAPE']"
+                :rules="[val => !!val || 'Informe a matrícula']"
                 placeholder="Ex: 1234567"
               >
                 <template v-slot:prepend><q-icon name="badge" /></template>
@@ -69,7 +69,7 @@
                 dense
                 lazy-rules
                 :rules="[val => !val || /.+@.+\..+/.test(val) || 'Informe um e-mail válido']"
-                placeholder="exemplo@ufsm.br"
+                placeholder="exemplo@instituicao.gov.br"
               >
                 <template v-slot:prepend><q-icon name="email" /></template>
               </q-input>
@@ -180,7 +180,7 @@ async function salvarEngenheiro() {
     if (errData) {
       if (typeof errData === 'string') msg = errData
       else if (errData.detail) msg = errData.detail
-      else if (errData.siape) msg = `SIAPE: ${errData.siape[0]}`
+      else if (errData.siape) msg = `Matrícula: ${errData.siape[0]}`
       else if (errData.email) msg = `E-mail: ${errData.email[0]}`
     }
     $q.notify({ type: 'negative', message: msg })

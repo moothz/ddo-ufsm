@@ -3,7 +3,7 @@
     <div class="row justify-between items-center q-mb-lg">
       <div>
         <h1 class="text-h5 text-weight-bold text-primary q-ma-none">Fiscais</h1>
-        <div class="text-caption text-grey-7">Gestão de profissionais fiscais da PROINFRA</div>
+        <div class="text-caption text-grey-7">Gestão de profissionais fiscais ({{ identidadeStore.orgao_sigla || 'Administração' }})</div>
       </div>
       <q-btn
         color="primary"
@@ -24,7 +24,7 @@
               v-model="filtroTexto"
               dense
               outlined
-              placeholder="Buscar por nome, cargo, SIAPE ou e-mail..."
+              placeholder="Buscar por nome, cargo, matrícula ou e-mail..."
               clearable
             >
               <template v-slot:prepend><q-icon name="search" /></template>
@@ -112,6 +112,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from 'src/stores/auth'
+import { useIdentidadeStore } from 'src/stores/identidade'
 import apiService from 'src/services/api'
 import { useQuasar } from 'quasar'
 
@@ -119,6 +120,7 @@ const $q = useQuasar()
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
+const identidadeStore = useIdentidadeStore()
 
 const loading = ref(false)
 const acessandoId = ref(null)
@@ -134,7 +136,7 @@ const exibirAcesso = computed(() => {
 const columns = [
   { name: 'nome', label: 'Nome Completo', field: 'nome', align: 'left', sortable: true },
   { name: 'cargo', label: 'Cargo / Função', field: row => row.cargo || '-', align: 'left', sortable: true },
-  { name: 'siape', label: 'Matrícula SIAPE', field: 'siape', align: 'left', sortable: true },
+  { name: 'siape', label: 'Matrícula', field: 'siape', align: 'left', sortable: true },
   { name: 'email', label: 'E-mail', field: 'email', align: 'left', sortable: true },
   { name: 'ativo', label: 'Status', field: 'ativo', align: 'center', sortable: true },
   { name: 'acoes', label: 'Ações', align: 'center' },
@@ -179,7 +181,7 @@ async function toggleAtivo(eng) {
 function confirmarExclusao(eng) {
   $q.dialog({
     title: 'Excluir Fiscal',
-    message: `Tem certeza que deseja excluir o cadastro do profissional ${eng.nome} (SIAPE: ${eng.siape})?`,
+    message: `Tem certeza que deseja excluir o cadastro do profissional ${eng.nome} (Matrícula: ${eng.siape})?`,
     cancel: { label: 'Cancelar', flat: true },
     ok: { label: 'Excluir', color: 'negative' },
     persistent: true,
@@ -204,7 +206,7 @@ async function acessarComoEngenheiro(eng) {
     authStore.setImpersonation(res.data)
     $q.notify({
       type: 'positive',
-      message: `Acesso realizado como ${eng.nome} (SIAPE: ${eng.siape}). Redirecionando...`,
+      message: `Acesso realizado como ${eng.nome} (Matrícula: ${eng.siape}). Redirecionando...`,
     })
     router.push('/engenheiro/obras')
   } catch (e) {

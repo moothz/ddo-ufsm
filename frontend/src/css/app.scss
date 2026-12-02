@@ -39,23 +39,33 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-// UFSM Links
+// Links
 a {
-  color: #204c90;
+  color: var(--q-primary, #21376b);
   text-decoration: none;
   &:hover {
-    color: #1a3d73;
+    color: var(--q-primary, #1a3d73);
     text-decoration: underline;
   }
 }
 
-// UFSM Custom Utility Classes
+.footer-credit-link {
+  color: inherit !important;
+  text-decoration: none !important;
+  &:hover {
+    color: inherit !important;
+    text-decoration: none !important;
+    opacity: 0.95;
+  }
+}
+
+// Institutional Utility Classes
 .bg-ufsm-primary {
-  background-color: #21376b !important;
+  background-color: var(--q-primary, #21376b) !important;
 }
 
 .text-ufsm-primary {
-  color: #21376b !important;
+  color: var(--q-primary, #21376b) !important;
 }
 
 .bg-ufsm-secondary {

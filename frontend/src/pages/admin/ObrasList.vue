@@ -3,7 +3,7 @@
     <div class="row justify-between items-center q-mb-lg">
       <div>
         <h1 class="text-h5 text-weight-bold text-primary q-ma-none">Gestão de Obras</h1>
-        <div class="text-caption text-grey-7">Cadastro, fiscalização e vinculação de obras da UFSM</div>
+        <div class="text-caption text-grey-7">Cadastro, fiscalização e vinculação de obras{{ identidadeStore.instituicao_sigla ? ` (${identidadeStore.instituicao_sigla})` : '' }}</div>
       </div>
       <q-btn
         color="primary"
@@ -146,8 +146,10 @@
 import { ref, computed, onMounted } from 'vue'
 import apiService from 'src/services/api'
 import { useQuasar } from 'quasar'
+import { useIdentidadeStore } from 'src/stores/identidade'
 
 const $q = useQuasar()
+const identidadeStore = useIdentidadeStore()
 const loading = ref(false)
 const obras = ref([])
 const filtroTexto = ref('')

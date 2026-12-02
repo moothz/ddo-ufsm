@@ -73,13 +73,38 @@ def obter_imagem_base64(file_field):
             pass
 
 
+def obter_logo_instituicao_base64(config=None):
+    """
+    Retorna a logo da instituição em data URI base64:
+    1. Se houver logo cadastrada em ConfiguracaoSistema, usa essa imagem do S3.
+    2. Caso contrário, se a sigla for UFSM, usa o brasão padrão em assets/ufsm_brasao.png.
+    3. Para outras instituições sem logo enviada, retorna vazio (template exibe monograma com sigla).
+    """
+    if config is not None and getattr(config, 'logo', None):
+        data_uri = obter_imagem_base64(config.logo)
+        if data_uri:
+            return data_uri
+    sigla = (getattr(config, 'instituicao_sigla', '') or '').strip().upper() if config is not None else 'UFSM'
+    if sigla == 'UFSM':
+        return obter_brasao_ufsm_base64()
+    return ''
+
+
 def gerar_pdf(template_name, contexto, filename, request=None, download=False):
     """
     Renderiza um template Django com contexto e retorna uma HttpResponse contendo
     o arquivo PDF gerado pelo WeasyPrint.
     """
+    from apps.notificacoes.models import ConfiguracaoSistema
+
+    config = ConfiguracaoSistema.get_solo()
+    identidade = config.get_identidade_dict(request=request)
+    logo_instituicao_base64 = obter_logo_instituicao_base64(config)
+
     contexto_com_logo = {
-        'logo_ufsm_base64': obter_brasao_ufsm_base64(),
+        'identidade': identidade,
+        'logo_instituicao_base64': logo_instituicao_base64,
+        'logo_ufsm_base64': logo_instituicao_base64,
         **contexto,
     }
     html_string = render_to_string(template_name, contexto_com_logo, request=request)

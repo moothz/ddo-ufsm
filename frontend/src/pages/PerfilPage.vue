@@ -51,7 +51,7 @@
             <q-input
               v-if="authStore.user?.siape"
               :model-value="authStore.user.siape"
-              label="Matrícula SIAPE"
+              label="Matrícula"
               outlined
               dense
               readonly
@@ -349,10 +349,12 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useAuthStore } from 'src/stores/auth'
+import { useIdentidadeStore } from 'src/stores/identidade'
 import { useQuasar } from 'quasar'
 
 const $q = useQuasar()
 const authStore = useAuthStore()
+const identidadeStore = useIdentidadeStore()
 const saving = ref(false)
 const logoArquivo = ref(null)
 const logoPreviewUrl = ref('')
@@ -424,7 +426,7 @@ function removerEmailAdicional(idx) {
 }
 
 const tipoLabel = computed(() => {
-  if (authStore.isProinfra) return 'PROINFRA (Administrador)'
+  if (authStore.isProinfra) return `${identidadeStore.orgao_sigla || 'Administração'} (Administrador)`
   if (authStore.isEngenheiro) return 'Engenheiro Fiscal'
   if (authStore.isEmpresa) return 'Empresa Contratada'
   return 'Usuário'

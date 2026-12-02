@@ -2,7 +2,7 @@
 
 {% block title %}{{ titulo_planilha|default:"Orçamento Físico-Financeiro Acumulado" }} — Obra {{ obra.id_obra }}{% endblock %}
 
-{% block doc_title %}{{ titulo_planilha|default:"Orçamento Físico-Financeiro Consolidado" }} — PROINFRA{% endblock %}
+{% block doc_title %}{{ titulo_planilha|default:"Orçamento Físico-Financeiro Consolidado" }} — {{ identidade.orgao_sigla|default:"PROINFRA" }}{% endblock %}
 
 {% block extra_style %}
 <style>
@@ -74,7 +74,7 @@
       {% endif %}
     </tbody>
     <tfoot>
-      <tr style="background-color: #21376b; color: #ffffff; font-weight: bold; font-size: 9pt;">
+      <tr style="background-color: {{ identidade.cor_primaria|default:'#21376b' }}; color: #ffffff; font-weight: bold; font-size: 9pt;">
         <td colspan="5" class="text-right">Totais Gerais Consolidados:</td>
         <td class="text-right">R$ {{ total_contratado|floatformat:2 }}</td>
         <td></td>
@@ -97,8 +97,8 @@
         <td style="width: 10%;"></td>
         <td style="width: 45%;">
           __________________________________________________<br>
-          <strong>Engenheiro Fiscal da UFSM</strong><br>
-          PROINFRA / UFSM
+          <strong>Engenheiro Fiscal {% if identidade.instituicao_sigla %}({{ identidade.instituicao_sigla }}){% else %}Responsável{% endif %}</strong><br>
+          {{ identidade.orgao_barra_instituicao|default:"PROINFRA" }}
         </td>
       </tr>
     </table>

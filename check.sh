@@ -15,13 +15,13 @@ ok()   { echo -e "${GREEN}[OK]${RESET} $1"; }
 warn() { echo -e "${YELLOW}[WARN]${RESET} $1"; WARNS=$((WARNS+1)); }
 fail() { echo -e "${RED}[FAIL]${RESET} $1"; ERRORS=$((ERRORS+1)); }
 
-echo -e "${BOLD}=== Verificação pré-deploy DDO-UFSM ===${RESET}\n"
+echo -e "${BOLD}=== Verificação pré-deploy DDO ===${RESET}\n"
 
 # 1. .env existe?
 if [ -f .env ]; then
   ok ".env encontrado"
 else
-  fail ".env não encontrado — copie .env.example e configure"
+  fail ".env não encontrado — rode 'make setup' ou copie .env.example e configure"
 fi
 
 # 2. Sintaxe Python (rápida, sem containers)

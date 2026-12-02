@@ -77,7 +77,7 @@
       <q-icon name="assignment_turned_in" size="64px" color="grey-4" />
       <div class="text-h6 text-grey-6 q-mt-md">Nenhuma vistoria técnica registrada nesta obra</div>
       <div class="text-caption text-grey-5">
-        As vistorias realizadas pela fiscalização da PROINFRA serão listadas aqui.
+        As vistorias realizadas pela fiscalização técnica serão listadas aqui.
       </div>
     </div>
 
@@ -146,10 +146,10 @@
               <div class="row items-center q-gutter-xs q-ml-sm">
                 <q-icon name="engineering" size="20px" color="primary" />
                 <span class="text-subtitle2 text-weight-bold text-grey-9">
-                  {{ vistoria.engenheiro_nome || 'Fiscal PROINFRA' }}
+                  {{ vistoria.engenheiro_nome || 'Fiscal Responsável' }}
                 </span>
                 <span class="text-caption text-grey-6" v-if="vistoria.engenheiro_siape">
-                  (SIAPE: {{ vistoria.engenheiro_siape }})
+                  (Matrícula: {{ vistoria.engenheiro_siape }})
                 </span>
               </div>
             </div>
@@ -266,7 +266,7 @@
                   <div class="row items-center q-gutter-xs">
                     <q-icon name="check_circle" size="16px" color="positive" />
                     <span class="text-subtitle2 text-weight-bold text-grey-9">{{ par.engenheiro_nome }}</span>
-                    <span class="text-caption text-grey-6">({{ par.engenheiro_cargo || 'Fiscal' }} - SIAPE: {{ par.engenheiro_siape }})</span>
+                    <span class="text-caption text-grey-6">({{ par.engenheiro_cargo || 'Fiscal' }} - Matrícula: {{ par.engenheiro_siape }})</span>
                   </div>
                   <div class="text-caption text-grey-5">{{ formatDataHora(par.criado_em) }}</div>
                 </div>

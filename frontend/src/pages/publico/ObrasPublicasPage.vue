@@ -6,7 +6,7 @@
         <div>
           <h1 class="text-h5 text-weight-bold text-primary q-ma-none">Portal de Transparência de Obras</h1>
           <div class="text-caption text-grey-7">
-            Acompanhamento público, físico e fiscal das obras da Universidade Federal de Santa Maria
+            Acompanhamento público, físico e fiscal das obras{{ identidadeStore.instituicao_nome ? ` — ${identidadeStore.instituicao_nome}` : '' }}
           </div>
         </div>
         <q-btn
@@ -96,7 +96,7 @@
             <template v-slot:error>
               <div class="card-media-placeholder full-width full-height column justify-between q-pa-md bg-primary text-white">
                 <div class="row justify-between items-center full-width">
-                  <span class="text-caption text-weight-bold text-blue-2">DDO UFSM</span>
+                  <span class="text-caption text-weight-bold text-blue-2">{{ identidadeStore.siglaSistema }}</span>
                   <q-chip :color="getStatusColor(obra.status)" text-color="white" dense size="sm" class="text-weight-bold">
                     {{ obra.status_display || obra.status }}
                   </q-chip>
@@ -111,7 +111,7 @@
                   </div>
                 </div>
                 <div class="text-caption text-blue-3 text-center text-weight-medium" style="font-size: 10px;">
-                  UFSM · PROINFRA
+                  {{ identidadeStore.siglaPontoOrgao }}
                 </div>
               </div>
             </template>
@@ -123,7 +123,7 @@
             class="card-media-placeholder column justify-between q-pa-md text-white"
           >
             <div class="row justify-between items-center full-width">
-              <span class="text-caption text-weight-bold text-blue-2">DDO UFSM</span>
+              <span class="text-caption text-weight-bold text-blue-2">{{ identidadeStore.siglaSistema }}</span>
               <q-chip :color="getStatusColor(obra.status)" text-color="white" dense size="sm" class="text-weight-bold">
                 {{ obra.status_display || obra.status }}
               </q-chip>
@@ -138,7 +138,7 @@
               </div>
             </div>
             <div class="text-caption text-blue-3 text-center text-weight-medium" style="font-size: 10px;">
-              UFSM · PROINFRA
+              {{ identidadeStore.siglaPontoOrgao }}
             </div>
           </div>
 
@@ -168,7 +168,7 @@
             <!-- Endereço com Truncate Seguro e Sem Estouro -->
             <div class="text-caption text-grey-6 row items-center no-wrap q-mt-auto" style="width: 100%; min-width: 0;">
               <q-icon name="place" size="14px" color="primary" class="q-mr-xs flex-shrink-0" />
-              <span class="ellipsis col" style="min-width: 0;">{{ obra.endereco || 'Campus UFSM' }}</span>
+              <span class="ellipsis col" style="min-width: 0;">{{ obra.endereco || identidadeStore.campus_padrao || 'Local não informado' }}</span>
               <q-tooltip v-if="obra.endereco">{{ obra.endereco }}</q-tooltip>
             </div>
           </q-card-section>
@@ -203,8 +203,10 @@
 import { ref, onMounted } from 'vue'
 import apiService from 'src/services/api'
 import { useQuasar } from 'quasar'
+import { useIdentidadeStore } from 'src/stores/identidade'
 
 const $q = useQuasar()
+const identidadeStore = useIdentidadeStore()
 const searchQuery = ref('')
 const filtroStatus = ref('Todos')
 const obras = ref([])
@@ -257,7 +259,7 @@ onMounted(() => {
 .card-media-placeholder {
   width: 100%;
   aspect-ratio: 16 / 9;
-  background: linear-gradient(145deg, #1d315f 0%, #21376b 60%, #16254a 100%);
+  background: linear-gradient(145deg, var(--q-primary, #21376b) 0%, color-mix(in srgb, var(--q-primary, #21376b) 80%, #000000) 100%);
   position: relative;
   overflow: hidden;
 }

@@ -34,7 +34,7 @@
               <q-icon name="lock" size="22px" />
               <div>
                 <div class="text-subtitle1 text-weight-bold">Somente Fiscais</div>
-                <div class="text-caption text-blue-2">Canal interno exclusivo da fiscalização e PROINFRA</div>
+                <div class="text-caption text-blue-2">Canal interno exclusivo da fiscalização e administração</div>
               </div>
             </div>
             <q-badge color="blue-9" text-color="white" class="text-weight-bold">
@@ -96,7 +96,7 @@
 
           <q-card-section class="bg-white">
             <div v-if="!podeEnviar" class="text-caption text-grey-6 text-center q-py-xs">
-              Somente fiscais vinculados à obra ou administradores PROINFRA podem enviar mensagens aqui.
+              Somente fiscais vinculados à obra ou administradores podem enviar mensagens aqui.
             </div>
             <div v-else class="row q-col-gutter-sm items-end">
               <div class="col">
@@ -202,7 +202,7 @@
 
           <q-card-section class="bg-white">
             <div v-if="!podeEnviar" class="text-caption text-grey-6 text-center q-py-xs">
-              Somente a empresa contratada, fiscais vinculados ou PROINFRA podem enviar mensagens aqui.
+              Somente a empresa contratada, fiscais vinculados ou administradores podem enviar mensagens aqui.
             </div>
             <div v-else class="row q-col-gutter-sm items-end">
               <div class="col">

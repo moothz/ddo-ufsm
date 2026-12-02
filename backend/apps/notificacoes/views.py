@@ -53,35 +53,56 @@ class NotificacaoViewSet(viewsets.ReadOnlyModelViewSet):
         })
 
 
-class ConfiguracaoSistemaView(APIView):
+class IdentidadePublicaView(APIView):
     """
-    Obtém e atualiza as configurações gerais do sistema (disparos de e-mail e limiares).
-    Exclusivo para administradores PROINFRA.
+    Endpoint público (sem autenticação) que retorna a identidade visual e institucional
+    configurada no sistema para uso no frontend (login, cabeçalhos, portal público e tema).
     """
-    permission_classes = [permissions.IsAuthenticated, IsProinfra]
+    authentication_classes = []
+    permission_classes = [permissions.AllowAny]
 
     def get(self, request):
         config = ConfiguracaoSistema.get_solo()
-        serializer = ConfiguracaoSistemaSerializer(config)
+        return Response(config.get_identidade_dict(request=request))
+
+
+class ConfiguracaoSistemaView(APIView):
+    """
+    Obtém e atualiza as configurações gerais do sistema (identidade visual, disparos de e-mail e limiares).
+    Exclusivo para administradores.
+    """
+    permission_classes = [permissions.IsAuthenticated, IsProinfra]
+
+    def _build_response_data(self, config, request):
+        serializer = ConfiguracaoSistemaSerializer(config, context={'request': request})
         data = dict(serializer.data)
-        data['email_backend'] = getattr(settings, 'EMAIL_BACKEND', '')
-        data['smtp_senha_configurada'] = bool(getattr(settings, 'EMAIL_HOST_PASSWORD', ''))
-        return Response(data)
+        data.update({
+            'sistema_nome': config.get_identidade_dict(request=request)['sistema_nome'],
+            'email_backend': getattr(settings, 'EMAIL_BACKEND', ''),
+            'smtp_senha_configurada': bool(getattr(settings, 'EMAIL_HOST_PASSWORD', '')),
+        })
+        return data
+
+    def get(self, request):
+        config = ConfiguracaoSistema.get_solo()
+        return Response(self._build_response_data(config, request))
 
     def patch(self, request):
         config = ConfiguracaoSistema.get_solo()
-        serializer = ConfiguracaoSistemaSerializer(config, data=request.data, partial=True)
+        serializer = ConfiguracaoSistemaSerializer(
+            config,
+            data=request.data,
+            partial=True,
+            context={'request': request},
+        )
         serializer.is_valid(raise_exception=True)
-        serializer.save()
-        data = dict(serializer.data)
-        data['email_backend'] = getattr(settings, 'EMAIL_BACKEND', '')
-        data['smtp_senha_configurada'] = bool(getattr(settings, 'EMAIL_HOST_PASSWORD', ''))
-        return Response(data)
+        config = serializer.save()
+        return Response(self._build_response_data(config, request))
 
 
 class TestarEnvioEmailView(APIView):
     """
-    Permite ao administrador PROINFRA testar o disparo de e-mail SMTP imediatamente.
+    Permite ao administrador testar o disparo de e-mail SMTP imediatamente.
     """
     permission_classes = [permissions.IsAuthenticated, IsProinfra]
 
@@ -101,7 +122,13 @@ class TestarEnvioEmailView(APIView):
             )
 
         config = ConfiguracaoSistema.get_solo()
-        remetente = config.copa_email_remetente or getattr(settings, 'DEFAULT_FROM_EMAIL', 'copaproinfra@ufsm.br')
+        identidade = config.get_identidade_dict(request=request)
+        remetente = (
+            config.copa_email_remetente
+            or getattr(settings, 'DEFAULT_FROM_EMAIL', '')
+            or getattr(settings, 'EMAIL_HOST_USER', '')
+            or 'noreply@localhost'
+        )
         backend_usado = getattr(settings, 'EMAIL_BACKEND', '')
         senha_configurada = bool(getattr(settings, 'EMAIL_HOST_PASSWORD', ''))
 
@@ -115,11 +142,12 @@ class TestarEnvioEmailView(APIView):
 
         try:
             send_mail(
-                subject='[DDO PROINFRA UFSM] Teste de Notificação por E-mail',
+                subject=f"{identidade['prefixo_email']} Teste de Notificação por E-mail",
                 message=(
-                    'Este é um e-mail de teste enviado pelo Sistema de Diário de Obras da PROINFRA/UFSM.\n'
-                    f'Backend utilizado: {backend_usado}\n'
-                    f'Worker Celery ativo: {"Sim" if celery_ativo else "Não"}'
+                    f"Este é um e-mail de teste enviado pelo Sistema de {identidade['sistema_nome']} "
+                    f"({identidade['orgao_barra_instituicao']}).\n"
+                    f"Backend utilizado: {backend_usado}\n"
+                    f"Worker Celery ativo: {'Sim' if celery_ativo else 'Não'}"
                 ),
                 from_email=remetente,
                 recipient_list=[destino],

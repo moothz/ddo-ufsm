@@ -218,7 +218,7 @@
               <div>
                 <div class="text-weight-bold text-dark">{{ toTitleCase(obra.gestor_contrato_detalhes.nome) }}</div>
                 <div class="text-caption text-grey-7">
-                  {{ obra.gestor_contrato_detalhes.cargo ? `${obra.gestor_contrato_detalhes.cargo} • ` : '' }}SIAPE: {{ obra.gestor_contrato_detalhes.siape }} • {{ obra.gestor_contrato_detalhes.email || 'Sem e-mail' }}
+                  {{ obra.gestor_contrato_detalhes.cargo ? `${obra.gestor_contrato_detalhes.cargo} • ` : '' }}Matrícula: {{ obra.gestor_contrato_detalhes.siape }} • {{ obra.gestor_contrato_detalhes.email || 'Sem e-mail' }}
                 </div>
               </div>
             </div>
@@ -256,7 +256,7 @@
                 <q-item-section>
                   <q-item-label class="text-weight-bold">{{ toTitleCase(eng.nome) }}</q-item-label>
                   <q-item-label caption>
-                    {{ eng.cargo ? `${eng.cargo} • ` : '' }}SIAPE: {{ eng.siape }} | {{ eng.email || 'Sem e-mail' }}
+                    {{ eng.cargo ? `${eng.cargo} • ` : '' }}Matrícula: {{ eng.siape }} | {{ eng.email || 'Sem e-mail' }}
                   </q-item-label>
                 </q-item-section>
                 <q-item-section side>

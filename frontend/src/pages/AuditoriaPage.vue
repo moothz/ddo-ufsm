@@ -194,9 +194,11 @@ import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useQuasar } from 'quasar'
 import apiService from 'src/services/api'
+import { useIdentidadeStore } from 'src/stores/identidade'
 
 const $q = useQuasar()
 const route = useRoute()
+const identidadeStore = useIdentidadeStore()
 
 const carregando = ref(false)
 const registros = ref([])
@@ -284,7 +286,7 @@ function formatarCampo(campo) {
     numero_aditivos: 'Nº de Aditivos',
     limiar_alerta_dias: 'Limiar de Alerta',
     empresa: 'Empresa',
-    siape: 'SIAPE',
+    siape: 'Matrícula',
     cnpj: 'CNPJ',
     razao_social: 'Razão Social',
   }
@@ -354,7 +356,7 @@ function getCorAtorTipo(actor) {
 function getTipoAtorLabel(actor) {
   if (!actor) return ''
   const mapa = {
-    proinfra: 'PROINFRA',
+    proinfra: identidadeStore.orgao_sigla || 'Administração',
     engenheiro: 'Engenheiro',
     empresa: 'Empresa',
   }

@@ -436,7 +436,10 @@ export default {
     })
   },
 
-  // Painel Público
+  // Painel Público e Identidade Institucional
+  getIdentidadePublica() {
+    return api.get('/api/v1/publico/identidade/')
+  },
   getObrasPublicas(params) {
     return api.get('/api/v1/publico/obras/', { params })
   },
@@ -465,11 +468,16 @@ export default {
     return api.get('/api/v1/auditoria/', { params })
   },
 
-  // Configurações do Sistema (PROINFRA)
+  // Configurações do Sistema (Admin)
   getConfiguracoes() {
     return api.get('/api/v1/configuracoes/')
   },
   updateConfiguracoes(data) {
+    if (data instanceof FormData) {
+      return api.patch('/api/v1/configuracoes/', data, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+    }
     return api.patch('/api/v1/configuracoes/', data)
   },
   testarEmailConfiguracoes(email) {

@@ -1,7 +1,7 @@
 {
-  "name": "Diário de Obras PROINFRA UFSM",
-  "short_name": "DDO UFSM",
-  "description": "Sistema web para fiscalização e registro de obras contratadas pela UFSM",
+  "name": "Diário de Obras",
+  "short_name": "DDO",
+  "description": "Sistema web para fiscalização e registro de obras públicas",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#21376b",

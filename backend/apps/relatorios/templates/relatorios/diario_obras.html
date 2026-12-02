@@ -2,7 +2,7 @@
 
 {% block title %}Diário de Obras — Obra {{ obra.id_obra }}{% endblock %}
 
-{% block doc_title %}Livro Diário de Obra — Fiscalização PROINFRA{% endblock %}
+{% block doc_title %}Livro Diário de Obra — Fiscalização {{ identidade.orgao_sigla|default:"PROINFRA" }}{% endblock %}
 
 {% block extra_style %}
 <style>
@@ -14,7 +14,7 @@
     background-color: #ffffff;
   }
   .diario-header {
-    background-color: #21376b;
+    background-color: {{ identidade.cor_primaria|default:"#21376b" }};
     color: #ffffff;
     padding: 6px 10px;
     font-weight: bold;
@@ -97,7 +97,7 @@
             <td style="text-align: right;">
               {% if d.visto_por %}
                 <span class="badge badge-success" style="background-color: #28a745; color: #fff;">
-                  ✓ Visto em {{ d.data_visto|date:"d/m/Y H:i" }} por {{ d.visto_por.usuario.nome }} (SIAPE {{ d.visto_por.siape }})
+                  ✓ Visto em {{ d.data_visto|date:"d/m/Y H:i" }} por {{ d.visto_por.usuario.nome }} (Matrícula {{ d.visto_por.siape }})
                 </span>
               {% else %}
                 <span class="badge badge-warning" style="background-color: #ffc107; color: #000;">
@@ -111,7 +111,7 @@
 
       <div class="diario-corpo">
         <div style="margin-bottom: 8px;">
-          <strong style="color: #21376b; font-size: 8.5pt;">Expediente:</strong>
+          <strong style="color: {{ identidade.cor_primaria|default:'#21376b' }}; font-size: 8.5pt;">Expediente:</strong>
           {% if d.dia_trabalhado %}
             <span class="tag-colaborador" style="background-color: #d1e7dd; color: #0f5132; font-weight: bold;">
               Dia Trabalhado
@@ -125,7 +125,7 @@
 
         {% if d.clima %}
         <div style="margin-bottom: 8px;">
-          <strong style="color: #21376b; font-size: 8.5pt;">Condições Climáticas:</strong>
+          <strong style="color: {{ identidade.cor_primaria|default:'#21376b' }}; font-size: 8.5pt;">Condições Climáticas:</strong>
           {% for cond in d.clima %}
             <span class="tag-colaborador" style="background-color: #e8f4fd; color: #027be3; font-weight: bold; text-transform: capitalize;">
               {{ cond }}
@@ -134,12 +134,12 @@
         </div>
         {% endif %}
 
-        <div style="font-weight: bold; color: #21376b; margin-bottom: 4px;">Relatório de Atividades:</div>
+        <div style="font-weight: bold; color: {{ identidade.cor_primaria|default:'#21376b' }}; margin-bottom: 4px;">Relatório de Atividades:</div>
         <div class="diario-descricao">{{ d.descricao }}</div>
 
         {% if d.colaboradores.exists %}
         <div style="margin-top: 8px; margin-bottom: 6px;">
-          <strong style="color: #21376b; font-size: 8.5pt;">Equipe Presente:</strong><br>
+          <strong style="color: {{ identidade.cor_primaria|default:'#21376b' }}; font-size: 8.5pt;">Equipe Presente:</strong><br>
           {% for colab in d.colaboradores.all %}
             <span class="tag-colaborador">{{ colab.nome }} ({{ colab.cargo }})</span>
           {% endfor %}
@@ -148,7 +148,7 @@
 
         {% if d.fotos_base64 %}
         <div style="margin-top: 10px;">
-          <strong style="color: #21376b; font-size: 8.5pt;">Registro Fotográfico:</strong>
+          <strong style="color: {{ identidade.cor_primaria|default:'#21376b' }}; font-size: 8.5pt;">Registro Fotográfico:</strong>
           <table style="width: 100%; table-layout: fixed; margin-top: 6px; border-collapse: collapse;">
             <colgroup>
               <col style="width: 50%;" />
@@ -202,7 +202,7 @@
           <td style="width: 45%;">
             __________________________________________________<br>
             <strong>Engenheiro Fiscal Responsável</strong><br>
-            PROINFRA / UFSM
+            {{ identidade.orgao_barra_instituicao|default:"PROINFRA" }}
           </td>
         </tr>
       </table>

@@ -32,7 +32,7 @@
                 <q-badge color="primary" class="text-subtitle2 q-px-sm q-py-xs">
                   {{ obra.numero_contrato ? `Contrato nº ${obra.numero_contrato}` : `Obra ${obra.id_obra}` }}
                 </q-badge>
-                <span class="text-h6 text-weight-bold text-primary">{{ obra.nome || 'Obra UFSM' }}</span>
+                <span class="text-h6 text-weight-bold text-primary">{{ obra.nome || 'Obra Pública' }}</span>
               </div>
               <q-chip :color="getStatusColor(obra.status)" text-color="white" dense class="text-weight-bold">
                 {{ obra.status_display || obra.status }}
@@ -252,7 +252,7 @@
               <div class="text-weight-bold text-dark">{{ obra.gestor_contrato_detalhes.nome }}</div>
               <div class="text-caption text-grey-7">
                 <span v-if="obra.gestor_contrato_detalhes.cargo" class="text-primary text-weight-medium">{{ obra.gestor_contrato_detalhes.cargo }} • </span>
-                SIAPE: {{ obra.gestor_contrato_detalhes.siape }}
+                Matrícula: {{ obra.gestor_contrato_detalhes.siape }}
               </div>
             </div>
           </q-card-section>
@@ -285,7 +285,7 @@
                   <q-item-label class="text-weight-bold text-dark">{{ eng.nome }}</q-item-label>
                   <q-item-label caption>
                     <span v-if="eng.cargo" class="text-primary text-weight-medium">{{ eng.cargo }} • </span>
-                    SIAPE: {{ eng.siape }}
+                    Matrícula: {{ eng.siape }}
                   </q-item-label>
                 </q-item-section>
               </q-item>

@@ -1,11 +1,18 @@
 <template>
   <q-card class="q-pa-lg shadow-3 card-rounded" style="width: 100%; max-width: 420px;">
     <q-card-section class="text-center q-pb-none">
-      <q-avatar size="56px" square class="q-mb-sm">
+      <div v-if="identidadeStore.logo_url" class="q-mb-sm flex flex-center">
+        <img
+          :src="identidadeStore.logo_url"
+          :alt="identidadeStore.instituicao_sigla || 'Logo'"
+          style="max-width: 140px; max-height: 68px; object-fit: contain;"
+        />
+      </div>
+      <q-avatar v-else size="56px" square class="q-mb-sm">
         <q-icon name="apartment" size="48px" color="primary" />
       </q-avatar>
-      <div class="text-h6 text-weight-bold text-primary">Diário de Obras</div>
-      <div class="text-caption text-grey-7">Pró-Reitoria de Infraestrutura — UFSM</div>
+      <div class="text-h6 text-weight-bold text-primary">{{ identidadeStore.sistema_nome || 'Diário de Obras' }}</div>
+      <div class="text-caption text-grey-7">{{ identidadeStore.subtituloInstitucional }}</div>
     </q-card-section>
 
     <q-card-section class="q-pt-md">
@@ -20,7 +27,7 @@
       >
         <q-tab name="engenheiro" label="Engenheiro" icon="engineering" no-caps />
         <q-tab name="empresa" label="Empresa" icon="business" no-caps />
-        <q-tab name="proinfra" label="PROINFRA" icon="admin_panel_settings" no-caps />
+        <q-tab name="proinfra" :label="identidadeStore.orgao_sigla || 'PROINFRA'" icon="admin_panel_settings" no-caps />
       </q-tabs>
 
       <q-separator class="q-my-md" />
@@ -30,11 +37,11 @@
         <q-input
           v-if="tipoUsuario === 'engenheiro'"
           v-model="loginField"
-          label="SIAPE"
+          label="Matrícula"
           outlined
           dense
           lazy-rules
-          :rules="[val => !!val || 'Informe seu número de SIAPE']"
+          :rules="[val => !!val || 'Informe sua matrícula']"
         >
           <template v-slot:prepend><q-icon name="badge" /></template>
         </q-input>
@@ -106,12 +113,14 @@
 import { ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from 'src/stores/auth'
+import { useIdentidadeStore } from 'src/stores/identidade'
 import { useQuasar } from 'quasar'
 
 const $q = useQuasar()
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
+const identidadeStore = useIdentidadeStore()
 
 const tipoUsuario = ref('engenheiro')
 const loginField = ref('')
