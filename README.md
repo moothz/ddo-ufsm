@@ -4,6 +4,8 @@
 
 # Sistema Diário de Obras (DDO)
 
+**Instância oficial em produção (UFSM):** [controledeobras.ufsm.br](https://controledeobras.ufsm.br/)
+
 Sistema web de fiscalização, medição e acompanhamento de obras públicas, desenvolvido pela Pró-Reitoria de Infraestrutura (PROINFRA) da Universidade Federal de Santa Maria (UFSM).
 
 [![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white)](https://python.org)
@@ -24,15 +26,18 @@ Empresas contratadas registram diários de obra, colaboradores e boletins de med
 
 ### Funcionalidades principais
 
-- Diário de obras digital com registro de expediente, condições climáticas, equipe presente, fotos, vídeos, áudios, visto fiscal e comentários.
-- Fluxo de medições com estados de rascunho, submissão pela empresa, retorno com justificativa obrigatória, aprovação imutável e reabertura restrita ao fiscal vinculado.
-- Importação de planilhas de orçamento, termos aditivos e cronogramas físico-financeiros no padrão Excel exportado pelo OrcaFascio, com cálculo dinâmico de saldo e reajuste contratual.
-- Registro de vistorias ordinárias e de pré-medição com pareceres individuais por fiscal e documentação fotográfica.
-- Painéis gerenciais com percentual executado, valor acumulado e comparativo entre cronograma previsto e realizado.
-- Gestão documental por pastas com controle individual de visibilidade pública e importação ou exportação em arquivo ZIP.
-- Notificações internas na interface e envio opcional por e-mail para eventos de diário, medição, vistoria e alertas de atraso.
-- Geração de relatórios em PDF via WeasyPrint para diário de obras, extrato de medições, orçamento acumulado, demonstrativo de reajustes e vistorias, já adaptados à logomarca e à cor primária da instituição.
-- Portal público com consulta aberta às obras, progresso físico-financeiro, galeria fotográfica pública e documentos liberados.
+- **Diário de obras digital:** registro de expediente, marcação de dia trabalhado/não trabalhado (com estatísticas no dashboard), condições climáticas, equipe presente, fotos, vídeos, áudios, visto fiscal, comentários restritos aos fiscais e botões de resposta rápida configuráveis.
+- **Fluxo de medições:** estados de rascunho, submissão pela empresa, retorno com justificativa obrigatória, aprovação imutável e reabertura restrita ao fiscal vinculado; preenchimento por quantidade ou percentual e vínculo único com vistoria de pré-medição.
+- **Orçamento, aditivos, reajustes e cronograma:** importação de planilhas Excel no padrão OrcaFascio (orçamento com subitens multinível, termos aditivos financeiros, reajustes contratuais com medições/PDFs dedicados e cronograma físico-financeiro) com cálculo dinâmico de saldo.
+- **Vistorias e alertas em campo:** vistorias ordinárias e de pré-medição com pareceres individuais por fiscal, documentação fotográfica com privacidade por foto (privada por padrão) e botão para reportar problema em obra com alerta urgente por e-mail.
+- **Mensagens e avisos por obra:** canais de comunicação separados (*somente fiscais* e *fiscais + empresa*) com exportação do histórico de conversas em PDF.
+- **Efetivo e equipe da empresa:** cadastro de colaboradores alocados na obra, preposto, múltiplos e-mails de notificação, logomarca da empresa nos relatórios e acesso individual de membros da equipe por CPF.
+- **Painéis gerenciais:** percentual executado, valor acumulado, estatísticas de dias trabalhados, dados da empresa/preposto e gráfico comparativo entre cronograma previsto e realizado.
+- **Gestão documental:** organização em pastas com controle individual de visibilidade pública, links externos (ex.: Google Drive), importação/exportação em ZIP e controle de visibilidade das abas por obra.
+- **Notificações inteligentes:** alertas internos na interface com filtro por obras sob fiscalização e envio opcional por e-mail para eventos de diário, medição, vistoria, problemas urgentes e diários em atraso.
+- **Relatórios em PDF (WeasyPrint):** diário de obras, extrato de medições, orçamento acumulado, termos aditivos, demonstrativo de reajustes, vistorias e histórico de chat da obra, adaptados à logomarca e cor primária da instituição e à logo da empresa.
+- **Portal público de transparência:** consulta aberta sem login às obras, foto principal, progresso físico-financeiro, diários públicos, galeria fotográfica filtrada por visibilidade e documentos liberados, respeitando as abas habilitadas por obra.
+- **Multi-instituição, auditoria e backups:** personalização em tempo real de identidade visual pelo painel (nome, sigla, órgão, cor primária e brasão), assistente interativo de instalação (`setup.sh`), trilha de auditoria, acesso assistido pelo administrador para suporte a perfis e backup automático completo (PostgreSQL + RustFS/S3) com retenção local e envio opcional para S3 remoto.
 
 ## Perfis de acesso
 
