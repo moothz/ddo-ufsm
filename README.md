@@ -123,9 +123,9 @@ Antes de iniciar, reúna as seguintes informações:
 Execute os comandos:
 
 ```bash
-git clone https://github.com/seu-usuario/ddo-ufsm.git
+git clone https://github.com/moothz/ddo-ufsm.git
 cd ddo-ufsm
-make setup
+make setup   # ou ./setup.sh caso não tenha make instalado
 ```
 
 O assistente valida a presença do Docker, apresenta o checklist de dados, solicita confirmação para prosseguir e gera automaticamente segredos fortes para `SECRET_KEY`, `DB_PASSWORD` e `S3_STORAGE_SECRET_KEY`. Caso já exista um arquivo `.env`, o script oferece a criação de uma cópia de segurança com data e hora antes de sobrescrevê-lo.
@@ -139,7 +139,7 @@ Para configurar o ambiente sem o assistente interativo:
 1. Clone o repositório e copie o modelo de variáveis de ambiente:
 
 ```bash
-git clone https://github.com/seu-usuario/ddo-ufsm.git
+git clone https://github.com/moothz/ddo-ufsm.git
 cd ddo-ufsm
 cp .env.example .env
 ```
