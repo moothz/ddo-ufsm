@@ -17,7 +17,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.accounts.permissions import IsProinfra, IsEngenheiroVinculado, IsEmpresaVinculada
 from apps.accounts.models import Engenheiro
-from .models import Obra, PastaDocumento, DocumentoObra, MensagemObra
+from .models import Obra, AditivoPrazo, AditivoValor, PastaDocumento, DocumentoObra, MensagemObra
 from .serializers import (
     ObraSerializer,
     ObraListSerializer,
@@ -38,7 +38,7 @@ class ObraViewSet(viewsets.ModelViewSet):
     - Engenheiro: visualiza todas em listagem e detalhe, filtra por minhas com ?minhas=true.
     - Empresa: visualiza estritamente apenas as obras vinculadas a ela.
     """
-    queryset = Obra.objects.select_related('empresa__usuario', 'gestor_contrato__usuario').prefetch_related('engenheiros__usuario', 'empresa__membros').all()
+    queryset = Obra.objects.select_related('empresa__usuario', 'gestor_contrato__usuario').prefetch_related('engenheiros__usuario', 'empresa__membros', 'aditivos_prazo', 'aditivos_valor').all()
     permission_classes = [permissions.IsAuthenticated]
 
     def get_permissions(self):
@@ -53,7 +53,7 @@ class ObraViewSet(viewsets.ModelViewSet):
         if not user or not user.is_authenticated:
             return Obra.objects.none()
 
-        qs = Obra.objects.select_related('empresa__usuario', 'gestor_contrato__usuario').prefetch_related('engenheiros__usuario', 'empresa__membros').all()
+        qs = Obra.objects.select_related('empresa__usuario', 'gestor_contrato__usuario').prefetch_related('engenheiros__usuario', 'empresa__membros', 'aditivos_prazo', 'aditivos_valor').all()
 
         if user.tipo == 'proinfra':
             return qs
@@ -112,6 +112,8 @@ class ObraViewSet(viewsets.ModelViewSet):
         PastaDocumento.objects.filter(obra=instance).update(pasta_pai=None)
         PastaDocumento.objects.filter(obra=instance).delete()
         MensagemObra.objects.filter(obra=instance).delete()
+        AditivoPrazo.objects.filter(obra=instance).delete()
+        AditivoValor.objects.filter(obra=instance).delete()
 
         instance.colaboradores_alocados.clear()
         instance.engenheiros.clear()
@@ -184,7 +186,7 @@ class ObraViewSet(viewsets.ModelViewSet):
                     valor_total_orcamento += sum((i.valor_total_base for i in itens_raiz), Decimal('0.00'))
 
         if valor_total_orcamento <= Decimal('0.00'):
-            valor_total_orcamento = obra.valor_contrato
+            valor_total_orcamento = obra.valor_contrato_atualizado
 
         # Medições e valor executado
         valor_executado = Decimal('0.00')
@@ -387,7 +389,17 @@ class ObraViewSet(viewsets.ModelViewSet):
             'status': obra.status,
             'status_display': obra.get_status_display(),
             'valor_contrato': float(obra.valor_contrato),
+            'total_valor_aditivos': float(obra.total_valor_aditivos),
+            'valor_contrato_atualizado': float(obra.valor_contrato_atualizado),
             'valor_total_orcamento': float(valor_total_orcamento),
+            'data_inicio': obra.data_inicio,
+            'prazo_dias': obra.prazo_dias,
+            'total_dias_aditivos': obra.total_dias_aditivos,
+            'prazo_total_dias': obra.prazo_total_dias,
+            'previsao_termino_original': obra.previsao_termino_original,
+            'previsao_termino': obra.previsao_termino,
+            'aditivos_prazo': obra.get_aditivos_prazo_detalhados(),
+            'aditivos_valor': obra.get_aditivos_valor_detalhados(),
             'valor_executado': float(valor_executado),
             'percentual_executado': percentual_executado,
             'num_medicoes': num_medicoes,
@@ -542,7 +554,7 @@ class ObraViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['get'], url_path='dashboard-geral', permission_classes=[permissions.IsAuthenticated, IsProinfra])
     def dashboard_geral(self, request):
         hoje = datetime.date.today()
-        qs = Obra.objects.select_related('empresa__usuario').prefetch_related('medicoes', 'diarios').all()
+        qs = Obra.objects.select_related('empresa__usuario').prefetch_related('medicoes', 'diarios', 'aditivos_prazo', 'aditivos_valor').all()
 
         total_obras = qs.count()
         ativas = qs.filter(status='ativa').count()
@@ -561,7 +573,8 @@ class ObraViewSet(viewsets.ModelViewSet):
             medicoes_submetidas = [m for m in obra.medicoes.all() if m.status == 'submetida']
             
             valor_aprovado = sum((Decimal(str(m.valor_total)) for m in medicoes_aprovadas), Decimal('0.00'))
-            perc_exec = float(round((valor_aprovado / obra.valor_contrato) * Decimal('100.0'), 2)) if obra.valor_contrato > 0 else 0.0
+            valor_ref = obra.valor_contrato_atualizado
+            perc_exec = float(round((valor_aprovado / valor_ref) * Decimal('100.0'), 2)) if valor_ref > 0 else 0.0
 
             # Medições pendentes
             qtd_pendentes = len(medicoes_submetidas)
@@ -602,6 +615,8 @@ class ObraViewSet(viewsets.ModelViewSet):
                 'status': obra.status,
                 'status_display': obra.get_status_display(),
                 'valor_contrato': float(obra.valor_contrato),
+                'total_valor_aditivos': float(obra.total_valor_aditivos),
+                'valor_contrato_atualizado': float(obra.valor_contrato_atualizado),
                 'percentual_executado': perc_exec,
                 'valor_executado': float(valor_aprovado),
                 'dias_sem_diario': dias_sem_diario,

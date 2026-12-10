@@ -89,7 +89,10 @@
         <!-- Coluna Valor -->
         <template v-slot:body-cell-valor_contrato="props">
           <q-td :props="props">
-            {{ formatMoeda(props.row.valor_contrato) }}
+            <div class="text-weight-medium">{{ formatMoeda(props.row.valor_contrato_atualizado ?? props.row.valor_contrato) }}</div>
+            <div v-if="props.row.qtd_aditivos_valor > 0" class="text-caption text-grey-6" style="font-size: 11px;">
+              Original: {{ formatMoeda(props.row.valor_contrato) }}
+            </div>
           </q-td>
         </template>
 

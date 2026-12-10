@@ -88,16 +88,21 @@
     <!-- KPIs Rápidos -->
     <div class="row q-col-gutter-md q-mb-lg">
       <div class="col-12 col-sm-6 col-md-3">
-        <q-card class="card-rounded shadow-1 bg-primary text-white">
+        <q-card class="card-rounded shadow-1 bg-primary text-white full-height">
           <q-card-section>
-            <div class="text-caption text-blue-2">Valor do Contrato</div>
-            <div class="text-h6 text-weight-bold">{{ formatMoeda(obra.valor_contrato) }}</div>
+            <div class="text-caption text-blue-2">
+              {{ obra.aditivos_valor && obra.aditivos_valor.length > 0 ? 'Valor Atualizado do Contrato' : 'Valor do Contrato' }}
+            </div>
+            <div class="text-h6 text-weight-bold">{{ formatMoeda(obra.valor_contrato_atualizado ?? obra.valor_contrato) }}</div>
+            <div v-if="obra.aditivos_valor && obra.aditivos_valor.length > 0" class="text-caption text-blue-2" style="font-size: 11px;">
+              Original: {{ formatMoeda(obra.valor_contrato) }} ({{ Number(obra.total_valor_aditivos) >= 0 ? '+' : '' }}{{ formatMoeda(obra.total_valor_aditivos) }})
+            </div>
           </q-card-section>
         </q-card>
       </div>
 
       <div class="col-12 col-sm-6 col-md-3">
-        <q-card class="card-rounded shadow-1 bg-secondary text-white">
+        <q-card class="card-rounded shadow-1 bg-secondary text-white full-height">
           <q-card-section>
             <div class="text-caption text-blue-1">Quantidade</div>
             <div class="text-h6 text-weight-bold">{{ obra.quantidade ?? obra.area_total }} {{ obra.unidade || 'm²' }}</div>
@@ -106,18 +111,24 @@
       </div>
 
       <div class="col-12 col-sm-6 col-md-3">
-        <q-card class="card-rounded shadow-1 bg-grey-9 text-white">
+        <q-card class="card-rounded shadow-1 bg-grey-9 text-white full-height">
           <q-card-section>
             <div class="text-caption text-grey-4">Início / Previsão</div>
             <div class="text-subtitle1 text-weight-bold">
               {{ formatData(obra.data_inicio) }} → {{ formatData(obra.previsao_termino) }}
+            </div>
+            <div v-if="obra.prazo_total_dias !== null && obra.prazo_total_dias !== undefined" class="text-caption text-grey-4" style="font-size: 11px;">
+              Prazo: {{ obra.prazo_total_dias }} dias
+              <span v-if="obra.total_dias_aditivos > 0">
+                ({{ obra.prazo_dias || 0 }} + {{ obra.total_dias_aditivos }} adit.)
+              </span>
             </div>
           </q-card-section>
         </q-card>
       </div>
 
       <div class="col-12 col-sm-6 col-md-3">
-        <q-card class="card-rounded shadow-1 bg-accent text-white">
+        <q-card class="card-rounded shadow-1 bg-accent text-white full-height">
           <q-card-section>
             <div class="text-caption text-green-1">Dias Decorridos</div>
             <div class="text-h6 text-weight-bold">{{ obra.dias_de_obra || 0 }} dias</div>
@@ -149,13 +160,84 @@
             </div>
             <div class="row q-col-gutter-md q-pt-sm">
               <div class="col-6">
-                <span class="text-weight-bold text-grey-8">Número de Aditivos: </span>
+                <span class="text-weight-bold text-grey-8">Prazo Original: </span>
+                <span>{{ obra.prazo_dias !== null && obra.prazo_dias !== undefined ? `${obra.prazo_dias} dias` : 'Não definido' }}</span>
+              </div>
+              <div class="col-6">
+                <span class="text-weight-bold text-grey-8">Previsão Original: </span>
+                <span>{{ formatData(obra.previsao_termino_original) }}</span>
+              </div>
+              <div class="col-6">
+                <span class="text-weight-bold text-grey-8">Planilhas de Aditivo: </span>
                 <span>{{ obra.numero_aditivos }}</span>
               </div>
               <div class="col-6">
                 <span class="text-weight-bold text-grey-8">Limiar de Alerta: </span>
                 <span>{{ obra.limiar_alerta_dias }} dias sem diário</span>
               </div>
+            </div>
+          </q-card-section>
+        </q-card>
+
+        <!-- Card Histórico de Aditivos de Prazo e Valor -->
+        <q-card
+          v-if="(obra.aditivos_prazo && obra.aditivos_prazo.length > 0) || (obra.aditivos_valor && obra.aditivos_valor.length > 0)"
+          class="card-rounded shadow-1 q-mb-lg"
+        >
+          <q-card-section>
+            <div class="text-subtitle1 text-weight-bold text-primary row items-center q-gutter-sm">
+              <q-icon name="history" size="22px" />
+              <span>Histórico de Aditivos Contratuais</span>
+            </div>
+          </q-card-section>
+          <q-separator />
+          <q-card-section class="q-gutter-y-md">
+            <div v-if="obra.aditivos_prazo && obra.aditivos_prazo.length > 0">
+              <div class="text-caption text-weight-bold text-primary q-mb-xs">
+                Aditivos de Prazo (+{{ obra.total_dias_aditivos }} dias • Total: {{ obra.prazo_total_dias }} dias)
+              </div>
+              <q-list bordered separator class="rounded-borders">
+                <q-item v-for="(ad, idx) in obra.aditivos_prazo" :key="ad.id || idx" dense>
+                  <q-item-section avatar>
+                    <q-badge color="primary" text-color="white">#{{ idx + 1 }}</q-badge>
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label class="text-weight-medium">+{{ ad.dias }} dia(s)</q-item-label>
+                    <q-item-label v-if="ad.descricao" caption>{{ ad.descricao }}</q-item-label>
+                  </q-item-section>
+                  <q-item-section side>
+                    <q-item-label class="text-weight-bold text-primary">
+                      {{ ad.nova_previsao_termino ? formatData(ad.nova_previsao_termino) : '—' }}
+                    </q-item-label>
+                    <q-item-label caption>Nova previsão</q-item-label>
+                  </q-item-section>
+                </q-item>
+              </q-list>
+            </div>
+
+            <div v-if="obra.aditivos_valor && obra.aditivos_valor.length > 0">
+              <div class="text-caption text-weight-bold text-primary q-mb-xs">
+                Aditivos de Valor ({{ Number(obra.total_valor_aditivos) >= 0 ? '+' : '' }}{{ formatMoeda(obra.total_valor_aditivos) }} • Atualizado: {{ formatMoeda(obra.valor_contrato_atualizado) }})
+              </div>
+              <q-list bordered separator class="rounded-borders">
+                <q-item v-for="(ad, idx) in obra.aditivos_valor" :key="ad.id || idx" dense>
+                  <q-item-section avatar>
+                    <q-badge color="secondary" text-color="white">#{{ idx + 1 }}</q-badge>
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label class="text-weight-medium">
+                      {{ Number(ad.valor) >= 0 ? '+' : '' }}{{ formatMoeda(ad.valor) }}
+                    </q-item-label>
+                    <q-item-label v-if="ad.descricao" caption>{{ ad.descricao }}</q-item-label>
+                  </q-item-section>
+                  <q-item-section side>
+                    <q-item-label class="text-weight-bold text-primary">
+                      {{ formatMoeda(ad.valor_contrato_atualizado) }}
+                    </q-item-label>
+                    <q-item-label caption>Valor atualizado</q-item-label>
+                  </q-item-section>
+                </q-item>
+              </q-list>
             </div>
           </q-card-section>
         </q-card>

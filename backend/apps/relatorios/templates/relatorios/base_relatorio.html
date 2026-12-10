@@ -243,7 +243,7 @@
         <td class="label">Empresa Contratada:</td>
         <td class="value">{{ obra.empresa.razao_social|default:obra.empresa.usuario.nome }} (CNPJ: {{ obra.cnpj_empresa }})</td>
         <td class="label">Valor Contratado:</td>
-        <td class="value text-bold">R$ {{ obra.valor_contrato|moeda_br }}</td>
+        <td class="value text-bold">R$ {{ obra.valor_contrato_atualizado|moeda_br }}</td>
       </tr>
       <tr>
         <td class="label">Local / Endereço:</td>

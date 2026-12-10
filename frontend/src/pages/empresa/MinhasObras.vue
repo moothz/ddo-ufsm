@@ -41,7 +41,7 @@
                 <strong>Quantidade: </strong>{{ obra.quantidade ?? obra.area_total }} {{ obra.unidade || 'm²' }}
               </div>
               <div class="col-12 col-sm-6 text-sm-right">
-                <strong>Valor: </strong><span class="text-weight-bold text-primary">{{ formatMoeda(obra.valor_contrato) }}</span>
+                <strong>Valor: </strong><span class="text-weight-bold text-primary">{{ formatMoeda(obra.valor_contrato_atualizado ?? obra.valor_contrato) }}</span>
               </div>
             </div>
 

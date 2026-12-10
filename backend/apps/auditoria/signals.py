@@ -8,7 +8,7 @@ from auditlog.registry import auditlog
 
 from apps.medicoes.models import Medicao
 from apps.diarios.models import Diario
-from apps.obras.models import Obra
+from apps.obras.models import Obra, AditivoPrazo, AditivoValor
 from apps.accounts.models import Engenheiro, Empresa
 
 
@@ -43,7 +43,28 @@ auditlog.register(
         'empresa',
         'valor_contrato',
         'data_inicio',
+        'prazo_dias',
         'previsao_termino',
+    ],
+)
+
+auditlog.register(
+    AditivoPrazo,
+    include_fields=[
+        'ordem',
+        'dias',
+        'descricao',
+        'data_aditivo',
+    ],
+)
+
+auditlog.register(
+    AditivoValor,
+    include_fields=[
+        'ordem',
+        'valor',
+        'descricao',
+        'data_aditivo',
     ],
 )
 

@@ -261,7 +261,7 @@ class RelatorioMedicoesView(APIView):
         for m in medicoes_list:
             m.valor_acumulado = acumulado_por_id.get(m.id, Decimal('0.00'))
 
-        valor_total_orcamento = Decimal('0.00') if (orcamento and orcamento.tipo == Orcamento.TIPO_ADITIVO) else obra.valor_contrato
+        valor_total_orcamento = Decimal('0.00') if (orcamento and orcamento.tipo == Orcamento.TIPO_ADITIVO) else obra.valor_contrato_atualizado
         if orcamento:
             itens_folha = orcamento.itens.filter(eh_item_pai=False)
             if itens_folha.exists():
@@ -419,7 +419,7 @@ class RelatorioOrcamentoAcumuladoView(APIView):
         nome_arquivo = f"orcamento_{sufixo}{obra.id_obra.replace('/', '_')}.pdf"
         logo_empresa_base64 = obter_imagem_base64(obra.empresa.logo) if obra.empresa and obra.empresa.logo else ''
 
-        total_contratado_final = total_contratado if (total_contratado > 0 or eh_aditivo) else obra.valor_contrato
+        total_contratado_final = total_contratado if (total_contratado > 0 or eh_aditivo) else obra.valor_contrato_atualizado
 
         contexto = {
             'obra': obra,

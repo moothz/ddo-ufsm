@@ -195,7 +195,7 @@
 
         <template v-slot:body-cell-valor_contrato="props">
           <q-td :props="props">
-            {{ formatMoeda(props.row.valor_contrato) }}
+            {{ formatMoeda(props.row.valor_contrato_atualizado ?? props.row.valor_contrato) }}
           </q-td>
         </template>
 

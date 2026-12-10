@@ -1,9 +1,33 @@
 import datetime
 from decimal import Decimal
+from django.db import transaction
 from rest_framework import serializers
 from apps.accounts.models import Engenheiro, Empresa
 from apps.accounts.serializers import UsuarioSerializer, to_title_case
-from .models import Obra
+from .models import Obra, AditivoPrazo, AditivoValor
+
+_UNSET = object()
+
+
+class AditivoPrazoInputSerializer(serializers.Serializer):
+    id = serializers.IntegerField(required=False, allow_null=True)
+    ordem = serializers.IntegerField(min_value=1, required=False)
+    dias = serializers.IntegerField(min_value=1)
+    descricao = serializers.CharField(max_length=255, required=False, allow_blank=True, default='')
+    data_aditivo = serializers.DateField(required=False, allow_null=True)
+
+
+class AditivoValorInputSerializer(serializers.Serializer):
+    id = serializers.IntegerField(required=False, allow_null=True)
+    ordem = serializers.IntegerField(min_value=1, required=False)
+    valor = serializers.DecimalField(max_digits=15, decimal_places=2)
+    descricao = serializers.CharField(max_length=255, required=False, allow_blank=True, default='')
+    data_aditivo = serializers.DateField(required=False, allow_null=True)
+
+    def validate_valor(self, value):
+        if value == Decimal('0'):
+            raise serializers.ValidationError('O valor do aditivo deve ser diferente de zero.')
+        return value
 
 
 class EngenheiroSimplesSerializer(serializers.ModelSerializer):
@@ -86,6 +110,13 @@ class ObraListSerializer(serializers.ModelSerializer):
     total_fotos = serializers.SerializerMethodField()
     total_documentos = serializers.SerializerMethodField()
     area_total = serializers.DecimalField(source='quantidade', max_digits=12, decimal_places=2, read_only=True)
+    total_valor_aditivos = serializers.SerializerMethodField()
+    valor_contrato_atualizado = serializers.SerializerMethodField()
+    total_dias_aditivos = serializers.SerializerMethodField()
+    prazo_total_dias = serializers.SerializerMethodField()
+    previsao_termino_original = serializers.SerializerMethodField()
+    qtd_aditivos_prazo = serializers.SerializerMethodField()
+    qtd_aditivos_valor = serializers.SerializerMethodField()
 
     class Meta:
         model = Obra
@@ -98,11 +129,19 @@ class ObraListSerializer(serializers.ModelSerializer):
             'objeto_contratado',
             'status',
             'valor_contrato',
+            'total_valor_aditivos',
+            'valor_contrato_atualizado',
             'quantidade',
             'unidade',
             'area_total',
             'data_inicio',
+            'prazo_dias',
+            'total_dias_aditivos',
+            'prazo_total_dias',
+            'previsao_termino_original',
             'previsao_termino',
+            'qtd_aditivos_prazo',
+            'qtd_aditivos_valor',
             'empresa_id',
             'empresa_nome',
             'empresa_cnpj',
@@ -131,6 +170,28 @@ class ObraListSerializer(serializers.ModelSerializer):
             'criado_em',
         ]
 
+    def get_total_valor_aditivos(self, obj):
+        return f"{obj.total_valor_aditivos:.2f}"
+
+    def get_valor_contrato_atualizado(self, obj):
+        return f"{obj.valor_contrato_atualizado:.2f}"
+
+    def get_total_dias_aditivos(self, obj):
+        return obj.total_dias_aditivos
+
+    def get_prazo_total_dias(self, obj):
+        return obj.prazo_total_dias
+
+    def get_previsao_termino_original(self, obj):
+        prev = obj.previsao_termino_original
+        return prev.isoformat() if prev else None
+
+    def get_qtd_aditivos_prazo(self, obj):
+        return len(list(obj.aditivos_prazo.all()))
+
+    def get_qtd_aditivos_valor(self, obj):
+        return len(list(obj.aditivos_valor.all()))
+
     def get_visibilidade_tabs(self, obj):
         return obj.get_visibilidade_tabs()
 
@@ -148,9 +209,10 @@ class ObraListSerializer(serializers.ModelSerializer):
     def get_percentual_executado(self, obj):
         if hasattr(obj, 'medicoes'):
             medicoes_aprovadas = obj.medicoes.filter(status='aprovada')
-            if medicoes_aprovadas.exists() and obj.valor_contrato > 0:
+            valor_ref = obj.valor_contrato_atualizado
+            if medicoes_aprovadas.exists() and valor_ref > 0:
                 total_aprovado = sum((m.valor_total for m in medicoes_aprovadas), Decimal('0'))
-                return float(round((total_aprovado / obj.valor_contrato) * 100, 2))
+                return float(round((total_aprovado / valor_ref) * 100, 2))
         return 0.0
 
     def get_valor_executado(self, obj):
@@ -265,6 +327,15 @@ class ObraSerializer(serializers.ModelSerializer):
     total_fotos = serializers.SerializerMethodField()
     total_documentos = serializers.SerializerMethodField()
     area_total = serializers.DecimalField(source='quantidade', max_digits=12, decimal_places=2, read_only=True)
+    total_valor_aditivos = serializers.SerializerMethodField()
+    valor_contrato_atualizado = serializers.SerializerMethodField()
+    total_dias_aditivos = serializers.SerializerMethodField()
+    prazo_total_dias = serializers.SerializerMethodField()
+    previsao_termino_original = serializers.SerializerMethodField()
+    qtd_aditivos_prazo = serializers.SerializerMethodField()
+    qtd_aditivos_valor = serializers.SerializerMethodField()
+    aditivos_prazo = serializers.SerializerMethodField()
+    aditivos_valor = serializers.SerializerMethodField()
 
     class Meta:
         model = Obra
@@ -281,8 +352,18 @@ class ObraSerializer(serializers.ModelSerializer):
             'unidade',
             'area_total',
             'valor_contrato',
+            'total_valor_aditivos',
+            'valor_contrato_atualizado',
             'data_inicio',
+            'prazo_dias',
+            'total_dias_aditivos',
+            'prazo_total_dias',
+            'previsao_termino_original',
             'previsao_termino',
+            'qtd_aditivos_prazo',
+            'qtd_aditivos_valor',
+            'aditivos_prazo',
+            'aditivos_valor',
             'numero_aditivos',
             'status',
             'empresa',
@@ -314,15 +395,44 @@ class ObraSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['id', 'cnpj_empresa', 'criado_em', 'atualizado_em']
 
+    def get_total_valor_aditivos(self, obj):
+        return f"{obj.total_valor_aditivos:.2f}"
+
+    def get_valor_contrato_atualizado(self, obj):
+        return f"{obj.valor_contrato_atualizado:.2f}"
+
+    def get_total_dias_aditivos(self, obj):
+        return obj.total_dias_aditivos
+
+    def get_prazo_total_dias(self, obj):
+        return obj.prazo_total_dias
+
+    def get_previsao_termino_original(self, obj):
+        prev = obj.previsao_termino_original
+        return prev.isoformat() if prev else None
+
+    def get_qtd_aditivos_prazo(self, obj):
+        return len(list(obj.aditivos_prazo.all()))
+
+    def get_qtd_aditivos_valor(self, obj):
+        return len(list(obj.aditivos_valor.all()))
+
+    def get_aditivos_prazo(self, obj):
+        return obj.get_aditivos_prazo_detalhados()
+
+    def get_aditivos_valor(self, obj):
+        return obj.get_aditivos_valor_detalhados()
+
     def get_visibilidade_tabs(self, obj):
         return obj.get_visibilidade_tabs()
 
     def get_percentual_executado(self, obj):
         if hasattr(obj, 'medicoes'):
             medicoes_aprovadas = obj.medicoes.filter(status='aprovada')
-            if medicoes_aprovadas.exists() and obj.valor_contrato > 0:
+            valor_ref = obj.valor_contrato_atualizado
+            if medicoes_aprovadas.exists() and valor_ref > 0:
                 total_aprovado = sum((m.valor_total for m in medicoes_aprovadas), Decimal('0'))
-                return float(round((total_aprovado / obj.valor_contrato) * 100, 2))
+                return float(round((total_aprovado / valor_ref) * 100, 2))
         return 0.0
 
     def get_valor_executado(self, obj):
@@ -433,6 +543,9 @@ class ObraCreateUpdateSerializer(serializers.ModelSerializer):
     id_obra = serializers.CharField(required=False, allow_blank=True)
     empresa = serializers.PrimaryKeyRelatedField(queryset=Empresa.objects.all(), required=True)
     engenheiros = serializers.PrimaryKeyRelatedField(queryset=Engenheiro.objects.all(), many=True, required=False)
+    prazo_dias = serializers.IntegerField(min_value=0, required=False, allow_null=True)
+    aditivos_prazo = AditivoPrazoInputSerializer(many=True, required=False)
+    aditivos_valor = AditivoValorInputSerializer(many=True, required=False)
 
     class Meta:
         model = Obra
@@ -448,7 +561,10 @@ class ObraCreateUpdateSerializer(serializers.ModelSerializer):
             'unidade',
             'valor_contrato',
             'data_inicio',
+            'prazo_dias',
             'previsao_termino',
+            'aditivos_prazo',
+            'aditivos_valor',
             'numero_aditivos',
             'status',
             'empresa',
@@ -479,7 +595,134 @@ class ObraCreateUpdateSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError('Já existe uma obra com este identificador (id_obra).')
         return value
 
+    def validate(self, attrs):
+        valor_base = attrs.get(
+            'valor_contrato',
+            self.instance.valor_contrato if self.instance else Decimal('0.00'),
+        )
+        if 'aditivos_valor' in attrs:
+            soma_aditivos = sum(
+                (Decimal(str(item['valor'])) for item in attrs['aditivos_valor']),
+                Decimal('0.00'),
+            )
+        elif self.instance:
+            soma_aditivos = self.instance.total_valor_aditivos
+        else:
+            soma_aditivos = Decimal('0.00')
+
+        if valor_base is not None and (Decimal(str(valor_base)) + soma_aditivos) < Decimal('0.00'):
+            raise serializers.ValidationError({
+                'aditivos_valor': 'O valor atualizado do contrato (valor original + aditivos) não pode ser negativo.'
+            })
+        return attrs
+
+    def _sync_aditivos_prazo(self, obra, items):
+        existentes = {ad.id: ad for ad in AditivoPrazo.objects.filter(obra=obra)}
+        mantidos_ids = set()
+        for idx, item in enumerate(items, start=1):
+            ad_id = item.get('id')
+            ordem = item.get('ordem') or idx
+            dias = int(item['dias'])
+            descricao = (item.get('descricao') or '').strip()
+            data_aditivo = item.get('data_aditivo', None)
+            if ad_id and ad_id in existentes:
+                ad = existentes[ad_id]
+                mantidos_ids.add(ad.id)
+                if (
+                    ad.ordem != ordem
+                    or ad.dias != dias
+                    or ad.descricao != descricao
+                    or ad.data_aditivo != data_aditivo
+                ):
+                    ad.ordem = ordem
+                    ad.dias = dias
+                    ad.descricao = descricao
+                    ad.data_aditivo = data_aditivo
+                    ad.save()
+            else:
+                novo = AditivoPrazo.objects.create(
+                    obra=obra,
+                    ordem=ordem,
+                    dias=dias,
+                    descricao=descricao,
+                    data_aditivo=data_aditivo,
+                )
+                mantidos_ids.add(novo.id)
+
+        for ad_id, ad in existentes.items():
+            if ad_id not in mantidos_ids:
+                ad.delete()
+
+    def _sync_aditivos_valor(self, obra, items):
+        existentes = {ad.id: ad for ad in AditivoValor.objects.filter(obra=obra)}
+        mantidos_ids = set()
+        for idx, item in enumerate(items, start=1):
+            ad_id = item.get('id')
+            ordem = item.get('ordem') or idx
+            valor = Decimal(str(item['valor']))
+            descricao = (item.get('descricao') or '').strip()
+            data_aditivo = item.get('data_aditivo', None)
+            if ad_id and ad_id in existentes:
+                ad = existentes[ad_id]
+                mantidos_ids.add(ad.id)
+                if (
+                    ad.ordem != ordem
+                    or ad.valor != valor
+                    or ad.descricao != descricao
+                    or ad.data_aditivo != data_aditivo
+                ):
+                    ad.ordem = ordem
+                    ad.valor = valor
+                    ad.descricao = descricao
+                    ad.data_aditivo = data_aditivo
+                    ad.save()
+            else:
+                novo = AditivoValor.objects.create(
+                    obra=obra,
+                    ordem=ordem,
+                    valor=valor,
+                    descricao=descricao,
+                    data_aditivo=data_aditivo,
+                )
+                mantidos_ids.add(novo.id)
+
+        for ad_id, ad in existentes.items():
+            if ad_id not in mantidos_ids:
+                ad.delete()
+
+    def _clear_aditivos_prefetch(self, obra):
+        if hasattr(obra, '_prefetched_objects_cache') and isinstance(obra._prefetched_objects_cache, dict):
+            obra._prefetched_objects_cache.pop('aditivos_prazo', None)
+            obra._prefetched_objects_cache.pop('aditivos_valor', None)
+
+    @transaction.atomic
+    def create(self, validated_data):
+        aditivos_prazo = validated_data.pop('aditivos_prazo', _UNSET)
+        aditivos_valor = validated_data.pop('aditivos_valor', _UNSET)
+        obra = super().create(validated_data)
+        if aditivos_prazo is not _UNSET:
+            self._sync_aditivos_prazo(obra, aditivos_prazo)
+        if aditivos_valor is not _UNSET:
+            self._sync_aditivos_valor(obra, aditivos_valor)
+        obra.recalcular_previsao_termino(save=True)
+        self._clear_aditivos_prefetch(obra)
+        return obra
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        aditivos_prazo = validated_data.pop('aditivos_prazo', _UNSET)
+        aditivos_valor = validated_data.pop('aditivos_valor', _UNSET)
+        obra = super().update(instance, validated_data)
+        if aditivos_prazo is not _UNSET:
+            self._sync_aditivos_prazo(obra, aditivos_prazo)
+        if aditivos_valor is not _UNSET:
+            self._sync_aditivos_valor(obra, aditivos_valor)
+        obra.recalcular_previsao_termino(save=True)
+        self._clear_aditivos_prefetch(obra)
+        return obra
+
     def to_representation(self, instance):
+        self._clear_aditivos_prefetch(instance)
         return ObraSerializer(instance, context=self.context).data
 
 

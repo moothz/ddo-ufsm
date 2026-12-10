@@ -23,7 +23,7 @@ class PublicoObraListView(APIView):
     permission_classes = [permissions.AllowAny]
 
     def get(self, request):
-        qs = Obra.objects.prefetch_related('medicoes').all()
+        qs = Obra.objects.prefetch_related('medicoes', 'aditivos_prazo', 'aditivos_valor').all()
 
         status_param = request.query_params.get('status')
         if status_param and status_param != 'Todos':
@@ -48,7 +48,7 @@ class PublicoObraListView(APIView):
             medicoes_aprovadas = [m for m in obra.medicoes.all() if m.status == 'aprovada']
             total_aprovado = sum((Decimal(str(m.valor_total)) for m in medicoes_aprovadas), Decimal('0.00'))
             
-            valor_orc = obra.valor_contrato
+            valor_orc = obra.valor_contrato_atualizado
             if hasattr(obra, 'orcamento') and obra.orcamento:
                 itens_folha = obra.orcamento.itens.filter(eh_item_pai=False)
                 if itens_folha.exists():
@@ -109,6 +109,10 @@ class PublicoObraListView(APIView):
                 'status': obra.status,
                 'status_display': obra.get_status_display(),
                 'data_inicio': obra.data_inicio,
+                'prazo_dias': obra.prazo_dias,
+                'total_dias_aditivos': obra.total_dias_aditivos,
+                'prazo_total_dias': obra.prazo_total_dias,
+                'previsao_termino_original': obra.previsao_termino_original,
                 'previsao_termino': obra.previsao_termino,
                 'percentual_executado': perc_exec,
                 'foto_destaque': foto_destaque,
@@ -126,7 +130,7 @@ class PublicoObraDetailView(APIView):
 
     def get(self, request, id):
         obra = get_object_or_404(
-            Obra.objects.prefetch_related('medicoes', 'engenheiros__usuario').select_related('gestor_contrato__usuario'),
+            Obra.objects.prefetch_related('medicoes', 'engenheiros__usuario', 'aditivos_prazo', 'aditivos_valor').select_related('gestor_contrato__usuario'),
             pk=id
         )
         vis_tabs = obra.get_visibilidade_tabs()
@@ -144,7 +148,7 @@ class PublicoObraDetailView(APIView):
         medicoes_aprovadas = [m for m in obra.medicoes.all() if m.status == 'aprovada']
         total_aprovado = sum((Decimal(str(m.valor_total)) for m in medicoes_aprovadas), Decimal('0.00'))
 
-        valor_orc = obra.valor_contrato
+        valor_orc = obra.valor_contrato_atualizado
         if hasattr(obra, 'orcamento') and obra.orcamento:
             itens_folha = obra.orcamento.itens.filter(eh_item_pai=False)
             if itens_folha.exists():
@@ -232,6 +236,10 @@ class PublicoObraDetailView(APIView):
             'status': obra.status,
             'status_display': obra.get_status_display(),
             'data_inicio': obra.data_inicio,
+            'prazo_dias': obra.prazo_dias,
+            'total_dias_aditivos': obra.total_dias_aditivos,
+            'prazo_total_dias': obra.prazo_total_dias,
+            'previsao_termino_original': obra.previsao_termino_original,
             'previsao_termino': obra.previsao_termino,
             'dias_de_obra': dias_de_obra,
             'dias_restantes': dias_restantes,

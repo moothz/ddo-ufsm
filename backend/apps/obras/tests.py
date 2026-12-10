@@ -904,3 +904,245 @@ class ObraAPITests(APITestCase):
         self.assertIn('foto_antiga', res_list2.data[0]['foto_destaque'])
 
 
+class AditivosPrazoValorTest(APITestCase):
+    def setUp(self):
+        self.proinfra = Usuario.objects.create_user(
+            username='proinfra_aditivos',
+            nome='Admin PROINFRA Aditivos',
+            tipo='proinfra',
+            password='123'
+        )
+        emp_user = Usuario.objects.create_user(
+            username='99887766000155',
+            nome='Construtora Aditivos Ltda',
+            tipo='empresa',
+            password='123'
+        )
+        self.empresa = Empresa.objects.create(
+            usuario=emp_user,
+            cnpj='99887766000155',
+            razao_social='Construtora Aditivos Ltda'
+        )
+        self.client.force_authenticate(user=self.proinfra)
+
+    def _base_payload(self, **overrides):
+        data = {
+            'nome': 'Reforma Bloco Aditivos',
+            'numero_contrato': '099/2026',
+            'numero_processo': '23081.099999/2026-01',
+            'objeto_contratado': 'Reforma geral com controle de aditivos',
+            'endereco': 'Campus Camobi - Prédio 99',
+            'quantidade': '833.37',
+            'unidade': 'm²',
+            'valor_contrato': '3449800.00',
+            'data_inicio': '2026-01-12',
+            'prazo_dias': 180,
+            'empresa': self.empresa.id,
+        }
+        data.update(overrides)
+        return data
+
+    def test_calculo_automatico_previsao_termino_e_aditivos_na_criacao(self):
+        payload = self._base_payload(
+            aditivos_prazo=[
+                {'dias': 60, 'descricao': '1º Termo Aditivo de Prazo'},
+                {'dias': 30, 'descricao': '2º Termo Aditivo de Prazo'},
+            ],
+            aditivos_valor=[
+                {'valor': '0.50', 'descricao': '1º Termo Aditivo de Valor'},
+                {'valor': '10000.00', 'descricao': '2º Termo Aditivo de Valor'},
+            ],
+        )
+        res = self.client.post('/api/v1/obras/', payload, format='json')
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+
+        # 2026-01-12 + 180 dias = 2026-07-11
+        self.assertEqual(res.data['prazo_dias'], 180)
+        self.assertEqual(res.data['previsao_termino_original'], '2026-07-11')
+        # + 60 dias = 2026-09-09; + 30 dias = 2026-10-09
+        self.assertEqual(res.data['total_dias_aditivos'], 90)
+        self.assertEqual(res.data['prazo_total_dias'], 270)
+        self.assertEqual(res.data['previsao_termino'], '2026-10-09')
+
+        self.assertEqual(len(res.data['aditivos_prazo']), 2)
+        self.assertEqual(res.data['aditivos_prazo'][0]['dias'], 60)
+        self.assertEqual(res.data['aditivos_prazo'][0]['nova_previsao_termino'], '2026-09-09')
+        self.assertEqual(res.data['aditivos_prazo'][1]['dias'], 30)
+        self.assertEqual(res.data['aditivos_prazo'][1]['nova_previsao_termino'], '2026-10-09')
+
+        # Valor original preservado e valor atualizado calculado cumulativamente
+        self.assertEqual(res.data['valor_contrato'], '3449800.00')
+        self.assertEqual(res.data['total_valor_aditivos'], '10000.50')
+        self.assertEqual(res.data['valor_contrato_atualizado'], '3459800.50')
+
+        self.assertEqual(len(res.data['aditivos_valor']), 2)
+        self.assertEqual(res.data['aditivos_valor'][0]['valor'], '0.50')
+        self.assertEqual(res.data['aditivos_valor'][0]['valor_contrato_atualizado'], '3449800.50')
+        self.assertEqual(res.data['aditivos_valor'][1]['valor'], '10000.00')
+        self.assertEqual(res.data['aditivos_valor'][1]['valor_contrato_atualizado'], '3459800.50')
+
+        # Dashboard e listagem refletem os valores atualizados
+        obra_id = res.data['id']
+        res_dash = self.client.get(f'/api/v1/obras/{obra_id}/dashboard/')
+        self.assertEqual(res_dash.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_dash.data['valor_contrato'], 3449800.0)
+        self.assertEqual(res_dash.data['valor_contrato_atualizado'], 3459800.5)
+        self.assertEqual(res_dash.data['valor_total_orcamento'], 3459800.5)
+        self.assertEqual(res_dash.data['prazo_total_dias'], 270)
+
+        res_list = self.client.get('/api/v1/obras/')
+        self.assertEqual(res_list.status_code, status.HTTP_200_OK)
+        itens_lista = res_list.data['results'] if isinstance(res_list.data, dict) else res_list.data
+        obra_list_item = next(o for o in itens_lista if o['id'] == obra_id)
+        self.assertEqual(obra_list_item['valor_contrato_atualizado'], '3459800.50')
+        self.assertEqual(obra_list_item['qtd_aditivos_prazo'], 2)
+        self.assertEqual(obra_list_item['qtd_aditivos_valor'], 2)
+
+    def test_edicao_preserva_historico_e_patch_parcial_nao_apaga_aditivos(self):
+        res_create = self.client.post(
+            '/api/v1/obras/',
+            self._base_payload(
+                aditivos_prazo=[{'dias': 60}],
+                aditivos_valor=[{'valor': '500.00'}],
+            ),
+            format='json',
+        )
+        self.assertEqual(res_create.status_code, status.HTTP_201_CREATED)
+        obra_id = res_create.data['id']
+        ad_prazo_id = res_create.data['aditivos_prazo'][0]['id']
+        ad_valor_id = res_create.data['aditivos_valor'][0]['id']
+
+        # PATCH parcial sem chaves de aditivos NÃO deve remover aditivos existentes
+        res_partial = self.client.patch(
+            f'/api/v1/obras/{obra_id}/',
+            {'nome': 'Reforma Atualizada'},
+            format='json',
+        )
+        self.assertEqual(res_partial.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(res_partial.data['aditivos_prazo']), 1)
+        self.assertEqual(len(res_partial.data['aditivos_valor']), 1)
+        self.assertEqual(res_partial.data['previsao_termino'], '2026-09-09')
+
+        # PATCH alterando prazo_dias recalcula previsao_termino mantendo o aditivo de 60 dias
+        res_prazo = self.client.patch(
+            f'/api/v1/obras/{obra_id}/',
+            {'prazo_dias': 200},
+            format='json',
+        )
+        self.assertEqual(res_prazo.status_code, status.HTTP_200_OK)
+        # 2026-01-12 + 200 + 60 = 260 dias = 2026-09-29
+        self.assertEqual(res_prazo.data['previsao_termino'], '2026-09-29')
+
+        # PATCH preservando id existente, adicionando novo aditivo e aplicando supressão válida
+        res_edit = self.client.patch(
+            f'/api/v1/obras/{obra_id}/',
+            {
+                'aditivos_prazo': [
+                    {'id': ad_prazo_id, 'dias': 45},
+                    {'dias': 15},
+                ],
+                'aditivos_valor': [
+                    {'id': ad_valor_id, 'valor': '500.00'},
+                    {'valor': '-200.00'},
+                ],
+            },
+            format='json',
+        )
+        self.assertEqual(res_edit.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_edit.data['aditivos_prazo'][0]['id'], ad_prazo_id)
+        self.assertEqual(res_edit.data['total_dias_aditivos'], 60)
+        self.assertEqual(res_edit.data['aditivos_valor'][0]['id'], ad_valor_id)
+        self.assertEqual(res_edit.data['total_valor_aditivos'], '300.00')
+        self.assertEqual(res_edit.data['valor_contrato_atualizado'], '3450100.00')
+
+        # Remover todos os aditivos volta aos valores originais
+        res_clear = self.client.patch(
+            f'/api/v1/obras/{obra_id}/',
+            {'aditivos_prazo': [], 'aditivos_valor': []},
+            format='json',
+        )
+        self.assertEqual(res_clear.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_clear.data['total_dias_aditivos'], 0)
+        self.assertEqual(res_clear.data['previsao_termino'], res_clear.data['previsao_termino_original'])
+        self.assertEqual(res_clear.data['valor_contrato_atualizado'], '3449800.00')
+
+    def test_validacoes_aditivos_e_compatibilidade_legada(self):
+        # Dias <= 0 rejeitado
+        res_bad_prazo = self.client.post(
+            '/api/v1/obras/',
+            self._base_payload(aditivos_prazo=[{'dias': 0}]),
+            format='json',
+        )
+        self.assertEqual(res_bad_prazo.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Valor == 0 rejeitado
+        res_bad_val_zero = self.client.post(
+            '/api/v1/obras/',
+            self._base_payload(aditivos_valor=[{'valor': '0.00'}]),
+            format='json',
+        )
+        self.assertEqual(res_bad_val_zero.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Supressão que deixa valor total negativo rejeitada
+        res_bad_val_neg = self.client.post(
+            '/api/v1/obras/',
+            self._base_payload(valor_contrato='1000.00', aditivos_valor=[{'valor': '-1500.00'}]),
+            format='json',
+        )
+        self.assertEqual(res_bad_val_neg.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Payload legado (data_inicio + previsao_termino sem prazo_dias) deriva prazo_dias
+        legacy_payload = self._base_payload(
+            data_inicio='2026-03-01',
+            previsao_termino='2026-09-01',
+        )
+        legacy_payload.pop('prazo_dias')
+        res_legacy = self.client.post('/api/v1/obras/', legacy_payload, format='json')
+        self.assertEqual(res_legacy.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(res_legacy.data['prazo_dias'], 184)
+        self.assertEqual(res_legacy.data['previsao_termino'], '2026-09-01')
+
+    def test_sincronizacao_direta_model_exclusao_e_auditoria(self):
+        from apps.obras.models import AditivoPrazo, AditivoValor
+
+        obra = Obra.objects.create(
+            nome='Obra ORM Sync',
+            numero_contrato='101/2026',
+            numero_processo='23081.101101/2026-01',
+            objeto_contratado='Teste ORM',
+            endereco='Campus',
+            quantidade=Decimal('100.00'),
+            valor_contrato=Decimal('100000.00'),
+            data_inicio=datetime.date(2026, 1, 1),
+            prazo_dias=100,
+            empresa=self.empresa,
+        )
+        self.assertEqual(obra.previsao_termino, datetime.date(2026, 4, 11))
+
+        ad_p = AditivoPrazo.objects.create(obra=obra, ordem=1, dias=20)
+        obra.refresh_from_db()
+        self.assertEqual(obra.previsao_termino, datetime.date(2026, 5, 1))
+
+        ad_v = AditivoValor.objects.create(obra=obra, ordem=1, valor=Decimal('25000.00'))
+        self.assertEqual(obra.valor_contrato_atualizado, Decimal('125000.00'))
+
+        # Auditoria da obra inclui eventos de aditivos
+        res_audit = self.client.get(f'/api/v1/auditoria/?obra={obra.id}')
+        self.assertEqual(res_audit.status_code, status.HTTP_200_OK)
+        modelos_audit = {item['content_type'] for item in res_audit.data['results']}
+        self.assertIn('aditivoprazo', modelos_audit)
+        self.assertIn('aditivovalor', modelos_audit)
+
+        # Excluir aditivo de prazo via ORM recalcula previsao_termino
+        ad_p.delete()
+        obra.refresh_from_db()
+        self.assertEqual(obra.previsao_termino, datetime.date(2026, 4, 11))
+
+        # Excluir obra pela API remove aditivos sem ProtectedError
+        self.assertIsNotNone(ad_v.id)
+        res_del = self.client.delete(f'/api/v1/obras/{obra.id}/')
+        self.assertEqual(res_del.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(AditivoValor.objects.filter(obra_id=obra.id).exists())
+
+
+

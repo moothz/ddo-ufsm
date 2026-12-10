@@ -1,4 +1,5 @@
 import datetime
+from decimal import Decimal
 from django.db import models
 
 
@@ -76,6 +77,11 @@ class Obra(models.Model):
         null=True,
         blank=True,
         verbose_name='Data de Início'
+    )
+    prazo_dias = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        verbose_name='Prazo Original (dias)'
     )
     previsao_termino = models.DateField(
         null=True,
@@ -197,6 +203,25 @@ class Obra(models.Model):
         if self.empresa_id and hasattr(self.empresa, 'cnpj'):
             self.cnpj_empresa = self.empresa.cnpj
 
+        # Calcula previsão de término automaticamente a partir da data de início, prazo e aditivos
+        if self.data_inicio and self.prazo_dias is not None:
+            total_adit = self._get_total_dias_aditivos_db() if self.pk else 0
+            self.previsao_termino = self.data_inicio + datetime.timedelta(
+                days=int(self.prazo_dias) + total_adit
+            )
+        elif (
+            self.data_inicio
+            and self.previsao_termino
+            and self.prazo_dias is None
+            and self.previsao_termino >= self.data_inicio
+        ):
+            total_adit = self._get_total_dias_aditivos_db() if self.pk else 0
+            diff = (self.previsao_termino - self.data_inicio).days - total_adit
+            if diff >= 0:
+                self.prazo_dias = diff
+        elif not self.data_inicio and self.prazo_dias is not None:
+            self.previsao_termino = None
+
         # Gera id_obra sequencial por ano se não for informado
         if not self.id_obra:
             ano = self.data_inicio.year if self.data_inicio else datetime.date.today().year
@@ -219,6 +244,119 @@ class Obra(models.Model):
         super().save(*args, **kwargs)
         if self.numero_aditivos and self.numero_aditivos > 0:
             self.sync_aditivos_orcamentos()
+
+    def _get_total_dias_aditivos_db(self):
+        if not self.pk:
+            return 0
+        agg = AditivoPrazo.objects.filter(obra_id=self.pk).aggregate(total=models.Sum('dias'))
+        return int(agg.get('total') or 0)
+
+    @property
+    def total_dias_aditivos(self):
+        if not self.pk:
+            return 0
+        return sum((int(a.dias or 0) for a in self.aditivos_prazo.all()), 0)
+
+    @property
+    def prazo_total_dias(self):
+        if self.prazo_dias is not None:
+            return int(self.prazo_dias) + self.total_dias_aditivos
+        if self.total_dias_aditivos > 0:
+            return self.total_dias_aditivos
+        return None
+
+    @property
+    def previsao_termino_original(self):
+        if self.data_inicio and self.prazo_dias is not None:
+            return self.data_inicio + datetime.timedelta(days=int(self.prazo_dias))
+        if self.previsao_termino:
+            total_adit = self.total_dias_aditivos
+            if total_adit > 0:
+                return self.previsao_termino - datetime.timedelta(days=total_adit)
+            return self.previsao_termino
+        return None
+
+    @property
+    def previsao_termino_atualizada(self):
+        if self.data_inicio and self.prazo_dias is not None:
+            return self.data_inicio + datetime.timedelta(
+                days=int(self.prazo_dias) + self.total_dias_aditivos
+            )
+        return self.previsao_termino
+
+    @property
+    def total_valor_aditivos(self):
+        if not self.pk:
+            return Decimal('0.00')
+        return sum((Decimal(str(a.valor or 0)) for a in self.aditivos_valor.all()), Decimal('0.00'))
+
+    @property
+    def valor_contrato_atualizado(self):
+        base = self.valor_contrato if self.valor_contrato is not None else Decimal('0.00')
+        return base + self.total_valor_aditivos
+
+    def recalcular_previsao_termino(self, save=True):
+        """Recalcula e sincroniza previsao_termino considerando prazo original e aditivos de prazo."""
+        if hasattr(self, '_prefetched_objects_cache') and isinstance(self._prefetched_objects_cache, dict):
+            self._prefetched_objects_cache.pop('aditivos_prazo', None)
+
+        if self.data_inicio and self.prazo_dias is not None:
+            total_adit = self._get_total_dias_aditivos_db()
+            nova_previsao = self.data_inicio + datetime.timedelta(
+                days=int(self.prazo_dias) + total_adit
+            )
+            if nova_previsao != self.previsao_termino:
+                self.previsao_termino = nova_previsao
+                if save and self.pk:
+                    Obra.objects.filter(pk=self.pk).update(previsao_termino=nova_previsao)
+            return nova_previsao
+        return self.previsao_termino
+
+    def get_aditivos_prazo_detalhados(self):
+        if not self.pk:
+            return []
+        base_date = self.previsao_termino_original
+        dias_acum = 0
+        itens = []
+        for idx, ad in enumerate(self.aditivos_prazo.all(), start=1):
+            dias_acum += int(ad.dias or 0)
+            nova_prev = (base_date + datetime.timedelta(days=dias_acum)) if base_date else None
+            prazo_acum = (int(self.prazo_dias) + dias_acum) if self.prazo_dias is not None else None
+            itens.append({
+                'id': ad.id,
+                'ordem': ad.ordem or idx,
+                'dias': int(ad.dias),
+                'descricao': ad.descricao or '',
+                'data_aditivo': ad.data_aditivo.isoformat() if ad.data_aditivo else None,
+                'dias_acumulados': dias_acum,
+                'prazo_total_acumulado': prazo_acum,
+                'nova_previsao_termino': nova_prev.isoformat() if nova_prev else None,
+                'criado_em': ad.criado_em,
+                'atualizado_em': ad.atualizado_em,
+            })
+        return itens
+
+    def get_aditivos_valor_detalhados(self):
+        if not self.pk:
+            return []
+        base_valor = self.valor_contrato if self.valor_contrato is not None else Decimal('0.00')
+        aditivos_acum = Decimal('0.00')
+        itens = []
+        for idx, ad in enumerate(self.aditivos_valor.all(), start=1):
+            val = Decimal(str(ad.valor or 0))
+            aditivos_acum += val
+            itens.append({
+                'id': ad.id,
+                'ordem': ad.ordem or idx,
+                'valor': f"{val:.2f}",
+                'descricao': ad.descricao or '',
+                'data_aditivo': ad.data_aditivo.isoformat() if ad.data_aditivo else None,
+                'valor_aditivos_acumulado': f"{aditivos_acum:.2f}",
+                'valor_contrato_atualizado': f"{(base_valor + aditivos_acum):.2f}",
+                'criado_em': ad.criado_em,
+                'atualizado_em': ad.atualizado_em,
+            })
+        return itens
 
     @property
     def orcamento(self):
@@ -436,4 +574,92 @@ class MensagemObra(models.Model):
 
     def __str__(self):
         return f"[{self.get_canal_display()}] {self.autor.nome} - Obra {self.obra.id_obra}"
+
+
+class AditivoPrazo(models.Model):
+    obra = models.ForeignKey(
+        Obra,
+        on_delete=models.CASCADE,
+        related_name='aditivos_prazo',
+        verbose_name='Obra'
+    )
+    ordem = models.PositiveIntegerField(
+        default=1,
+        verbose_name='Ordem / Sequência'
+    )
+    dias = models.PositiveIntegerField(
+        verbose_name='Dias Adicionados'
+    )
+    descricao = models.CharField(
+        max_length=255,
+        blank=True,
+        default='',
+        verbose_name='Descrição / Justificativa'
+    )
+    data_aditivo = models.DateField(
+        null=True,
+        blank=True,
+        verbose_name='Data do Aditivo'
+    )
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Aditivo de Prazo'
+        verbose_name_plural = 'Aditivos de Prazo'
+        ordering = ['ordem', 'id']
+
+    def __str__(self):
+        return f"Aditivo Prazo #{self.ordem} (+{self.dias}d) - Obra {self.obra.id_obra}"
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        if self.obra_id:
+            self.obra.recalcular_previsao_termino(save=True)
+
+    def delete(self, *args, **kwargs):
+        obra = self.obra if self.obra_id else None
+        result = super().delete(*args, **kwargs)
+        if obra is not None:
+            obra.recalcular_previsao_termino(save=True)
+        return result
+
+
+class AditivoValor(models.Model):
+    obra = models.ForeignKey(
+        Obra,
+        on_delete=models.CASCADE,
+        related_name='aditivos_valor',
+        verbose_name='Obra'
+    )
+    ordem = models.PositiveIntegerField(
+        default=1,
+        verbose_name='Ordem / Sequência'
+    )
+    valor = models.DecimalField(
+        max_digits=15,
+        decimal_places=2,
+        verbose_name='Valor do Aditivo (R$)'
+    )
+    descricao = models.CharField(
+        max_length=255,
+        blank=True,
+        default='',
+        verbose_name='Descrição / Justificativa'
+    )
+    data_aditivo = models.DateField(
+        null=True,
+        blank=True,
+        verbose_name='Data do Aditivo'
+    )
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Aditivo de Valor'
+        verbose_name_plural = 'Aditivos de Valor'
+        ordering = ['ordem', 'id']
+
+    def __str__(self):
+        return f"Aditivo Valor #{self.ordem} (R$ {self.valor}) - Obra {self.obra.id_obra}"
 

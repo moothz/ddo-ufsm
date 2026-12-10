@@ -71,7 +71,7 @@
                     <strong>Empresa: </strong>{{ obra.empresa_nome || obra.empresa_detalhes?.razao_social || obra.empresa_detalhes?.nome || 'Não definida' }}
                   </div>
                   <div class="col-12 col-sm-6 text-sm-right">
-                    <strong>Valor: </strong><span class="text-weight-bold text-primary">{{ formatMoeda(obra.valor_contrato) }}</span>
+                    <strong>Valor: </strong><span class="text-weight-bold text-primary">{{ formatMoeda(obra.valor_contrato_atualizado ?? obra.valor_contrato) }}</span>
                   </div>
                 </div>
 
@@ -296,7 +296,7 @@
                     <strong>Empresa: </strong>{{ obra.empresa_nome || obra.empresa_detalhes?.razao_social || obra.empresa_detalhes?.nome || 'Não definida' }}
                   </div>
                   <div class="col-12 col-sm-6 text-sm-right">
-                    <strong>Valor: </strong><span class="text-weight-bold text-grey-9">{{ formatMoeda(obra.valor_contrato) }}</span>
+                    <strong>Valor: </strong><span class="text-weight-bold text-grey-9">{{ formatMoeda(obra.valor_contrato_atualizado ?? obra.valor_contrato) }}</span>
                   </div>
                 </div>
 

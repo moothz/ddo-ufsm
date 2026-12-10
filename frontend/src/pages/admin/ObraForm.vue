@@ -163,7 +163,7 @@
                   </q-select>
                 </div>
 
-                <div class="col-12 col-sm-6">
+                <div class="col-12 col-sm-4">
                   <q-input
                     v-model="form.data_inicio"
                     type="date"
@@ -173,15 +173,250 @@
                     stack-label
                   />
                 </div>
-                <div class="col-12 col-sm-6">
+                <div class="col-12 col-sm-4">
                   <q-input
-                    v-model="form.previsao_termino"
-                    type="date"
-                    label="Previsão de Término"
+                    v-model.number="form.prazo_dias"
+                    type="number"
+                    min="0"
+                    step="1"
+                    label="Prazo (dias)"
                     outlined
                     dense
-                    stack-label
+                    suffix="dias"
+                    placeholder="Ex: 180"
+                    :rules="[
+                      val => val === '' || val === null || val === undefined || (Number.isInteger(Number(val)) && Number(val) >= 0) || 'Informe um número inteiro ≥ 0'
+                    ]"
                   />
+                </div>
+                <div class="col-12 col-sm-4">
+                  <div class="computed-box q-px-sm q-py-xs rounded-borders">
+                    <div class="text-caption text-primary text-weight-medium" style="line-height: 1.1;">
+                      Previsão de Término
+                    </div>
+                    <div class="row items-center q-gutter-xs q-mt-xs">
+                      <q-icon name="event" size="18px" color="primary" />
+                      <span class="text-body2 text-weight-bold text-dark">
+                        {{ previsaoTerminoOriginalBr || 'Automática' }}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Seção: Aditivo de Prazo -->
+                <div class="col-12">
+                  <div class="aditivo-section rounded-borders overflow-hidden">
+                    <div class="aditivo-header row items-center justify-between q-px-md q-py-sm">
+                      <div class="row items-center q-gutter-sm">
+                        <q-icon name="more_time" size="20px" color="primary" />
+                        <span class="text-subtitle2 text-weight-bold text-primary">Aditivo de Prazo</span>
+                        <q-badge
+                          v-if="form.aditivos_prazo.length > 0"
+                          color="primary"
+                          text-color="white"
+                          class="q-px-sm"
+                        >
+                          +{{ totalDiasAditivos }} dia(s)
+                        </q-badge>
+                      </div>
+                      <q-btn
+                        flat
+                        round
+                        dense
+                        icon="add"
+                        color="primary"
+                        @click="adicionarAditivoPrazo"
+                      >
+                        <q-tooltip>Adicionar aditivo de prazo</q-tooltip>
+                      </q-btn>
+                    </div>
+
+                    <div class="q-pa-md bg-white">
+                      <div
+                        v-if="form.aditivos_prazo.length === 0"
+                        class="text-caption text-grey-6 text-italic"
+                      >
+                        Nenhum aditivo de prazo registrado. Clique em <strong>(+)</strong> para adicionar.
+                      </div>
+
+                      <div v-else class="q-gutter-y-sm">
+                        <div
+                          v-for="(item, idx) in aditivosPrazoCalculados"
+                          :key="item._uid"
+                          class="row q-col-gutter-sm items-start aditivo-row"
+                        >
+                          <div class="col-auto flex items-center" style="min-height: 40px;">
+                            <q-badge color="blue-1" text-color="primary" class="text-weight-bold q-px-sm q-py-xs">
+                              #{{ idx + 1 }}
+                            </q-badge>
+                          </div>
+                          <div class="col-12 col-sm-5">
+                            <q-input
+                              v-model.number="form.aditivos_prazo[idx].dias"
+                              type="number"
+                              min="1"
+                              step="1"
+                              label="Dias Adicionados *"
+                              outlined
+                              dense
+                              suffix="dias"
+                              lazy-rules
+                              :rules="[
+                                val => (val !== '' && val !== null && val !== undefined && Number.isInteger(Number(val)) && Number(val) > 0) || 'Informe dias (> 0)'
+                              ]"
+                            />
+                          </div>
+                          <div class="col-10 col-sm">
+                            <div class="computed-box q-px-sm q-py-xs rounded-borders">
+                              <div class="text-caption text-primary text-weight-medium" style="line-height: 1.1;">
+                                Nova Previsão de Término
+                              </div>
+                              <div class="row items-center q-gutter-xs q-mt-xs">
+                                <q-icon name="event_available" size="18px" color="primary" />
+                                <span class="text-body2 text-weight-bold text-dark">
+                                  {{ item.novaPrevisaoBr || `+${item.diasAcumulados} dia(s)` }}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                          <div class="col-auto flex items-center" style="min-height: 40px;">
+                            <q-btn
+                              flat
+                              round
+                              dense
+                              icon="delete_outline"
+                              color="negative"
+                              @click="removerAditivoPrazo(idx)"
+                            >
+                              <q-tooltip>Remover aditivo de prazo</q-tooltip>
+                            </q-btn>
+                          </div>
+                        </div>
+
+                        <q-separator class="q-my-sm" />
+                        <div class="row items-center justify-between text-caption text-grey-8">
+                          <span>
+                            Prazo total atualizado:
+                            <strong class="text-primary">{{ prazoTotalDias !== null ? `${prazoTotalDias} dias` : `+${totalDiasAditivos} dias` }}</strong>
+                          </span>
+                          <span v-if="previsaoTerminoAtualizadaBr">
+                            Previsão de término atualizada:
+                            <strong class="text-primary">{{ previsaoTerminoAtualizadaBr }}</strong>
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Seção: Aditivo de Valor -->
+                <div class="col-12">
+                  <div class="aditivo-section rounded-borders overflow-hidden">
+                    <div class="aditivo-header row items-center justify-between q-px-md q-py-sm">
+                      <div class="row items-center q-gutter-sm">
+                        <q-icon name="add_card" size="20px" color="primary" />
+                        <span class="text-subtitle2 text-weight-bold text-primary">Aditivo de Valor</span>
+                        <q-badge
+                          v-if="form.aditivos_valor.length > 0"
+                          color="primary"
+                          text-color="white"
+                          class="q-px-sm"
+                        >
+                          {{ totalValorAditivos >= 0 ? '+' : '' }}{{ formatMoeda(totalValorAditivos) }}
+                        </q-badge>
+                      </div>
+                      <q-btn
+                        flat
+                        round
+                        dense
+                        icon="add"
+                        color="primary"
+                        @click="adicionarAditivoValor"
+                      >
+                        <q-tooltip>Adicionar aditivo de valor</q-tooltip>
+                      </q-btn>
+                    </div>
+
+                    <div class="q-pa-md bg-white">
+                      <div
+                        v-if="form.aditivos_valor.length === 0"
+                        class="text-caption text-grey-6 text-italic"
+                      >
+                        Nenhum aditivo de valor registrado. Clique em <strong>(+)</strong> para adicionar.
+                      </div>
+
+                      <div v-else class="q-gutter-y-sm">
+                        <div
+                          v-for="(item, idx) in aditivosValorCalculados"
+                          :key="item._uid"
+                          class="row q-col-gutter-sm items-start aditivo-row"
+                        >
+                          <div class="col-auto flex items-center" style="min-height: 40px;">
+                            <q-badge color="blue-1" text-color="primary" class="text-weight-bold q-px-sm q-py-xs">
+                              #{{ idx + 1 }}
+                            </q-badge>
+                          </div>
+                          <div class="col-12 col-sm-5">
+                            <q-input
+                              v-model="form.aditivos_valor[idx].valor"
+                              type="number"
+                              step="0.01"
+                              label="Valor do Aditivo (R$) *"
+                              outlined
+                              dense
+                              lazy-rules
+                              :rules="[
+                                val => (val !== '' && val !== null && val !== undefined && !Number.isNaN(Number(val)) && Number(val) !== 0) || 'Informe um valor ≠ 0'
+                              ]"
+                            >
+                              <template v-slot:prepend><span class="text-caption text-grey-7">R$</span></template>
+                            </q-input>
+                          </div>
+                          <div class="col-10 col-sm">
+                            <div class="computed-box q-px-sm q-py-xs rounded-borders">
+                              <div class="text-caption text-primary text-weight-medium" style="line-height: 1.1;">
+                                Valor Atualizado do Contrato (R$)
+                              </div>
+                              <div class="row items-center q-gutter-xs q-mt-xs">
+                                <span
+                                  class="text-body2 text-weight-bold"
+                                  :class="item.valorAtualizado < 0 ? 'text-negative' : 'text-dark'"
+                                >
+                                  {{ formatMoeda(item.valorAtualizado) }}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                          <div class="col-auto flex items-center" style="min-height: 40px;">
+                            <q-btn
+                              flat
+                              round
+                              dense
+                              icon="delete_outline"
+                              color="negative"
+                              @click="removerAditivoValor(idx)"
+                            >
+                              <q-tooltip>Remover aditivo de valor</q-tooltip>
+                            </q-btn>
+                          </div>
+                        </div>
+
+                        <q-separator class="q-my-sm" />
+                        <div class="row items-center justify-between text-caption text-grey-8">
+                          <span>
+                            Total em aditivos:
+                            <strong class="text-primary">{{ formatMoeda(totalValorAditivos) }}</strong>
+                          </span>
+                          <span>
+                            Valor total atualizado do contrato:
+                            <strong :class="valorContratoAtualizado < 0 ? 'text-negative' : 'text-primary'">
+                              {{ formatMoeda(valorContratoAtualizado) }}
+                            </strong>
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                 </div>
 
                 <div class="col-12 col-sm-6">
@@ -189,9 +424,10 @@
                     v-model.number="form.numero_aditivos"
                     type="number"
                     min="0"
-                    label="Número de Aditivos"
+                    label="Planilhas de Aditivo (Orçamento)"
                     outlined
                     dense
+                    hint="Quantidade de planilhas de aditivo vinculadas ao orçamento"
                   />
                 </div>
                 <div class="col-12 col-sm-6">
@@ -436,7 +672,10 @@ const form = reactive({
   unidade: 'm²',
   valor_contrato: '',
   data_inicio: '',
+  prazo_dias: '',
   previsao_termino: '',
+  aditivos_prazo: [],
+  aditivos_valor: [],
   numero_aditivos: 0,
   limiar_alerta_dias: 5,
   status: 'ativa',
@@ -446,6 +685,148 @@ const form = reactive({
   gestor_contrato: null,
   engenheiros: [],
 })
+
+let _uidSeq = 1
+function nextUid() {
+  _uidSeq += 1
+  return `ad_${_uidSeq}`
+}
+
+function addDaysIso(isoDate, days) {
+  if (!isoDate || typeof isoDate !== 'string') return ''
+  const parts = isoDate.split('-').map(Number)
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return ''
+  const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]))
+  dt.setUTCDate(dt.getUTCDate() + Number(days || 0))
+  const y = dt.getUTCFullYear()
+  const m = String(dt.getUTCMonth() + 1).padStart(2, '0')
+  const d = String(dt.getUTCDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+function formatDataBr(isoDate) {
+  if (!isoDate || typeof isoDate !== 'string') return ''
+  const parts = isoDate.split('-')
+  if (parts.length !== 3) return isoDate
+  return `${parts[2]}/${parts[1]}/${parts[0]}`
+}
+
+function formatMoeda(val) {
+  const num = Number(val)
+  if (Number.isNaN(num)) return 'R$ 0,00'
+  return num.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+}
+
+function toCents(val) {
+  if (val === '' || val === null || val === undefined) return 0
+  const num = Number(val)
+  if (Number.isNaN(num)) return 0
+  return Math.round(num * 100)
+}
+
+const prazoDiasValido = computed(() => {
+  if (form.prazo_dias === '' || form.prazo_dias === null || form.prazo_dias === undefined) return null
+  const num = Number(form.prazo_dias)
+  if (Number.isNaN(num) || num < 0) return null
+  return Math.trunc(num)
+})
+
+const previsaoTerminoOriginalIso = computed(() => {
+  if (form.data_inicio && prazoDiasValido.value !== null) {
+    return addDaysIso(form.data_inicio, prazoDiasValido.value)
+  }
+  return ''
+})
+
+const previsaoTerminoOriginalBr = computed(() => formatDataBr(previsaoTerminoOriginalIso.value))
+
+const totalDiasAditivos = computed(() => {
+  return form.aditivos_prazo.reduce((acc, item) => {
+    const d = Number(item.dias)
+    return acc + (!Number.isNaN(d) && d > 0 ? Math.trunc(d) : 0)
+  }, 0)
+})
+
+const prazoTotalDias = computed(() => {
+  if (prazoDiasValido.value !== null) {
+    return prazoDiasValido.value + totalDiasAditivos.value
+  }
+  return null
+})
+
+const aditivosPrazoCalculados = computed(() => {
+  let diasAcum = 0
+  const baseIso = previsaoTerminoOriginalIso.value
+  return form.aditivos_prazo.map(item => {
+    const d = Number(item.dias)
+    const diasVal = !Number.isNaN(d) && d > 0 ? Math.trunc(d) : 0
+    diasAcum += diasVal
+    const novaIso = baseIso ? addDaysIso(baseIso, diasAcum) : ''
+    return {
+      ...item,
+      diasAcumulados: diasAcum,
+      novaPrevisaoIso: novaIso,
+      novaPrevisaoBr: formatDataBr(novaIso),
+    }
+  })
+})
+
+const previsaoTerminoAtualizadaIso = computed(() => {
+  if (!previsaoTerminoOriginalIso.value) return ''
+  return addDaysIso(previsaoTerminoOriginalIso.value, totalDiasAditivos.value)
+})
+
+const previsaoTerminoAtualizadaBr = computed(() => formatDataBr(previsaoTerminoAtualizadaIso.value))
+
+const aditivosValorCalculados = computed(() => {
+  const baseCents = toCents(form.valor_contrato)
+  let aditivosCents = 0
+  return form.aditivos_valor.map(item => {
+    aditivosCents += toCents(item.valor)
+    const atualizadoCents = baseCents + aditivosCents
+    return {
+      ...item,
+      valorAtualizado: atualizadoCents / 100,
+    }
+  })
+})
+
+const totalValorAditivos = computed(() => {
+  const cents = form.aditivos_valor.reduce((acc, item) => acc + toCents(item.valor), 0)
+  return cents / 100
+})
+
+const valorContratoAtualizado = computed(() => {
+  return (toCents(form.valor_contrato) + toCents(totalValorAditivos.value)) / 100
+})
+
+function adicionarAditivoPrazo() {
+  form.aditivos_prazo.push({
+    _uid: nextUid(),
+    id: null,
+    dias: '',
+    descricao: '',
+    data_aditivo: '',
+  })
+}
+
+function removerAditivoPrazo(idx) {
+  form.aditivos_prazo.splice(idx, 1)
+}
+
+function adicionarAditivoValor() {
+  form.aditivos_valor.push({
+    _uid: nextUid(),
+    id: null,
+    valor: '',
+    descricao: '',
+    data_aditivo: '',
+  })
+}
+
+function removerAditivoValor(idx) {
+  form.aditivos_valor.splice(idx, 1)
+}
 
 async function carregarEmpresas() {
   loadingEmpresas.value = true
@@ -502,7 +883,22 @@ async function carregarDadosObra() {
     }
     form.valor_contrato = obra.valor_contrato || ''
     form.data_inicio = obra.data_inicio || ''
+    form.prazo_dias = obra.prazo_dias !== null && obra.prazo_dias !== undefined ? obra.prazo_dias : ''
     form.previsao_termino = obra.previsao_termino || ''
+    form.aditivos_prazo = (obra.aditivos_prazo || []).map(ad => ({
+      _uid: nextUid(),
+      id: ad.id || null,
+      dias: ad.dias,
+      descricao: ad.descricao || '',
+      data_aditivo: ad.data_aditivo || '',
+    }))
+    form.aditivos_valor = (obra.aditivos_valor || []).map(ad => ({
+      _uid: nextUid(),
+      id: ad.id || null,
+      valor: ad.valor,
+      descricao: ad.descricao || '',
+      data_aditivo: ad.data_aditivo || '',
+    }))
     form.numero_aditivos = obra.numero_aditivos || 0
     form.limiar_alerta_dias = obra.limiar_alerta_dias || 5
     form.status = obra.status || 'ativa'
@@ -522,8 +918,38 @@ function formatCnpj(cnpj) {
 }
 
 async function salvarObra() {
+  if (valorContratoAtualizado.value < 0) {
+    $q.notify({
+      type: 'negative',
+      message: 'O valor atualizado do contrato (original + aditivos) não pode ser negativo.',
+    })
+    return
+  }
+
   saving.value = true
   try {
+    const aditivosPrazoPayload = form.aditivos_prazo.map((item, idx) => {
+      const obj = {
+        ordem: idx + 1,
+        dias: Number(item.dias),
+        descricao: (item.descricao || '').trim(),
+        data_aditivo: item.data_aditivo || null,
+      }
+      if (item.id) obj.id = item.id
+      return obj
+    })
+
+    const aditivosValorPayload = form.aditivos_valor.map((item, idx) => {
+      const obj = {
+        ordem: idx + 1,
+        valor: Number(item.valor).toFixed(2),
+        descricao: (item.descricao || '').trim(),
+        data_aditivo: item.data_aditivo || null,
+      }
+      if (item.id) obj.id = item.id
+      return obj
+    })
+
     const payload = {
       nome: form.nome,
       numero_contrato: form.numero_contrato,
@@ -534,7 +960,10 @@ async function salvarObra() {
       unidade: form.unidade,
       valor_contrato: form.valor_contrato,
       data_inicio: form.data_inicio || null,
-      previsao_termino: form.previsao_termino || null,
+      prazo_dias: prazoDiasValido.value,
+      previsao_termino: previsaoTerminoAtualizadaIso.value || null,
+      aditivos_prazo: aditivosPrazoPayload,
+      aditivos_valor: aditivosValorPayload,
       numero_aditivos: form.numero_aditivos,
       limiar_alerta_dias: form.limiar_alerta_dias,
       status: form.status,
@@ -567,6 +996,14 @@ async function salvarObra() {
       else if (errData.id_obra) msg = `ID da Obra: ${errData.id_obra[0]}`
       else if (errData.numero_contrato) msg = `Contrato: ${errData.numero_contrato[0]}`
       else if (errData.empresa) msg = `Empresa: ${errData.empresa[0]}`
+      else if (errData.prazo_dias) msg = `Prazo: ${errData.prazo_dias[0]}`
+      else if (errData.aditivos_prazo) {
+        const first = Array.isArray(errData.aditivos_prazo) ? errData.aditivos_prazo[0] : errData.aditivos_prazo
+        msg = typeof first === 'string' ? `Aditivo de Prazo: ${first}` : 'Verifique os valores informados em Aditivo de Prazo.'
+      } else if (errData.aditivos_valor) {
+        const first = Array.isArray(errData.aditivos_valor) ? errData.aditivos_valor[0] : errData.aditivos_valor
+        msg = typeof first === 'string' ? `Aditivo de Valor: ${first}` : 'Verifique os valores informados em Aditivo de Valor.'
+      }
     }
     $q.notify({ type: 'negative', message: msg })
   } finally {
@@ -581,3 +1018,20 @@ onMounted(async () => {
   }
 })
 </script>
+
+<style scoped>
+.computed-box {
+  background-color: color-mix(in srgb, var(--q-primary) 7%, white);
+  border: 1px solid color-mix(in srgb, var(--q-primary) 22%, white);
+  min-height: 40px;
+}
+
+.aditivo-section {
+  border: 1px solid color-mix(in srgb, var(--q-primary) 20%, white);
+}
+
+.aditivo-header {
+  background-color: color-mix(in srgb, var(--q-primary) 10%, white);
+  border-bottom: 1px solid color-mix(in srgb, var(--q-primary) 16%, white);
+}
+</style>

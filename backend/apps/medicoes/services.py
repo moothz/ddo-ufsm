@@ -29,7 +29,7 @@ def obter_valor_total_obra(obra, orcamento=None):
                 total += sum((i.valor_total_base for i in raizes), Decimal('0.00'))
 
     if total <= Decimal('0.00') and orcamento is None:
-        total = obra.valor_contrato or Decimal('0.00')
+        total = obra.valor_contrato_atualizado or Decimal('0.00')
 
     return total
 

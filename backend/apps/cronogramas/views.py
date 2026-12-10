@@ -61,7 +61,7 @@ class CronogramaObraView(APIView):
             medicoes_aprovadas = obra.medicoes.filter(status='aprovada').order_by('numero')
             total_aprovado = sum((Decimal(str(m.valor_total)) for m in medicoes_aprovadas), Decimal('0.00'))
 
-            valor_orc = obra.valor_contrato
+            valor_orc = obra.valor_contrato_atualizado
             if hasattr(obra, 'orcamento') and obra.orcamento:
                 itens_folha = obra.orcamento.itens.filter(eh_item_pai=False)
                 if itens_folha.exists():
