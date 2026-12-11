@@ -374,8 +374,17 @@
                           </div>
                           <div class="col-10 col-sm">
                             <div class="computed-box q-px-sm q-py-xs rounded-borders">
-                              <div class="text-caption text-primary text-weight-medium" style="line-height: 1.1;">
-                                Valor Atualizado do Contrato (R$)
+                              <div class="row items-center justify-between">
+                                <div class="text-caption text-primary text-weight-medium" style="line-height: 1.1;">
+                                  Valor Atualizado do Contrato (R$)
+                                </div>
+                                <span
+                                  v-if="temEventosFinanceirosMistos"
+                                  class="text-caption text-grey-7"
+                                  style="font-size: 11px; line-height: 1.1;"
+                                >
+                                  Seq. #{{ item.ordemCronologica }}
+                                </span>
                               </div>
                               <div class="row items-center q-gutter-xs q-mt-xs">
                                 <span
@@ -404,15 +413,170 @@
                         <q-separator class="q-my-sm" />
                         <div class="row items-center justify-between text-caption text-grey-8">
                           <span>
-                            Total em aditivos:
+                            Total em aditivos de valor:
                             <strong class="text-primary">{{ formatMoeda(totalValorAditivos) }}</strong>
                           </span>
                           <span>
-                            Valor total atualizado do contrato:
+                            Valor atualizado do contrato:
                             <strong :class="valorContratoAtualizado < 0 ? 'text-negative' : 'text-primary'">
                               {{ formatMoeda(valorContratoAtualizado) }}
                             </strong>
                           </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Seção: Reajustes Contratuais -->
+                <div class="col-12">
+                  <div class="aditivo-section rounded-borders overflow-hidden">
+                    <div class="aditivo-header row items-center justify-between q-px-md q-py-sm">
+                      <div class="row items-center q-gutter-sm">
+                        <q-icon name="trending_up" size="20px" color="primary" />
+                        <span class="text-subtitle2 text-weight-bold text-primary">Reajustes Contratuais</span>
+                        <q-badge
+                          v-if="form.reajustes_contratuais.length > 0"
+                          color="primary"
+                          text-color="white"
+                          class="q-px-sm"
+                        >
+                          {{ totalReajustesContratuais >= 0 ? '+' : '' }}{{ formatMoeda(totalReajustesContratuais) }}
+                        </q-badge>
+                      </div>
+                      <q-btn
+                        flat
+                        round
+                        dense
+                        icon="add"
+                        color="primary"
+                        @click="adicionarReajusteContratual"
+                      >
+                        <q-tooltip>Adicionar reajuste contratual</q-tooltip>
+                      </q-btn>
+                    </div>
+
+                    <div class="q-pa-md bg-white">
+                      <div
+                        v-if="form.reajustes_contratuais.length === 0"
+                        class="text-caption text-grey-6 text-italic"
+                      >
+                        Nenhum reajuste contratual registrado. Clique em <strong>(+)</strong> para adicionar.
+                      </div>
+
+                      <div v-else class="q-gutter-y-sm">
+                        <div
+                          v-for="(item, idx) in reajustesContratuaisCalculados"
+                          :key="item._uid"
+                          class="row q-col-gutter-sm items-start aditivo-row"
+                        >
+                          <div class="col-auto flex items-center" style="min-height: 40px;">
+                            <q-badge color="blue-1" text-color="primary" class="text-weight-bold q-px-sm q-py-xs">
+                              #{{ idx + 1 }}
+                            </q-badge>
+                          </div>
+                          <div class="col-12 col-sm-5">
+                            <q-input
+                              v-model="form.reajustes_contratuais[idx].valor"
+                              type="number"
+                              step="0.01"
+                              label="Valor do Reajuste (R$) *"
+                              outlined
+                              dense
+                              lazy-rules
+                              :rules="[
+                                val => (val !== '' && val !== null && val !== undefined && !Number.isNaN(Number(val)) && Number(val) !== 0) || 'Informe um valor ≠ 0'
+                              ]"
+                            >
+                              <template v-slot:prepend><span class="text-caption text-grey-7">R$</span></template>
+                            </q-input>
+                          </div>
+                          <div class="col-10 col-sm">
+                            <div class="computed-box q-px-sm q-py-xs rounded-borders">
+                              <div class="row items-center justify-between">
+                                <div class="text-caption text-primary text-weight-medium" style="line-height: 1.1;">
+                                  Valor Atualizado do Contrato (R$)
+                                </div>
+                                <span
+                                  v-if="temEventosFinanceirosMistos"
+                                  class="text-caption text-grey-7"
+                                  style="font-size: 11px; line-height: 1.1;"
+                                >
+                                  Seq. #{{ item.ordemCronologica }}
+                                </span>
+                              </div>
+                              <div class="row items-center q-gutter-xs q-mt-xs">
+                                <span
+                                  class="text-body2 text-weight-bold"
+                                  :class="item.valorAtualizado < 0 ? 'text-negative' : 'text-dark'"
+                                >
+                                  {{ formatMoeda(item.valorAtualizado) }}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                          <div class="col-auto flex items-center" style="min-height: 40px;">
+                            <q-btn
+                              flat
+                              round
+                              dense
+                              icon="delete_outline"
+                              color="negative"
+                              @click="removerReajusteContratual(idx)"
+                            >
+                              <q-tooltip>Remover reajuste contratual</q-tooltip>
+                            </q-btn>
+                          </div>
+                        </div>
+
+                        <q-separator class="q-my-sm" />
+                        <div class="row items-center justify-between text-caption text-grey-8">
+                          <span>
+                            Total em reajustes contratuais:
+                            <strong class="text-primary">{{ formatMoeda(totalReajustesContratuais) }}</strong>
+                          </span>
+                          <span>
+                            Valor atualizado do contrato:
+                            <strong :class="valorContratoAtualizado < 0 ? 'text-negative' : 'text-primary'">
+                              {{ formatMoeda(valorContratoAtualizado) }}
+                            </strong>
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Resumo Consolidado (Contrato Original + Aditivos de Valor + Reajustes Contratuais) -->
+                <div
+                  v-if="form.aditivos_valor.length > 0 || form.reajustes_contratuais.length > 0"
+                  class="col-12"
+                >
+                  <div class="computed-box q-pa-md rounded-borders">
+                    <div class="row items-center justify-between q-col-gutter-sm">
+                      <div class="col-12 col-sm-auto">
+                        <div class="text-caption text-grey-7">Contrato Original</div>
+                        <div class="text-body2 text-weight-bold text-dark">{{ formatMoeda(form.valor_contrato || 0) }}</div>
+                      </div>
+                      <div class="col-6 col-sm-auto">
+                        <div class="text-caption text-grey-7">Aditivos de Valor</div>
+                        <div class="text-body2 text-weight-bold text-primary">
+                          {{ totalValorAditivos >= 0 ? '+' : '' }}{{ formatMoeda(totalValorAditivos) }}
+                        </div>
+                      </div>
+                      <div class="col-6 col-sm-auto">
+                        <div class="text-caption text-grey-7">Reajustes Contratuais</div>
+                        <div class="text-body2 text-weight-bold text-secondary">
+                          {{ totalReajustesContratuais >= 0 ? '+' : '' }}{{ formatMoeda(totalReajustesContratuais) }}
+                        </div>
+                      </div>
+                      <div class="col-12 col-sm-auto text-sm-right">
+                        <div class="text-caption text-primary text-weight-medium">Valor Real Atualizado do Contrato</div>
+                        <div
+                          class="text-subtitle1 text-weight-bold"
+                          :class="valorContratoAtualizado < 0 ? 'text-negative' : 'text-primary'"
+                        >
+                          {{ formatMoeda(valorContratoAtualizado) }}
                         </div>
                       </div>
                     </div>
@@ -676,6 +840,7 @@ const form = reactive({
   previsao_termino: '',
   aditivos_prazo: [],
   aditivos_valor: [],
+  reajustes_contratuais: [],
   numero_aditivos: 0,
   limiar_alerta_dias: 5,
   status: 'ativa',
@@ -778,15 +943,83 @@ const previsaoTerminoAtualizadaIso = computed(() => {
 
 const previsaoTerminoAtualizadaBr = computed(() => formatDataBr(previsaoTerminoAtualizadaIso.value))
 
-const aditivosValorCalculados = computed(() => {
+const temEventosFinanceirosMistos = computed(() => {
+  return form.aditivos_valor.length > 0 && form.reajustes_contratuais.length > 0
+})
+
+function proximaSequenciaFinanceira() {
+  let maxSeq = 0
+  for (const item of form.aditivos_valor) {
+    maxSeq = Math.max(maxSeq, Number(item.sequencia) || 0)
+  }
+  for (const item of form.reajustes_contratuais) {
+    maxSeq = Math.max(maxSeq, Number(item.sequencia) || 0)
+  }
+  return maxSeq + 1
+}
+
+const mapaFinanceiroPorUid = computed(() => {
   const baseCents = toCents(form.valor_contrato)
-  let aditivosCents = 0
-  return form.aditivos_valor.map(item => {
-    aditivosCents += toCents(item.valor)
-    const atualizadoCents = baseCents + aditivosCents
+  const eventos = [
+    ...form.aditivos_valor.map((item, idx) => ({
+      tipo: 'aditivo_valor',
+      tipoOrd: 0,
+      idx,
+      _uid: item._uid,
+      sequencia: Number(item.sequencia) || 0,
+      cents: toCents(item.valor),
+    })),
+    ...form.reajustes_contratuais.map((item, idx) => ({
+      tipo: 'reajuste_contratual',
+      tipoOrd: 1,
+      idx,
+      _uid: item._uid,
+      sequencia: Number(item.sequencia) || 0,
+      cents: toCents(item.valor),
+    })),
+  ]
+
+  eventos.sort((a, b) => {
+    const aHas = a.sequencia > 0 ? 0 : 1
+    const bHas = b.sequencia > 0 ? 0 : 1
+    if (aHas !== bHas) return aHas - bHas
+    if (a.sequencia !== b.sequencia) return a.sequencia - b.sequencia
+    if (a.tipoOrd !== b.tipoOrd) return a.tipoOrd - b.tipoOrd
+    return a.idx - b.idx
+  })
+
+  let acumCents = baseCents
+  const mapa = {}
+  eventos.forEach((ev, pos) => {
+    acumCents += ev.cents
+    mapa[ev._uid] = {
+      valorAtualizado: acumCents / 100,
+      ordemCronologica: pos + 1,
+    }
+  })
+  return mapa
+})
+
+const aditivosValorCalculados = computed(() => {
+  const mapa = mapaFinanceiroPorUid.value
+  return form.aditivos_valor.map((item, idx) => {
+    const info = mapa[item._uid] || { valorAtualizado: toCents(form.valor_contrato) / 100, ordemCronologica: idx + 1 }
     return {
       ...item,
-      valorAtualizado: atualizadoCents / 100,
+      valorAtualizado: info.valorAtualizado,
+      ordemCronologica: info.ordemCronologica,
+    }
+  })
+})
+
+const reajustesContratuaisCalculados = computed(() => {
+  const mapa = mapaFinanceiroPorUid.value
+  return form.reajustes_contratuais.map((item, idx) => {
+    const info = mapa[item._uid] || { valorAtualizado: toCents(form.valor_contrato) / 100, ordemCronologica: idx + 1 }
+    return {
+      ...item,
+      valorAtualizado: info.valorAtualizado,
+      ordemCronologica: info.ordemCronologica,
     }
   })
 })
@@ -796,8 +1029,17 @@ const totalValorAditivos = computed(() => {
   return cents / 100
 })
 
+const totalReajustesContratuais = computed(() => {
+  const cents = form.reajustes_contratuais.reduce((acc, item) => acc + toCents(item.valor), 0)
+  return cents / 100
+})
+
 const valorContratoAtualizado = computed(() => {
-  return (toCents(form.valor_contrato) + toCents(totalValorAditivos.value)) / 100
+  return (
+    toCents(form.valor_contrato)
+    + toCents(totalValorAditivos.value)
+    + toCents(totalReajustesContratuais.value)
+  ) / 100
 })
 
 function adicionarAditivoPrazo() {
@@ -818,6 +1060,7 @@ function adicionarAditivoValor() {
   form.aditivos_valor.push({
     _uid: nextUid(),
     id: null,
+    sequencia: proximaSequenciaFinanceira(),
     valor: '',
     descricao: '',
     data_aditivo: '',
@@ -826,6 +1069,21 @@ function adicionarAditivoValor() {
 
 function removerAditivoValor(idx) {
   form.aditivos_valor.splice(idx, 1)
+}
+
+function adicionarReajusteContratual() {
+  form.reajustes_contratuais.push({
+    _uid: nextUid(),
+    id: null,
+    sequencia: proximaSequenciaFinanceira(),
+    valor: '',
+    descricao: '',
+    data_reajuste: '',
+  })
+}
+
+function removerReajusteContratual(idx) {
+  form.reajustes_contratuais.splice(idx, 1)
 }
 
 async function carregarEmpresas() {
@@ -892,12 +1150,21 @@ async function carregarDadosObra() {
       descricao: ad.descricao || '',
       data_aditivo: ad.data_aditivo || '',
     }))
-    form.aditivos_valor = (obra.aditivos_valor || []).map(ad => ({
+    form.aditivos_valor = (obra.aditivos_valor || []).map((ad, idx) => ({
       _uid: nextUid(),
       id: ad.id || null,
+      sequencia: ad.sequencia || (idx + 1),
       valor: ad.valor,
       descricao: ad.descricao || '',
       data_aditivo: ad.data_aditivo || '',
+    }))
+    form.reajustes_contratuais = (obra.reajustes_contratuais || []).map((reaj, idx) => ({
+      _uid: nextUid(),
+      id: reaj.id || null,
+      sequencia: reaj.sequencia || (form.aditivos_valor.length + idx + 1),
+      valor: reaj.valor,
+      descricao: reaj.descricao || '',
+      data_reajuste: reaj.data_reajuste || '',
     }))
     form.numero_aditivos = obra.numero_aditivos || 0
     form.limiar_alerta_dias = obra.limiar_alerta_dias || 5
@@ -921,7 +1188,7 @@ async function salvarObra() {
   if (valorContratoAtualizado.value < 0) {
     $q.notify({
       type: 'negative',
-      message: 'O valor atualizado do contrato (original + aditivos) não pode ser negativo.',
+      message: 'O valor atualizado do contrato (original + aditivos + reajustes) não pode ser negativo.',
     })
     return
   }
@@ -942,9 +1209,22 @@ async function salvarObra() {
     const aditivosValorPayload = form.aditivos_valor.map((item, idx) => {
       const obj = {
         ordem: idx + 1,
+        sequencia: Number(item.sequencia) || (idx + 1),
         valor: Number(item.valor).toFixed(2),
         descricao: (item.descricao || '').trim(),
         data_aditivo: item.data_aditivo || null,
+      }
+      if (item.id) obj.id = item.id
+      return obj
+    })
+
+    const reajustesContratuaisPayload = form.reajustes_contratuais.map((item, idx) => {
+      const obj = {
+        ordem: idx + 1,
+        sequencia: Number(item.sequencia) || (aditivosValorPayload.length + idx + 1),
+        valor: Number(item.valor).toFixed(2),
+        descricao: (item.descricao || '').trim(),
+        data_reajuste: item.data_reajuste || null,
       }
       if (item.id) obj.id = item.id
       return obj
@@ -964,6 +1244,7 @@ async function salvarObra() {
       previsao_termino: previsaoTerminoAtualizadaIso.value || null,
       aditivos_prazo: aditivosPrazoPayload,
       aditivos_valor: aditivosValorPayload,
+      reajustes_contratuais: reajustesContratuaisPayload,
       numero_aditivos: form.numero_aditivos,
       limiar_alerta_dias: form.limiar_alerta_dias,
       status: form.status,
@@ -997,12 +1278,16 @@ async function salvarObra() {
       else if (errData.numero_contrato) msg = `Contrato: ${errData.numero_contrato[0]}`
       else if (errData.empresa) msg = `Empresa: ${errData.empresa[0]}`
       else if (errData.prazo_dias) msg = `Prazo: ${errData.prazo_dias[0]}`
+      else if (errData.valor_contrato) msg = `Valor do Contrato: ${errData.valor_contrato[0]}`
       else if (errData.aditivos_prazo) {
         const first = Array.isArray(errData.aditivos_prazo) ? errData.aditivos_prazo[0] : errData.aditivos_prazo
         msg = typeof first === 'string' ? `Aditivo de Prazo: ${first}` : 'Verifique os valores informados em Aditivo de Prazo.'
       } else if (errData.aditivos_valor) {
         const first = Array.isArray(errData.aditivos_valor) ? errData.aditivos_valor[0] : errData.aditivos_valor
         msg = typeof first === 'string' ? `Aditivo de Valor: ${first}` : 'Verifique os valores informados em Aditivo de Valor.'
+      } else if (errData.reajustes_contratuais) {
+        const first = Array.isArray(errData.reajustes_contratuais) ? errData.reajustes_contratuais[0] : errData.reajustes_contratuais
+        msg = typeof first === 'string' ? `Reajustes Contratuais: ${first}` : 'Verifique os valores informados em Reajustes Contratuais.'
       }
     }
     $q.notify({ type: 'negative', message: msg })

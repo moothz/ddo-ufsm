@@ -23,7 +23,7 @@ class PublicoObraListView(APIView):
     permission_classes = [permissions.AllowAny]
 
     def get(self, request):
-        qs = Obra.objects.prefetch_related('medicoes', 'aditivos_prazo', 'aditivos_valor').all()
+        qs = Obra.objects.prefetch_related('medicoes', 'aditivos_prazo', 'aditivos_valor', 'reajustes_contratuais').all()
 
         status_param = request.query_params.get('status')
         if status_param and status_param != 'Todos':
@@ -130,7 +130,7 @@ class PublicoObraDetailView(APIView):
 
     def get(self, request, id):
         obra = get_object_or_404(
-            Obra.objects.prefetch_related('medicoes', 'engenheiros__usuario', 'aditivos_prazo', 'aditivos_valor').select_related('gestor_contrato__usuario'),
+            Obra.objects.prefetch_related('medicoes', 'engenheiros__usuario', 'aditivos_prazo', 'aditivos_valor', 'reajustes_contratuais').select_related('gestor_contrato__usuario'),
             pk=id
         )
         vis_tabs = obra.get_visibilidade_tabs()

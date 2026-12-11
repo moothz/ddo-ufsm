@@ -291,9 +291,15 @@ class Obra(models.Model):
         return sum((Decimal(str(a.valor or 0)) for a in self.aditivos_valor.all()), Decimal('0.00'))
 
     @property
+    def total_reajustes_contratuais(self):
+        if not self.pk:
+            return Decimal('0.00')
+        return sum((Decimal(str(r.valor or 0)) for r in self.reajustes_contratuais.all()), Decimal('0.00'))
+
+    @property
     def valor_contrato_atualizado(self):
         base = self.valor_contrato if self.valor_contrato is not None else Decimal('0.00')
-        return base + self.total_valor_aditivos
+        return base + self.total_valor_aditivos + self.total_reajustes_contratuais
 
     def recalcular_previsao_termino(self, save=True):
         """Recalcula e sincroniza previsao_termino considerando prazo original e aditivos de prazo."""
@@ -336,27 +342,114 @@ class Obra(models.Model):
             })
         return itens
 
-    def get_aditivos_valor_detalhados(self):
+    def _calcular_eventos_financeiros(self):
+        """
+        Calcula a evolução cumulativa real do contrato combinando AditivoValor e
+        ReajusteContratual na ordem cronológica/sequencial de inserção.
+        """
         if not self.pk:
-            return []
+            return [], [], []
+
         base_valor = self.valor_contrato if self.valor_contrato is not None else Decimal('0.00')
+        aditivos_list = list(self.aditivos_valor.all())
+        reajustes_list = list(self.reajustes_contratuais.all())
+
+        eventos = []
+        for idx, ad in enumerate(aditivos_list, start=1):
+            eventos.append(('aditivo_valor', idx, ad))
+        for idx, reaj in enumerate(reajustes_list, start=1):
+            eventos.append(('reajuste_contratual', idx, reaj))
+
+        def _sort_key(item):
+            tipo, idx, obj = item
+            seq = int(getattr(obj, 'sequencia', 0) or 0)
+            ts = obj.criado_em.timestamp() if getattr(obj, 'criado_em', None) else 0.0
+            tipo_ord = 0 if tipo == 'aditivo_valor' else 1
+            return (0 if seq > 0 else 1, seq, ts, tipo_ord, int(obj.ordem or idx), int(obj.id or 0))
+
+        eventos.sort(key=_sort_key)
+
+        acumulado_total = base_valor
         aditivos_acum = Decimal('0.00')
-        itens = []
-        for idx, ad in enumerate(self.aditivos_valor.all(), start=1):
-            val = Decimal(str(ad.valor or 0))
-            aditivos_acum += val
-            itens.append({
-                'id': ad.id,
-                'ordem': ad.ordem or idx,
-                'valor': f"{val:.2f}",
-                'descricao': ad.descricao or '',
-                'data_aditivo': ad.data_aditivo.isoformat() if ad.data_aditivo else None,
-                'valor_aditivos_acumulado': f"{aditivos_acum:.2f}",
-                'valor_contrato_atualizado': f"{(base_valor + aditivos_acum):.2f}",
-                'criado_em': ad.criado_em,
-                'atualizado_em': ad.atualizado_em,
-            })
-        return itens
+        reajustes_acum = Decimal('0.00')
+
+        aditivos_map = {}
+        reajustes_map = {}
+        historico = []
+
+        for seq_pos, (tipo, idx, obj) in enumerate(eventos, start=1):
+            val = Decimal(str(obj.valor or 0))
+            acumulado_total += val
+            seq_val = int(getattr(obj, 'sequencia', 0) or 0) or seq_pos
+
+            if tipo == 'aditivo_valor':
+                aditivos_acum += val
+                registro = {
+                    'id': obj.id,
+                    'ordem': obj.ordem or idx,
+                    'sequencia': seq_val,
+                    'valor': f"{val:.2f}",
+                    'descricao': obj.descricao or '',
+                    'data_aditivo': obj.data_aditivo.isoformat() if obj.data_aditivo else None,
+                    'valor_aditivos_acumulado': f"{aditivos_acum:.2f}",
+                    'valor_contrato_atualizado': f"{acumulado_total:.2f}",
+                    'criado_em': obj.criado_em,
+                    'atualizado_em': obj.atualizado_em,
+                }
+                aditivos_map[obj.id] = registro
+                historico.append({
+                    'tipo': 'aditivo_valor',
+                    'id': obj.id,
+                    'ordem': obj.ordem or idx,
+                    'sequencia': seq_val,
+                    'valor': f"{val:.2f}",
+                    'descricao': obj.descricao or '',
+                    'data': obj.data_aditivo.isoformat() if obj.data_aditivo else None,
+                    'valor_contrato_atualizado': f"{acumulado_total:.2f}",
+                    'criado_em': obj.criado_em,
+                })
+            else:
+                reajustes_acum += val
+                registro = {
+                    'id': obj.id,
+                    'ordem': obj.ordem or idx,
+                    'sequencia': seq_val,
+                    'valor': f"{val:.2f}",
+                    'descricao': obj.descricao or '',
+                    'data_reajuste': obj.data_reajuste.isoformat() if obj.data_reajuste else None,
+                    'valor_reajustes_acumulado': f"{reajustes_acum:.2f}",
+                    'valor_contrato_atualizado': f"{acumulado_total:.2f}",
+                    'criado_em': obj.criado_em,
+                    'atualizado_em': obj.atualizado_em,
+                }
+                reajustes_map[obj.id] = registro
+                historico.append({
+                    'tipo': 'reajuste_contratual',
+                    'id': obj.id,
+                    'ordem': obj.ordem or idx,
+                    'sequencia': seq_val,
+                    'valor': f"{val:.2f}",
+                    'descricao': obj.descricao or '',
+                    'data': obj.data_reajuste.isoformat() if obj.data_reajuste else None,
+                    'valor_contrato_atualizado': f"{acumulado_total:.2f}",
+                    'criado_em': obj.criado_em,
+                })
+
+        aditivos_detalhados = [aditivos_map[ad.id] for ad in aditivos_list if ad.id in aditivos_map]
+        reajustes_detalhados = [reajustes_map[r.id] for r in reajustes_list if r.id in reajustes_map]
+        return aditivos_detalhados, reajustes_detalhados, historico
+
+    def get_aditivos_valor_detalhados(self):
+        aditivos_detalhados, _, _ = self._calcular_eventos_financeiros()
+        return aditivos_detalhados
+
+    def get_reajustes_contratuais_detalhados(self):
+        _, reajustes_detalhados, _ = self._calcular_eventos_financeiros()
+        return reajustes_detalhados
+
+    def get_historico_financeiro_detalhado(self):
+        _, _, historico = self._calcular_eventos_financeiros()
+        return historico
 
     @property
     def orcamento(self):
@@ -636,6 +729,10 @@ class AditivoValor(models.Model):
         default=1,
         verbose_name='Ordem / Sequência'
     )
+    sequencia = models.PositiveIntegerField(
+        default=0,
+        verbose_name='Sequência Financeira'
+    )
     valor = models.DecimalField(
         max_digits=15,
         decimal_places=2,
@@ -662,4 +759,47 @@ class AditivoValor(models.Model):
 
     def __str__(self):
         return f"Aditivo Valor #{self.ordem} (R$ {self.valor}) - Obra {self.obra.id_obra}"
+
+
+class ReajusteContratual(models.Model):
+    obra = models.ForeignKey(
+        Obra,
+        on_delete=models.CASCADE,
+        related_name='reajustes_contratuais',
+        verbose_name='Obra'
+    )
+    ordem = models.PositiveIntegerField(
+        default=1,
+        verbose_name='Ordem / Sequência'
+    )
+    sequencia = models.PositiveIntegerField(
+        default=0,
+        verbose_name='Sequência Financeira'
+    )
+    valor = models.DecimalField(
+        max_digits=15,
+        decimal_places=2,
+        verbose_name='Valor do Reajuste (R$)'
+    )
+    descricao = models.CharField(
+        max_length=255,
+        blank=True,
+        default='',
+        verbose_name='Descrição / Justificativa'
+    )
+    data_reajuste = models.DateField(
+        null=True,
+        blank=True,
+        verbose_name='Data do Reajuste'
+    )
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Reajuste Contratual'
+        verbose_name_plural = 'Reajustes Contratuais'
+        ordering = ['ordem', 'id']
+
+    def __str__(self):
+        return f"Reajuste Contratual #{self.ordem} (R$ {self.valor}) - Obra {self.obra.id_obra}"
 

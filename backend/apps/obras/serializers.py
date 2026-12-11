@@ -4,7 +4,7 @@ from django.db import transaction
 from rest_framework import serializers
 from apps.accounts.models import Engenheiro, Empresa
 from apps.accounts.serializers import UsuarioSerializer, to_title_case
-from .models import Obra, AditivoPrazo, AditivoValor
+from .models import Obra, AditivoPrazo, AditivoValor, ReajusteContratual
 
 _UNSET = object()
 
@@ -20,6 +20,7 @@ class AditivoPrazoInputSerializer(serializers.Serializer):
 class AditivoValorInputSerializer(serializers.Serializer):
     id = serializers.IntegerField(required=False, allow_null=True)
     ordem = serializers.IntegerField(min_value=1, required=False)
+    sequencia = serializers.IntegerField(min_value=0, required=False, default=0)
     valor = serializers.DecimalField(max_digits=15, decimal_places=2)
     descricao = serializers.CharField(max_length=255, required=False, allow_blank=True, default='')
     data_aditivo = serializers.DateField(required=False, allow_null=True)
@@ -27,6 +28,20 @@ class AditivoValorInputSerializer(serializers.Serializer):
     def validate_valor(self, value):
         if value == Decimal('0'):
             raise serializers.ValidationError('O valor do aditivo deve ser diferente de zero.')
+        return value
+
+
+class ReajusteContratualInputSerializer(serializers.Serializer):
+    id = serializers.IntegerField(required=False, allow_null=True)
+    ordem = serializers.IntegerField(min_value=1, required=False)
+    sequencia = serializers.IntegerField(min_value=0, required=False, default=0)
+    valor = serializers.DecimalField(max_digits=15, decimal_places=2)
+    descricao = serializers.CharField(max_length=255, required=False, allow_blank=True, default='')
+    data_reajuste = serializers.DateField(required=False, allow_null=True)
+
+    def validate_valor(self, value):
+        if value == Decimal('0'):
+            raise serializers.ValidationError('O valor do reajuste deve ser diferente de zero.')
         return value
 
 
@@ -111,12 +126,14 @@ class ObraListSerializer(serializers.ModelSerializer):
     total_documentos = serializers.SerializerMethodField()
     area_total = serializers.DecimalField(source='quantidade', max_digits=12, decimal_places=2, read_only=True)
     total_valor_aditivos = serializers.SerializerMethodField()
+    total_reajustes_contratuais = serializers.SerializerMethodField()
     valor_contrato_atualizado = serializers.SerializerMethodField()
     total_dias_aditivos = serializers.SerializerMethodField()
     prazo_total_dias = serializers.SerializerMethodField()
     previsao_termino_original = serializers.SerializerMethodField()
     qtd_aditivos_prazo = serializers.SerializerMethodField()
     qtd_aditivos_valor = serializers.SerializerMethodField()
+    qtd_reajustes_contratuais = serializers.SerializerMethodField()
 
     class Meta:
         model = Obra
@@ -130,6 +147,7 @@ class ObraListSerializer(serializers.ModelSerializer):
             'status',
             'valor_contrato',
             'total_valor_aditivos',
+            'total_reajustes_contratuais',
             'valor_contrato_atualizado',
             'quantidade',
             'unidade',
@@ -142,6 +160,7 @@ class ObraListSerializer(serializers.ModelSerializer):
             'previsao_termino',
             'qtd_aditivos_prazo',
             'qtd_aditivos_valor',
+            'qtd_reajustes_contratuais',
             'empresa_id',
             'empresa_nome',
             'empresa_cnpj',
@@ -173,6 +192,9 @@ class ObraListSerializer(serializers.ModelSerializer):
     def get_total_valor_aditivos(self, obj):
         return f"{obj.total_valor_aditivos:.2f}"
 
+    def get_total_reajustes_contratuais(self, obj):
+        return f"{obj.total_reajustes_contratuais:.2f}"
+
     def get_valor_contrato_atualizado(self, obj):
         return f"{obj.valor_contrato_atualizado:.2f}"
 
@@ -191,6 +213,9 @@ class ObraListSerializer(serializers.ModelSerializer):
 
     def get_qtd_aditivos_valor(self, obj):
         return len(list(obj.aditivos_valor.all()))
+
+    def get_qtd_reajustes_contratuais(self, obj):
+        return len(list(obj.reajustes_contratuais.all()))
 
     def get_visibilidade_tabs(self, obj):
         return obj.get_visibilidade_tabs()
@@ -328,14 +353,18 @@ class ObraSerializer(serializers.ModelSerializer):
     total_documentos = serializers.SerializerMethodField()
     area_total = serializers.DecimalField(source='quantidade', max_digits=12, decimal_places=2, read_only=True)
     total_valor_aditivos = serializers.SerializerMethodField()
+    total_reajustes_contratuais = serializers.SerializerMethodField()
     valor_contrato_atualizado = serializers.SerializerMethodField()
     total_dias_aditivos = serializers.SerializerMethodField()
     prazo_total_dias = serializers.SerializerMethodField()
     previsao_termino_original = serializers.SerializerMethodField()
     qtd_aditivos_prazo = serializers.SerializerMethodField()
     qtd_aditivos_valor = serializers.SerializerMethodField()
+    qtd_reajustes_contratuais = serializers.SerializerMethodField()
     aditivos_prazo = serializers.SerializerMethodField()
     aditivos_valor = serializers.SerializerMethodField()
+    reajustes_contratuais = serializers.SerializerMethodField()
+    historico_financeiro = serializers.SerializerMethodField()
 
     class Meta:
         model = Obra
@@ -353,6 +382,7 @@ class ObraSerializer(serializers.ModelSerializer):
             'area_total',
             'valor_contrato',
             'total_valor_aditivos',
+            'total_reajustes_contratuais',
             'valor_contrato_atualizado',
             'data_inicio',
             'prazo_dias',
@@ -362,8 +392,11 @@ class ObraSerializer(serializers.ModelSerializer):
             'previsao_termino',
             'qtd_aditivos_prazo',
             'qtd_aditivos_valor',
+            'qtd_reajustes_contratuais',
             'aditivos_prazo',
             'aditivos_valor',
+            'reajustes_contratuais',
+            'historico_financeiro',
             'numero_aditivos',
             'status',
             'empresa',
@@ -398,6 +431,9 @@ class ObraSerializer(serializers.ModelSerializer):
     def get_total_valor_aditivos(self, obj):
         return f"{obj.total_valor_aditivos:.2f}"
 
+    def get_total_reajustes_contratuais(self, obj):
+        return f"{obj.total_reajustes_contratuais:.2f}"
+
     def get_valor_contrato_atualizado(self, obj):
         return f"{obj.valor_contrato_atualizado:.2f}"
 
@@ -417,11 +453,20 @@ class ObraSerializer(serializers.ModelSerializer):
     def get_qtd_aditivos_valor(self, obj):
         return len(list(obj.aditivos_valor.all()))
 
+    def get_qtd_reajustes_contratuais(self, obj):
+        return len(list(obj.reajustes_contratuais.all()))
+
     def get_aditivos_prazo(self, obj):
         return obj.get_aditivos_prazo_detalhados()
 
     def get_aditivos_valor(self, obj):
         return obj.get_aditivos_valor_detalhados()
+
+    def get_reajustes_contratuais(self, obj):
+        return obj.get_reajustes_contratuais_detalhados()
+
+    def get_historico_financeiro(self, obj):
+        return obj.get_historico_financeiro_detalhado()
 
     def get_visibilidade_tabs(self, obj):
         return obj.get_visibilidade_tabs()
@@ -546,6 +591,7 @@ class ObraCreateUpdateSerializer(serializers.ModelSerializer):
     prazo_dias = serializers.IntegerField(min_value=0, required=False, allow_null=True)
     aditivos_prazo = AditivoPrazoInputSerializer(many=True, required=False)
     aditivos_valor = AditivoValorInputSerializer(many=True, required=False)
+    reajustes_contratuais = ReajusteContratualInputSerializer(many=True, required=False)
 
     class Meta:
         model = Obra
@@ -565,6 +611,7 @@ class ObraCreateUpdateSerializer(serializers.ModelSerializer):
             'previsao_termino',
             'aditivos_prazo',
             'aditivos_valor',
+            'reajustes_contratuais',
             'numero_aditivos',
             'status',
             'empresa',
@@ -610,9 +657,19 @@ class ObraCreateUpdateSerializer(serializers.ModelSerializer):
         else:
             soma_aditivos = Decimal('0.00')
 
-        if valor_base is not None and (Decimal(str(valor_base)) + soma_aditivos) < Decimal('0.00'):
+        if 'reajustes_contratuais' in attrs:
+            soma_reajustes = sum(
+                (Decimal(str(item['valor'])) for item in attrs['reajustes_contratuais']),
+                Decimal('0.00'),
+            )
+        elif self.instance:
+            soma_reajustes = self.instance.total_reajustes_contratuais
+        else:
+            soma_reajustes = Decimal('0.00')
+
+        if valor_base is not None and (Decimal(str(valor_base)) + soma_aditivos + soma_reajustes) < Decimal('0.00'):
             raise serializers.ValidationError({
-                'aditivos_valor': 'O valor atualizado do contrato (valor original + aditivos) não pode ser negativo.'
+                'valor_contrato': 'O valor atualizado do contrato (valor original + aditivos + reajustes) não pode ser negativo.'
             })
         return attrs
 
@@ -653,33 +710,59 @@ class ObraCreateUpdateSerializer(serializers.ModelSerializer):
             if ad_id not in mantidos_ids:
                 ad.delete()
 
-    def _sync_aditivos_valor(self, obra, items):
+    def _get_max_sequencia_financeira(self, obra, aditivos_items=_UNSET, reajustes_items=_UNSET):
+        max_seq = 0
+        for seq in AditivoValor.objects.filter(obra=obra).values_list('sequencia', flat=True):
+            max_seq = max(max_seq, int(seq or 0))
+        for seq in ReajusteContratual.objects.filter(obra=obra).values_list('sequencia', flat=True):
+            max_seq = max(max_seq, int(seq or 0))
+        if aditivos_items is not _UNSET:
+            for item in aditivos_items:
+                max_seq = max(max_seq, int(item.get('sequencia') or 0))
+        if reajustes_items is not _UNSET:
+            for item in reajustes_items:
+                max_seq = max(max_seq, int(item.get('sequencia') or 0))
+        return max_seq
+
+    def _sync_aditivos_valor(self, obra, items, next_seq_ref):
         existentes = {ad.id: ad for ad in AditivoValor.objects.filter(obra=obra)}
         mantidos_ids = set()
         for idx, item in enumerate(items, start=1):
             ad_id = item.get('id')
             ordem = item.get('ordem') or idx
+            seq_in = int(item.get('sequencia') or 0)
             valor = Decimal(str(item['valor']))
             descricao = (item.get('descricao') or '').strip()
             data_aditivo = item.get('data_aditivo', None)
             if ad_id and ad_id in existentes:
                 ad = existentes[ad_id]
                 mantidos_ids.add(ad.id)
+                sequencia = seq_in if seq_in > 0 else (ad.sequencia or next_seq_ref[0])
+                if sequencia == next_seq_ref[0] and not (seq_in > 0 or ad.sequencia):
+                    next_seq_ref[0] += 1
                 if (
                     ad.ordem != ordem
+                    or ad.sequencia != sequencia
                     or ad.valor != valor
                     or ad.descricao != descricao
                     or ad.data_aditivo != data_aditivo
                 ):
                     ad.ordem = ordem
+                    ad.sequencia = sequencia
                     ad.valor = valor
                     ad.descricao = descricao
                     ad.data_aditivo = data_aditivo
                     ad.save()
             else:
+                if seq_in > 0:
+                    sequencia = seq_in
+                else:
+                    sequencia = next_seq_ref[0]
+                    next_seq_ref[0] += 1
                 novo = AditivoValor.objects.create(
                     obra=obra,
                     ordem=ordem,
+                    sequencia=sequencia,
                     valor=valor,
                     descricao=descricao,
                     data_aditivo=data_aditivo,
@@ -690,20 +773,74 @@ class ObraCreateUpdateSerializer(serializers.ModelSerializer):
             if ad_id not in mantidos_ids:
                 ad.delete()
 
+    def _sync_reajustes_contratuais(self, obra, items, next_seq_ref):
+        existentes = {r.id: r for r in ReajusteContratual.objects.filter(obra=obra)}
+        mantidos_ids = set()
+        for idx, item in enumerate(items, start=1):
+            r_id = item.get('id')
+            ordem = item.get('ordem') or idx
+            seq_in = int(item.get('sequencia') or 0)
+            valor = Decimal(str(item['valor']))
+            descricao = (item.get('descricao') or '').strip()
+            data_reajuste = item.get('data_reajuste', None)
+            if r_id and r_id in existentes:
+                reaj = existentes[r_id]
+                mantidos_ids.add(reaj.id)
+                sequencia = seq_in if seq_in > 0 else (reaj.sequencia or next_seq_ref[0])
+                if sequencia == next_seq_ref[0] and not (seq_in > 0 or reaj.sequencia):
+                    next_seq_ref[0] += 1
+                if (
+                    reaj.ordem != ordem
+                    or reaj.sequencia != sequencia
+                    or reaj.valor != valor
+                    or reaj.descricao != descricao
+                    or reaj.data_reajuste != data_reajuste
+                ):
+                    reaj.ordem = ordem
+                    reaj.sequencia = sequencia
+                    reaj.valor = valor
+                    reaj.descricao = descricao
+                    reaj.data_reajuste = data_reajuste
+                    reaj.save()
+            else:
+                if seq_in > 0:
+                    sequencia = seq_in
+                else:
+                    sequencia = next_seq_ref[0]
+                    next_seq_ref[0] += 1
+                novo = ReajusteContratual.objects.create(
+                    obra=obra,
+                    ordem=ordem,
+                    sequencia=sequencia,
+                    valor=valor,
+                    descricao=descricao,
+                    data_reajuste=data_reajuste,
+                )
+                mantidos_ids.add(novo.id)
+
+        for r_id, reaj in existentes.items():
+            if r_id not in mantidos_ids:
+                reaj.delete()
+
     def _clear_aditivos_prefetch(self, obra):
         if hasattr(obra, '_prefetched_objects_cache') and isinstance(obra._prefetched_objects_cache, dict):
             obra._prefetched_objects_cache.pop('aditivos_prazo', None)
             obra._prefetched_objects_cache.pop('aditivos_valor', None)
+            obra._prefetched_objects_cache.pop('reajustes_contratuais', None)
 
     @transaction.atomic
     def create(self, validated_data):
         aditivos_prazo = validated_data.pop('aditivos_prazo', _UNSET)
         aditivos_valor = validated_data.pop('aditivos_valor', _UNSET)
+        reajustes_contratuais = validated_data.pop('reajustes_contratuais', _UNSET)
         obra = super().create(validated_data)
         if aditivos_prazo is not _UNSET:
             self._sync_aditivos_prazo(obra, aditivos_prazo)
+        next_seq_ref = [self._get_max_sequencia_financeira(obra, aditivos_valor, reajustes_contratuais) + 1]
         if aditivos_valor is not _UNSET:
-            self._sync_aditivos_valor(obra, aditivos_valor)
+            self._sync_aditivos_valor(obra, aditivos_valor, next_seq_ref)
+        if reajustes_contratuais is not _UNSET:
+            self._sync_reajustes_contratuais(obra, reajustes_contratuais, next_seq_ref)
         obra.recalcular_previsao_termino(save=True)
         self._clear_aditivos_prefetch(obra)
         return obra
@@ -712,11 +849,15 @@ class ObraCreateUpdateSerializer(serializers.ModelSerializer):
     def update(self, instance, validated_data):
         aditivos_prazo = validated_data.pop('aditivos_prazo', _UNSET)
         aditivos_valor = validated_data.pop('aditivos_valor', _UNSET)
+        reajustes_contratuais = validated_data.pop('reajustes_contratuais', _UNSET)
         obra = super().update(instance, validated_data)
         if aditivos_prazo is not _UNSET:
             self._sync_aditivos_prazo(obra, aditivos_prazo)
+        next_seq_ref = [self._get_max_sequencia_financeira(obra, aditivos_valor, reajustes_contratuais) + 1]
         if aditivos_valor is not _UNSET:
-            self._sync_aditivos_valor(obra, aditivos_valor)
+            self._sync_aditivos_valor(obra, aditivos_valor, next_seq_ref)
+        if reajustes_contratuais is not _UNSET:
+            self._sync_reajustes_contratuais(obra, reajustes_contratuais, next_seq_ref)
         obra.recalcular_previsao_termino(save=True)
         self._clear_aditivos_prefetch(obra)
         return obra

@@ -167,7 +167,7 @@ def _coletar_ids_relacionados_obra(obra):
     """
     from apps.medicoes.models import Medicao
     from apps.diarios.models import Diario
-    from apps.obras.models import AditivoPrazo, AditivoValor
+    from apps.obras.models import AditivoPrazo, AditivoValor, ReajusteContratual
 
     resultado = {}
 
@@ -175,12 +175,15 @@ def _coletar_ids_relacionados_obra(obra):
     ct_obra = ContentType.objects.get_for_model(Obra)
     resultado[ct_obra] = [obra.pk]
 
-    # Aditivos de prazo e valor da obra
+    # Aditivos de prazo, valor e reajustes contratuais da obra
     ct_aditivo_prazo = ContentType.objects.get_for_model(AditivoPrazo)
     resultado[ct_aditivo_prazo] = list(obra.aditivos_prazo.values_list('pk', flat=True))
 
     ct_aditivo_valor = ContentType.objects.get_for_model(AditivoValor)
     resultado[ct_aditivo_valor] = list(obra.aditivos_valor.values_list('pk', flat=True))
+
+    ct_reajuste = ContentType.objects.get_for_model(ReajusteContratual)
+    resultado[ct_reajuste] = list(obra.reajustes_contratuais.values_list('pk', flat=True))
 
     # Medições da obra
     ct_medicao = ContentType.objects.get_for_model(Medicao)

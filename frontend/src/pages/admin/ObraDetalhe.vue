@@ -91,11 +91,21 @@
         <q-card class="card-rounded shadow-1 bg-primary text-white full-height">
           <q-card-section>
             <div class="text-caption text-blue-2">
-              {{ obra.aditivos_valor && obra.aditivos_valor.length > 0 ? 'Valor Atualizado do Contrato' : 'Valor do Contrato' }}
+              {{ (obra.aditivos_valor?.length > 0 || obra.reajustes_contratuais?.length > 0) ? 'Valor Atualizado do Contrato' : 'Valor do Contrato' }}
             </div>
             <div class="text-h6 text-weight-bold">{{ formatMoeda(obra.valor_contrato_atualizado ?? obra.valor_contrato) }}</div>
-            <div v-if="obra.aditivos_valor && obra.aditivos_valor.length > 0" class="text-caption text-blue-2" style="font-size: 11px;">
-              Original: {{ formatMoeda(obra.valor_contrato) }} ({{ Number(obra.total_valor_aditivos) >= 0 ? '+' : '' }}{{ formatMoeda(obra.total_valor_aditivos) }})
+            <div
+              v-if="obra.aditivos_valor?.length > 0 || obra.reajustes_contratuais?.length > 0"
+              class="text-caption text-blue-2"
+              style="font-size: 11px;"
+            >
+              Original: {{ formatMoeda(obra.valor_contrato) }}
+              <span v-if="obra.aditivos_valor?.length > 0">
+                • Adit.: {{ Number(obra.total_valor_aditivos) >= 0 ? '+' : '' }}{{ formatMoeda(obra.total_valor_aditivos) }}
+              </span>
+              <span v-if="obra.reajustes_contratuais?.length > 0">
+                • Reaj.: {{ Number(obra.total_reajustes_contratuais) >= 0 ? '+' : '' }}{{ formatMoeda(obra.total_reajustes_contratuais) }}
+              </span>
             </div>
           </q-card-section>
         </q-card>
@@ -179,15 +189,15 @@
           </q-card-section>
         </q-card>
 
-        <!-- Card Histórico de Aditivos de Prazo e Valor -->
+        <!-- Card Histórico de Aditivos e Reajustes Contratuais -->
         <q-card
-          v-if="(obra.aditivos_prazo && obra.aditivos_prazo.length > 0) || (obra.aditivos_valor && obra.aditivos_valor.length > 0)"
+          v-if="(obra.aditivos_prazo && obra.aditivos_prazo.length > 0) || (obra.aditivos_valor && obra.aditivos_valor.length > 0) || (obra.reajustes_contratuais && obra.reajustes_contratuais.length > 0)"
           class="card-rounded shadow-1 q-mb-lg"
         >
           <q-card-section>
             <div class="text-subtitle1 text-weight-bold text-primary row items-center q-gutter-sm">
               <q-icon name="history" size="22px" />
-              <span>Histórico de Aditivos Contratuais</span>
+              <span>Histórico de Aditivos e Reajustes Contratuais</span>
             </div>
           </q-card-section>
           <q-separator />
@@ -217,7 +227,7 @@
 
             <div v-if="obra.aditivos_valor && obra.aditivos_valor.length > 0">
               <div class="text-caption text-weight-bold text-primary q-mb-xs">
-                Aditivos de Valor ({{ Number(obra.total_valor_aditivos) >= 0 ? '+' : '' }}{{ formatMoeda(obra.total_valor_aditivos) }} • Atualizado: {{ formatMoeda(obra.valor_contrato_atualizado) }})
+                Aditivos de Valor ({{ Number(obra.total_valor_aditivos) >= 0 ? '+' : '' }}{{ formatMoeda(obra.total_valor_aditivos) }})
               </div>
               <q-list bordered separator class="rounded-borders">
                 <q-item v-for="(ad, idx) in obra.aditivos_valor" :key="ad.id || idx" dense>
@@ -227,6 +237,12 @@
                   <q-item-section>
                     <q-item-label class="text-weight-medium">
                       {{ Number(ad.valor) >= 0 ? '+' : '' }}{{ formatMoeda(ad.valor) }}
+                      <span
+                        v-if="obra.reajustes_contratuais && obra.reajustes_contratuais.length > 0 && ad.sequencia"
+                        class="text-caption text-grey-6 q-ml-xs"
+                      >
+                        (Seq. #{{ ad.sequencia }})
+                      </span>
                     </q-item-label>
                     <q-item-label v-if="ad.descricao" caption>{{ ad.descricao }}</q-item-label>
                   </q-item-section>
@@ -238,6 +254,49 @@
                   </q-item-section>
                 </q-item>
               </q-list>
+            </div>
+
+            <div v-if="obra.reajustes_contratuais && obra.reajustes_contratuais.length > 0">
+              <div class="text-caption text-weight-bold text-primary q-mb-xs">
+                Reajustes Contratuais ({{ Number(obra.total_reajustes_contratuais) >= 0 ? '+' : '' }}{{ formatMoeda(obra.total_reajustes_contratuais) }})
+              </div>
+              <q-list bordered separator class="rounded-borders">
+                <q-item v-for="(reaj, idx) in obra.reajustes_contratuais" :key="reaj.id || idx" dense>
+                  <q-item-section avatar>
+                    <q-badge color="accent" text-color="white">#{{ idx + 1 }}</q-badge>
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label class="text-weight-medium">
+                      {{ Number(reaj.valor) >= 0 ? '+' : '' }}{{ formatMoeda(reaj.valor) }}
+                      <span
+                        v-if="obra.aditivos_valor && obra.aditivos_valor.length > 0 && reaj.sequencia"
+                        class="text-caption text-grey-6 q-ml-xs"
+                      >
+                        (Seq. #{{ reaj.sequencia }})
+                      </span>
+                    </q-item-label>
+                    <q-item-label v-if="reaj.descricao" caption>{{ reaj.descricao }}</q-item-label>
+                  </q-item-section>
+                  <q-item-section side>
+                    <q-item-label class="text-weight-bold text-primary">
+                      {{ formatMoeda(reaj.valor_contrato_atualizado) }}
+                    </q-item-label>
+                    <q-item-label caption>Valor atualizado</q-item-label>
+                  </q-item-section>
+                </q-item>
+              </q-list>
+            </div>
+
+            <div
+              v-if="(obra.aditivos_valor && obra.aditivos_valor.length > 0) || (obra.reajustes_contratuais && obra.reajustes_contratuais.length > 0)"
+              class="row items-center justify-between q-pa-sm bg-grey-1 rounded-borders text-caption"
+            >
+              <span class="text-grey-8">
+                Valor Original: <strong>{{ formatMoeda(obra.valor_contrato) }}</strong>
+              </span>
+              <span class="text-primary text-weight-bold">
+                Valor Real Atualizado: {{ formatMoeda(obra.valor_contrato_atualizado) }}
+              </span>
             </div>
           </q-card-section>
         </q-card>

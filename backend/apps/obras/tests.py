@@ -1144,5 +1144,111 @@ class AditivosPrazoValorTest(APITestCase):
         self.assertEqual(res_del.status_code, status.HTTP_204_NO_CONTENT)
         self.assertFalse(AditivoValor.objects.filter(obra_id=obra.id).exists())
 
+    def test_reajustes_contratuais_intercalados_com_aditivos_de_valor(self):
+        from apps.obras.models import ReajusteContratual
+
+        # Cenário: Contrato R$ 1.000.000,00
+        # Seq 1: Reajuste #1 (+80.000) -> 1.080.000,00
+        # Seq 2: Aditivo #1 (+50.000)  -> 1.130.000,00
+        # Seq 3: Reajuste #2 (+40.000) -> 1.170.000,00
+        # Seq 4: Aditivo #2 (+20.000)  -> 1.190.000,00 (último inserido reflete o total real)
+        payload = self._base_payload(
+            valor_contrato='1000000.00',
+            aditivos_valor=[
+                {'sequencia': 2, 'valor': '50000.00', 'descricao': 'Aditivo 1'},
+                {'sequencia': 4, 'valor': '20000.00', 'descricao': 'Aditivo 2'},
+            ],
+            reajustes_contratuais=[
+                {'sequencia': 1, 'valor': '80000.00', 'descricao': 'Reajuste 1'},
+                {'sequencia': 3, 'valor': '40000.00', 'descricao': 'Reajuste 2'},
+            ],
+        )
+        res = self.client.post('/api/v1/obras/', payload, format='json')
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+
+        self.assertEqual(res.data['valor_contrato'], '1000000.00')
+        self.assertEqual(res.data['total_valor_aditivos'], '70000.00')
+        self.assertEqual(res.data['total_reajustes_contratuais'], '120000.00')
+        self.assertEqual(res.data['valor_contrato_atualizado'], '1190000.00')
+
+        # Cada linha mostra o acumulado exato da sequência cronológica combinada
+        self.assertEqual(res.data['reajustes_contratuais'][0]['valor_contrato_atualizado'], '1080000.00')
+        self.assertEqual(res.data['aditivos_valor'][0]['valor_contrato_atualizado'], '1130000.00')
+        self.assertEqual(res.data['reajustes_contratuais'][1]['valor_contrato_atualizado'], '1170000.00')
+        self.assertEqual(res.data['aditivos_valor'][1]['valor_contrato_atualizado'], '1190000.00')
+
+        # Histórico unificado na sequência 1..4
+        hist = res.data['historico_financeiro']
+        self.assertEqual([h['tipo'] for h in hist], [
+            'reajuste_contratual',
+            'aditivo_valor',
+            'reajuste_contratual',
+            'aditivo_valor',
+        ])
+        self.assertEqual([h['valor_contrato_atualizado'] for h in hist], [
+            '1080000.00',
+            '1130000.00',
+            '1170000.00',
+            '1190000.00',
+        ])
+
+        obra_id = res.data['id']
+
+        # PATCH parcial sem reajustes_contratuais NÃO apaga reajustes existentes
+        res_partial = self.client.patch(f'/api/v1/obras/{obra_id}/', {'nome': 'Obra Reajustada'}, format='json')
+        self.assertEqual(res_partial.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(res_partial.data['reajustes_contratuais']), 2)
+        self.assertEqual(res_partial.data['valor_contrato_atualizado'], '1190000.00')
+
+        # Inserir novo reajuste como último lançamento (seq 5) soma tudo (contrato + aditivos + reajustes)
+        reaj1_id = res.data['reajustes_contratuais'][0]['id']
+        reaj2_id = res.data['reajustes_contratuais'][1]['id']
+        res_add_reaj = self.client.patch(
+            f'/api/v1/obras/{obra_id}/',
+            {
+                'reajustes_contratuais': [
+                    {'id': reaj1_id, 'sequencia': 1, 'valor': '80000.00'},
+                    {'id': reaj2_id, 'sequencia': 3, 'valor': '40000.00'},
+                    {'sequencia': 5, 'valor': '10000.00'},
+                ],
+            },
+            format='json',
+        )
+        self.assertEqual(res_add_reaj.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_add_reaj.data['reajustes_contratuais'][2]['valor_contrato_atualizado'], '1200000.00')
+        self.assertEqual(res_add_reaj.data['valor_contrato_atualizado'], '1200000.00')
+
+        # Validação rejeita valor == 0 e total negativo
+        res_zero = self.client.patch(
+            f'/api/v1/obras/{obra_id}/',
+            {'reajustes_contratuais': [{'valor': '0.00'}]},
+            format='json',
+        )
+        self.assertEqual(res_zero.status_code, status.HTTP_400_BAD_REQUEST)
+
+        res_neg = self.client.patch(
+            f'/api/v1/obras/{obra_id}/',
+            {'reajustes_contratuais': [{'valor': '-2000000.00'}]},
+            format='json',
+        )
+        self.assertEqual(res_neg.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Dashboard e Auditoria refletem os reajustes
+        res_dash = self.client.get(f'/api/v1/obras/{obra_id}/dashboard/')
+        self.assertEqual(res_dash.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_dash.data['total_reajustes_contratuais'], 130000.0)
+        self.assertEqual(res_dash.data['valor_contrato_atualizado'], 1200000.0)
+
+        res_audit = self.client.get(f'/api/v1/auditoria/?obra={obra_id}')
+        self.assertEqual(res_audit.status_code, status.HTTP_200_OK)
+        modelos_audit = {item['content_type'] for item in res_audit.data['results']}
+        self.assertIn('reajustecontratual', modelos_audit)
+
+        # Excluir obra remove reajustes sem ProtectedError
+        res_del = self.client.delete(f'/api/v1/obras/{obra_id}/')
+        self.assertEqual(res_del.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(ReajusteContratual.objects.filter(obra_id=obra_id).exists())
+
+
 
 
