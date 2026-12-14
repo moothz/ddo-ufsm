@@ -1169,13 +1169,19 @@ class AditivosPrazoValorTest(APITestCase):
         self.assertEqual(res.data['valor_contrato'], '1000000.00')
         self.assertEqual(res.data['total_valor_aditivos'], '70000.00')
         self.assertEqual(res.data['total_reajustes_contratuais'], '120000.00')
+        self.assertEqual(res.data['percentual_aditivos_valor'], 7.0)
+        self.assertEqual(res.data['percentual_reajustes_contratuais'], 12.0)
         self.assertEqual(res.data['valor_contrato_atualizado'], '1190000.00')
 
-        # Cada linha mostra o acumulado exato da sequência cronológica combinada
+        # Cada linha mostra o acumulado exato da sequência cronológica combinada e seu % sobre o contrato original
         self.assertEqual(res.data['reajustes_contratuais'][0]['valor_contrato_atualizado'], '1080000.00')
+        self.assertEqual(res.data['reajustes_contratuais'][0]['percentual_contrato'], 8.0)
         self.assertEqual(res.data['aditivos_valor'][0]['valor_contrato_atualizado'], '1130000.00')
+        self.assertEqual(res.data['aditivos_valor'][0]['percentual_contrato'], 5.0)
         self.assertEqual(res.data['reajustes_contratuais'][1]['valor_contrato_atualizado'], '1170000.00')
+        self.assertEqual(res.data['reajustes_contratuais'][1]['percentual_contrato'], 4.0)
         self.assertEqual(res.data['aditivos_valor'][1]['valor_contrato_atualizado'], '1190000.00')
+        self.assertEqual(res.data['aditivos_valor'][1]['percentual_contrato'], 2.0)
 
         # Histórico unificado na sequência 1..4
         hist = res.data['historico_financeiro']
@@ -1237,6 +1243,8 @@ class AditivosPrazoValorTest(APITestCase):
         res_dash = self.client.get(f'/api/v1/obras/{obra_id}/dashboard/')
         self.assertEqual(res_dash.status_code, status.HTTP_200_OK)
         self.assertEqual(res_dash.data['total_reajustes_contratuais'], 130000.0)
+        self.assertEqual(res_dash.data['percentual_aditivos_valor'], 7.0)
+        self.assertEqual(res_dash.data['percentual_reajustes_contratuais'], 13.0)
         self.assertEqual(res_dash.data['valor_contrato_atualizado'], 1200000.0)
 
         res_audit = self.client.get(f'/api/v1/auditoria/?obra={obra_id}')

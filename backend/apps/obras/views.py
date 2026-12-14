@@ -392,6 +392,8 @@ class ObraViewSet(viewsets.ModelViewSet):
             'valor_contrato': float(obra.valor_contrato),
             'total_valor_aditivos': float(obra.total_valor_aditivos),
             'total_reajustes_contratuais': float(obra.total_reajustes_contratuais),
+            'percentual_aditivos_valor': obra.percentual_aditivos_valor,
+            'percentual_reajustes_contratuais': obra.percentual_reajustes_contratuais,
             'valor_contrato_atualizado': float(obra.valor_contrato_atualizado),
             'valor_total_orcamento': float(valor_total_orcamento),
             'data_inicio': obra.data_inicio,

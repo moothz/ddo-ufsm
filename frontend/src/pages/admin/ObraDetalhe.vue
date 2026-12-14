@@ -226,8 +226,18 @@
             </div>
 
             <div v-if="obra.aditivos_valor && obra.aditivos_valor.length > 0">
-              <div class="text-caption text-weight-bold text-primary q-mb-xs">
-                Aditivos de Valor ({{ Number(obra.total_valor_aditivos) >= 0 ? '+' : '' }}{{ formatMoeda(obra.total_valor_aditivos) }})
+              <div class="row items-center q-gutter-xs q-mb-xs">
+                <span class="text-caption text-weight-bold text-primary">
+                  Aditivos de Valor ({{ Number(obra.total_valor_aditivos) >= 0 ? '+' : '' }}{{ formatMoeda(obra.total_valor_aditivos) }})
+                </span>
+                <q-badge
+                  v-if="Number(obra.valor_contrato) > 0"
+                  color="blue-1"
+                  text-color="primary"
+                  class="text-weight-bold q-px-sm"
+                >
+                  {{ formatPercentual(obra.percentual_aditivos_valor) }} do contrato
+                </q-badge>
               </div>
               <q-list bordered separator class="rounded-borders">
                 <q-item v-for="(ad, idx) in obra.aditivos_valor" :key="ad.id || idx" dense>
@@ -237,6 +247,12 @@
                   <q-item-section>
                     <q-item-label class="text-weight-medium">
                       {{ Number(ad.valor) >= 0 ? '+' : '' }}{{ formatMoeda(ad.valor) }}
+                      <span
+                        v-if="Number(obra.valor_contrato) > 0 && ad.percentual_contrato !== undefined"
+                        class="text-caption text-primary text-weight-bold q-ml-xs"
+                      >
+                        ({{ formatPercentual(ad.percentual_contrato) }})
+                      </span>
                       <span
                         v-if="obra.reajustes_contratuais && obra.reajustes_contratuais.length > 0 && ad.sequencia"
                         class="text-caption text-grey-6 q-ml-xs"
@@ -257,8 +273,18 @@
             </div>
 
             <div v-if="obra.reajustes_contratuais && obra.reajustes_contratuais.length > 0">
-              <div class="text-caption text-weight-bold text-primary q-mb-xs">
-                Reajustes Contratuais ({{ Number(obra.total_reajustes_contratuais) >= 0 ? '+' : '' }}{{ formatMoeda(obra.total_reajustes_contratuais) }})
+              <div class="row items-center q-gutter-xs q-mb-xs">
+                <span class="text-caption text-weight-bold text-primary">
+                  Reajustes Contratuais ({{ Number(obra.total_reajustes_contratuais) >= 0 ? '+' : '' }}{{ formatMoeda(obra.total_reajustes_contratuais) }})
+                </span>
+                <q-badge
+                  v-if="Number(obra.valor_contrato) > 0"
+                  color="blue-1"
+                  text-color="primary"
+                  class="text-weight-bold q-px-sm"
+                >
+                  {{ formatPercentual(obra.percentual_reajustes_contratuais) }} do contrato
+                </q-badge>
               </div>
               <q-list bordered separator class="rounded-borders">
                 <q-item v-for="(reaj, idx) in obra.reajustes_contratuais" :key="reaj.id || idx" dense>
@@ -268,6 +294,12 @@
                   <q-item-section>
                     <q-item-label class="text-weight-medium">
                       {{ Number(reaj.valor) >= 0 ? '+' : '' }}{{ formatMoeda(reaj.valor) }}
+                      <span
+                        v-if="Number(obra.valor_contrato) > 0 && reaj.percentual_contrato !== undefined"
+                        class="text-caption text-primary text-weight-bold q-ml-xs"
+                      >
+                        ({{ formatPercentual(reaj.percentual_contrato) }})
+                      </span>
                       <span
                         v-if="obra.aditivos_valor && obra.aditivos_valor.length > 0 && reaj.sequencia"
                         class="text-caption text-grey-6 q-ml-xs"
@@ -611,6 +643,12 @@ function getStatusColor(status) {
 function formatMoeda(val) {
   if (val === null || val === undefined) return 'R$ 0,00'
   return Number(val).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+}
+
+function formatPercentual(val) {
+  const num = Number(val)
+  if (Number.isNaN(num)) return '0,00%'
+  return `${num.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
 }
 
 function formatData(dataStr) {

@@ -127,6 +127,8 @@ class ObraListSerializer(serializers.ModelSerializer):
     area_total = serializers.DecimalField(source='quantidade', max_digits=12, decimal_places=2, read_only=True)
     total_valor_aditivos = serializers.SerializerMethodField()
     total_reajustes_contratuais = serializers.SerializerMethodField()
+    percentual_aditivos_valor = serializers.SerializerMethodField()
+    percentual_reajustes_contratuais = serializers.SerializerMethodField()
     valor_contrato_atualizado = serializers.SerializerMethodField()
     total_dias_aditivos = serializers.SerializerMethodField()
     prazo_total_dias = serializers.SerializerMethodField()
@@ -148,6 +150,8 @@ class ObraListSerializer(serializers.ModelSerializer):
             'valor_contrato',
             'total_valor_aditivos',
             'total_reajustes_contratuais',
+            'percentual_aditivos_valor',
+            'percentual_reajustes_contratuais',
             'valor_contrato_atualizado',
             'quantidade',
             'unidade',
@@ -194,6 +198,12 @@ class ObraListSerializer(serializers.ModelSerializer):
 
     def get_total_reajustes_contratuais(self, obj):
         return f"{obj.total_reajustes_contratuais:.2f}"
+
+    def get_percentual_aditivos_valor(self, obj):
+        return obj.percentual_aditivos_valor
+
+    def get_percentual_reajustes_contratuais(self, obj):
+        return obj.percentual_reajustes_contratuais
 
     def get_valor_contrato_atualizado(self, obj):
         return f"{obj.valor_contrato_atualizado:.2f}"
@@ -354,6 +364,8 @@ class ObraSerializer(serializers.ModelSerializer):
     area_total = serializers.DecimalField(source='quantidade', max_digits=12, decimal_places=2, read_only=True)
     total_valor_aditivos = serializers.SerializerMethodField()
     total_reajustes_contratuais = serializers.SerializerMethodField()
+    percentual_aditivos_valor = serializers.SerializerMethodField()
+    percentual_reajustes_contratuais = serializers.SerializerMethodField()
     valor_contrato_atualizado = serializers.SerializerMethodField()
     total_dias_aditivos = serializers.SerializerMethodField()
     prazo_total_dias = serializers.SerializerMethodField()
@@ -383,6 +395,8 @@ class ObraSerializer(serializers.ModelSerializer):
             'valor_contrato',
             'total_valor_aditivos',
             'total_reajustes_contratuais',
+            'percentual_aditivos_valor',
+            'percentual_reajustes_contratuais',
             'valor_contrato_atualizado',
             'data_inicio',
             'prazo_dias',
@@ -433,6 +447,12 @@ class ObraSerializer(serializers.ModelSerializer):
 
     def get_total_reajustes_contratuais(self, obj):
         return f"{obj.total_reajustes_contratuais:.2f}"
+
+    def get_percentual_aditivos_valor(self, obj):
+        return obj.percentual_aditivos_valor
+
+    def get_percentual_reajustes_contratuais(self, obj):
+        return obj.percentual_reajustes_contratuais
 
     def get_valor_contrato_atualizado(self, obj):
         return f"{obj.valor_contrato_atualizado:.2f}"

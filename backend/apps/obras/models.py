@@ -297,6 +297,20 @@ class Obra(models.Model):
         return sum((Decimal(str(r.valor or 0)) for r in self.reajustes_contratuais.all()), Decimal('0.00'))
 
     @property
+    def percentual_aditivos_valor(self):
+        base = self.valor_contrato if self.valor_contrato is not None else Decimal('0.00')
+        if base <= Decimal('0.00'):
+            return 0.0
+        return float(round((self.total_valor_aditivos / base) * Decimal('100.0'), 2))
+
+    @property
+    def percentual_reajustes_contratuais(self):
+        base = self.valor_contrato if self.valor_contrato is not None else Decimal('0.00')
+        if base <= Decimal('0.00'):
+            return 0.0
+        return float(round((self.total_reajustes_contratuais / base) * Decimal('100.0'), 2))
+
+    @property
     def valor_contrato_atualizado(self):
         base = self.valor_contrato if self.valor_contrato is not None else Decimal('0.00')
         return base + self.total_valor_aditivos + self.total_reajustes_contratuais
@@ -381,6 +395,11 @@ class Obra(models.Model):
             val = Decimal(str(obj.valor or 0))
             acumulado_total += val
             seq_val = int(getattr(obj, 'sequencia', 0) or 0) or seq_pos
+            perc_contrato = (
+                float(round((val / base_valor) * Decimal('100.0'), 2))
+                if base_valor > Decimal('0.00')
+                else 0.0
+            )
 
             if tipo == 'aditivo_valor':
                 aditivos_acum += val
@@ -389,6 +408,7 @@ class Obra(models.Model):
                     'ordem': obj.ordem or idx,
                     'sequencia': seq_val,
                     'valor': f"{val:.2f}",
+                    'percentual_contrato': perc_contrato,
                     'descricao': obj.descricao or '',
                     'data_aditivo': obj.data_aditivo.isoformat() if obj.data_aditivo else None,
                     'valor_aditivos_acumulado': f"{aditivos_acum:.2f}",
@@ -403,6 +423,7 @@ class Obra(models.Model):
                     'ordem': obj.ordem or idx,
                     'sequencia': seq_val,
                     'valor': f"{val:.2f}",
+                    'percentual_contrato': perc_contrato,
                     'descricao': obj.descricao or '',
                     'data': obj.data_aditivo.isoformat() if obj.data_aditivo else None,
                     'valor_contrato_atualizado': f"{acumulado_total:.2f}",
@@ -415,6 +436,7 @@ class Obra(models.Model):
                     'ordem': obj.ordem or idx,
                     'sequencia': seq_val,
                     'valor': f"{val:.2f}",
+                    'percentual_contrato': perc_contrato,
                     'descricao': obj.descricao or '',
                     'data_reajuste': obj.data_reajuste.isoformat() if obj.data_reajuste else None,
                     'valor_reajustes_acumulado': f"{reajustes_acum:.2f}",
@@ -429,6 +451,7 @@ class Obra(models.Model):
                     'ordem': obj.ordem or idx,
                     'sequencia': seq_val,
                     'valor': f"{val:.2f}",
+                    'percentual_contrato': perc_contrato,
                     'descricao': obj.descricao or '',
                     'data': obj.data_reajuste.isoformat() if obj.data_reajuste else None,
                     'valor_contrato_atualizado': f"{acumulado_total:.2f}",

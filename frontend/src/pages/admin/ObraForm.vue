@@ -324,6 +324,14 @@
                         >
                           {{ totalValorAditivos >= 0 ? '+' : '' }}{{ formatMoeda(totalValorAditivos) }}
                         </q-badge>
+                        <q-badge
+                          v-if="form.aditivos_valor.length > 0 && toCents(form.valor_contrato) > 0"
+                          outline
+                          color="primary"
+                          class="q-px-sm text-weight-bold"
+                        >
+                          {{ formatPercentual(percentualTotalAditivosValor) }}
+                        </q-badge>
                       </div>
                       <q-btn
                         flat
@@ -378,13 +386,22 @@
                                 <div class="text-caption text-primary text-weight-medium" style="line-height: 1.1;">
                                   Valor Atualizado do Contrato (R$)
                                 </div>
-                                <span
-                                  v-if="temEventosFinanceirosMistos"
-                                  class="text-caption text-grey-7"
-                                  style="font-size: 11px; line-height: 1.1;"
-                                >
-                                  Seq. #{{ item.ordemCronologica }}
-                                </span>
+                                <div class="row items-center q-gutter-xs">
+                                  <span
+                                    v-if="toCents(form.valor_contrato) > 0"
+                                    class="text-caption text-primary text-weight-bold"
+                                    style="font-size: 11px; line-height: 1.1;"
+                                  >
+                                    {{ formatPercentual(item.percentualContrato) }}
+                                  </span>
+                                  <span
+                                    v-if="temEventosFinanceirosMistos"
+                                    class="text-caption text-grey-7"
+                                    style="font-size: 11px; line-height: 1.1;"
+                                  >
+                                    • Seq. #{{ item.ordemCronologica }}
+                                  </span>
+                                </div>
                               </div>
                               <div class="row items-center q-gutter-xs q-mt-xs">
                                 <span
@@ -415,6 +432,14 @@
                           <span>
                             Total em aditivos de valor:
                             <strong class="text-primary">{{ formatMoeda(totalValorAditivos) }}</strong>
+                            <q-badge
+                              v-if="toCents(form.valor_contrato) > 0"
+                              color="blue-1"
+                              text-color="primary"
+                              class="q-ml-xs text-weight-bold"
+                            >
+                              {{ formatPercentual(percentualTotalAditivosValor) }} do contrato
+                            </q-badge>
                           </span>
                           <span>
                             Valor atualizado do contrato:
@@ -442,6 +467,14 @@
                           class="q-px-sm"
                         >
                           {{ totalReajustesContratuais >= 0 ? '+' : '' }}{{ formatMoeda(totalReajustesContratuais) }}
+                        </q-badge>
+                        <q-badge
+                          v-if="form.reajustes_contratuais.length > 0 && toCents(form.valor_contrato) > 0"
+                          outline
+                          color="primary"
+                          class="q-px-sm text-weight-bold"
+                        >
+                          {{ formatPercentual(percentualTotalReajustesContratuais) }}
                         </q-badge>
                       </div>
                       <q-btn
@@ -497,13 +530,22 @@
                                 <div class="text-caption text-primary text-weight-medium" style="line-height: 1.1;">
                                   Valor Atualizado do Contrato (R$)
                                 </div>
-                                <span
-                                  v-if="temEventosFinanceirosMistos"
-                                  class="text-caption text-grey-7"
-                                  style="font-size: 11px; line-height: 1.1;"
-                                >
-                                  Seq. #{{ item.ordemCronologica }}
-                                </span>
+                                <div class="row items-center q-gutter-xs">
+                                  <span
+                                    v-if="toCents(form.valor_contrato) > 0"
+                                    class="text-caption text-primary text-weight-bold"
+                                    style="font-size: 11px; line-height: 1.1;"
+                                  >
+                                    {{ formatPercentual(item.percentualContrato) }}
+                                  </span>
+                                  <span
+                                    v-if="temEventosFinanceirosMistos"
+                                    class="text-caption text-grey-7"
+                                    style="font-size: 11px; line-height: 1.1;"
+                                  >
+                                    • Seq. #{{ item.ordemCronologica }}
+                                  </span>
+                                </div>
                               </div>
                               <div class="row items-center q-gutter-xs q-mt-xs">
                                 <span
@@ -534,6 +576,14 @@
                           <span>
                             Total em reajustes contratuais:
                             <strong class="text-primary">{{ formatMoeda(totalReajustesContratuais) }}</strong>
+                            <q-badge
+                              v-if="toCents(form.valor_contrato) > 0"
+                              color="blue-1"
+                              text-color="primary"
+                              class="q-ml-xs text-weight-bold"
+                            >
+                              {{ formatPercentual(percentualTotalReajustesContratuais) }} do contrato
+                            </q-badge>
                           </span>
                           <span>
                             Valor atualizado do contrato:
@@ -562,12 +612,18 @@
                         <div class="text-caption text-grey-7">Aditivos de Valor</div>
                         <div class="text-body2 text-weight-bold text-primary">
                           {{ totalValorAditivos >= 0 ? '+' : '' }}{{ formatMoeda(totalValorAditivos) }}
+                          <span v-if="toCents(form.valor_contrato) > 0" class="text-caption text-grey-7 text-weight-medium">
+                            ({{ formatPercentual(percentualTotalAditivosValor) }})
+                          </span>
                         </div>
                       </div>
                       <div class="col-6 col-sm-auto">
                         <div class="text-caption text-grey-7">Reajustes Contratuais</div>
                         <div class="text-body2 text-weight-bold text-secondary">
                           {{ totalReajustesContratuais >= 0 ? '+' : '' }}{{ formatMoeda(totalReajustesContratuais) }}
+                          <span v-if="toCents(form.valor_contrato) > 0" class="text-caption text-grey-7 text-weight-medium">
+                            ({{ formatPercentual(percentualTotalReajustesContratuais) }})
+                          </span>
                         </div>
                       </div>
                       <div class="col-12 col-sm-auto text-sm-right">
@@ -882,6 +938,18 @@ function formatMoeda(val) {
   return num.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 }
 
+function formatPercentual(val) {
+  const num = Number(val)
+  if (Number.isNaN(num)) return '0,00%'
+  return `${num.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
+}
+
+function calcularPercentualContrato(valorCents) {
+  const baseCents = toCents(form.valor_contrato)
+  if (baseCents <= 0) return 0
+  return (valorCents / baseCents) * 100
+}
+
 function toCents(val) {
   if (val === '' || val === null || val === undefined) return 0
   const num = Number(val)
@@ -1008,6 +1076,7 @@ const aditivosValorCalculados = computed(() => {
       ...item,
       valorAtualizado: info.valorAtualizado,
       ordemCronologica: info.ordemCronologica,
+      percentualContrato: calcularPercentualContrato(toCents(item.valor)),
     }
   })
 })
@@ -1020,6 +1089,7 @@ const reajustesContratuaisCalculados = computed(() => {
       ...item,
       valorAtualizado: info.valorAtualizado,
       ordemCronologica: info.ordemCronologica,
+      percentualContrato: calcularPercentualContrato(toCents(item.valor)),
     }
   })
 })
@@ -1032,6 +1102,16 @@ const totalValorAditivos = computed(() => {
 const totalReajustesContratuais = computed(() => {
   const cents = form.reajustes_contratuais.reduce((acc, item) => acc + toCents(item.valor), 0)
   return cents / 100
+})
+
+const percentualTotalAditivosValor = computed(() => {
+  const cents = form.aditivos_valor.reduce((acc, item) => acc + toCents(item.valor), 0)
+  return calcularPercentualContrato(cents)
+})
+
+const percentualTotalReajustesContratuais = computed(() => {
+  const cents = form.reajustes_contratuais.reduce((acc, item) => acc + toCents(item.valor), 0)
+  return calcularPercentualContrato(cents)
 })
 
 const valorContratoAtualizado = computed(() => {
