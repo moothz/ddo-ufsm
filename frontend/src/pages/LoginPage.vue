@@ -11,7 +11,7 @@
       <q-avatar v-else size="56px" square class="q-mb-sm">
         <q-icon name="apartment" size="48px" color="primary" />
       </q-avatar>
-      <div class="text-h6 text-weight-bold text-primary">{{ identidadeStore.sistema_nome || 'Diário de Obras' }}</div>
+      <div class="text-h6 text-weight-bold text-primary">{{ identidadeStore.sistema_nome || 'Controle de Obras' }}</div>
       <div class="text-caption text-grey-7">{{ identidadeStore.subtituloInstitucional }}</div>
     </q-card-section>
 

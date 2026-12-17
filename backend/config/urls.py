@@ -9,7 +9,7 @@ from django.conf.urls.static import static
 # Personalização do Django Admin
 _orgao_sigla = getattr(settings, 'ORGAO_SIGLA', 'PROINFRA')
 _instituicao_sigla = getattr(settings, 'INSTITUICAO_SIGLA', 'UFSM')
-_sistema_nome = getattr(settings, 'SISTEMA_NOME', 'Diário de Obras')
+_sistema_nome = getattr(settings, 'SISTEMA_NOME', 'Controle de Obras')
 _rotulo_inst = ' '.join(p for p in [_orgao_sigla, _instituicao_sigla] if p).strip() or 'Admin'
 
 admin.site.site_header = f'{_rotulo_inst} — Administração'

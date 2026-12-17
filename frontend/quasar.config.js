@@ -102,7 +102,7 @@ module.exports = configure(function (ctx) {
         clientsClaim: true,
       },
       manifest: {
-        name: 'Diário de Obras',
+        name: 'Controle de Obras',
         short_name: 'DDO',
         description: 'Sistema web para fiscalização e registro de obras públicas',
         display: 'standalone',

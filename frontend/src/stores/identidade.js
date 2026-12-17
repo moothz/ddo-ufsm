@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { setCssVar } from 'quasar'
 import apiService from 'src/services/api'
 
-const CACHE_KEY = 'ddo_identidade_cache'
+const CACHE_KEY = 'ddo_identidade_cache_v2'
 
 const DEFAULTS = {
   instituicao_nome: '',
@@ -12,7 +12,7 @@ const DEFAULTS = {
   setor_nome: '',
   campus_padrao: '',
   cor_primaria: '#21376b',
-  sistema_nome: 'Diário de Obras',
+  sistema_nome: 'Controle de Obras',
   logo_url: null,
 }
 
@@ -37,7 +37,7 @@ export const useIdentidadeStore = defineStore('identidade', {
   getters: {
     orgaoInstituicao: (state) => {
       const partes = [state.orgao_sigla, state.instituicao_sigla].filter(Boolean)
-      return partes.length ? partes.join(' ') : (state.sistema_nome || 'Diário de Obras')
+      return partes.length ? partes.join(' ') : (state.sistema_nome || 'Controle de Obras')
     },
     orgaoBarraInstituicao: (state) => {
       const partes = [state.orgao_sigla, state.instituicao_sigla].filter(Boolean)
@@ -45,7 +45,7 @@ export const useIdentidadeStore = defineStore('identidade', {
     },
     siglaPontoOrgao: (state) => {
       const partes = [state.instituicao_sigla, state.orgao_sigla].filter(Boolean)
-      return partes.length ? partes.join(' · ') : (state.sistema_nome || 'Diário de Obras')
+      return partes.length ? partes.join(' · ') : (state.sistema_nome || 'Controle de Obras')
     },
     siglaSistema: (state) => {
       return state.instituicao_sigla ? `DDO ${state.instituicao_sigla}` : 'DDO'
@@ -63,11 +63,11 @@ export const useIdentidadeStore = defineStore('identidade', {
     rodapeInstitucional: (state) => {
       const partes = [state.instituicao_nome, state.orgao_sigla].filter(Boolean)
       if (partes.length) return partes.join(' — ')
-      return state.sistema_nome || 'Diário de Obras'
+      return state.sistema_nome || 'Controle de Obras'
     },
     tituloCompleto: (state) => {
       const sufixo = [state.orgao_sigla, state.instituicao_sigla].filter(Boolean).join(' ')
-      return sufixo ? `${state.sistema_nome || 'Diário de Obras'} ${sufixo}` : (state.sistema_nome || 'Diário de Obras')
+      return sufixo ? `${state.sistema_nome || 'Controle de Obras'} ${sufixo}` : (state.sistema_nome || 'Controle de Obras')
     },
   },
 

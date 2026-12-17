@@ -3,7 +3,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <title>{% block title %}Relatório — {{ identidade.sistema_nome|default:"Diário de Obras" }} {{ identidade.orgao_instituicao|default:"PROINFRA" }}{% endblock %}</title>
+  <title>{% block title %}Relatório — {{ identidade.sistema_nome|default:"Controle de Obras" }} {{ identidade.orgao_instituicao|default:"PROINFRA" }}{% endblock %}</title>
   <style>
     @page {
       size: A4 portrait;
@@ -15,7 +15,7 @@
         font-family: 'Liberation Sans', 'DejaVu Sans', 'Arial', sans-serif;
       }
       @bottom-left {
-        content: "{{ identidade.rodape_institucional|default:'Diário de Obras'|cut:'"' }}";
+        content: "{{ identidade.rodape_institucional|default:'Controle de Obras'|cut:'"' }}";
         font-size: 8pt;
         color: #666;
         font-family: 'Liberation Sans', 'DejaVu Sans', 'Arial', sans-serif;
@@ -191,11 +191,11 @@
           {% endif %}
         </td>
         <td>
-          <div class="header-title">{{ identidade.instituicao_nome|default:"Diário de Obras" }}</div>
+          <div class="header-title">{{ identidade.instituicao_nome|default:"Controle de Obras" }}</div>
           {% if identidade.orgao_nome or identidade.orgao_sigla %}
           <div class="header-subtitle">{{ identidade.orgao_nome }}{% if identidade.orgao_nome and identidade.orgao_sigla %} — {% endif %}{{ identidade.orgao_sigla }}</div>
           {% endif %}
-          <div class="header-subtitle text-muted">Sistema {{ identidade.sistema_nome|default:"Diário de Obras" }} ({{ identidade.sigla_sistema|default:"DDO" }})</div>
+          <div class="header-subtitle text-muted">Sistema {{ identidade.sistema_nome|default:"Controle de Obras" }} ({{ identidade.sigla_sistema|default:"DDO" }})</div>
         </td>
         {% if logo_empresa_base64 %}
         <td style="width: 115px; text-align: center; padding: 0 8px;">

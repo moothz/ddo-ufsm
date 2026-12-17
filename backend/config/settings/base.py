@@ -152,7 +152,7 @@ ORGAO_NOME = config('ORGAO_NOME', default='Pró-Reitoria de Infraestrutura')
 ORGAO_SIGLA = config('ORGAO_SIGLA', default='PROINFRA')
 SETOR_NOME = config('SETOR_NOME', default='')
 INSTITUICAO_CAMPUS_PADRAO = config('INSTITUICAO_CAMPUS_PADRAO', default='')
-SISTEMA_NOME = config('SISTEMA_NOME', default='Diário de Obras')
+SISTEMA_NOME = config('SISTEMA_NOME', default='Controle de Obras')
 COR_PRIMARIA = config('COR_PRIMARIA', default='#21376b')
 SITE_URL = config('SITE_URL', default='')
 

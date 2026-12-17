@@ -240,7 +240,7 @@ class ConfiguracaoSistema(models.Model):
             or getattr(settings, 'INSTITUICAO_CAMPUS_PADRAO', '')
             or (f'Campus {inst_sigla}' if inst_sigla else 'Local não informado')
         ).strip()
-        sistema_nome = (getattr(settings, 'SISTEMA_NOME', 'Diário de Obras') or 'Diário de Obras').strip()
+        sistema_nome = (getattr(settings, 'SISTEMA_NOME', 'Controle de Obras') or 'Controle de Obras').strip()
         cor_primaria = self.get_cor_primaria()
 
         orgao_instituicao = ' '.join(p for p in [orgao_sigla, inst_sigla] if p).strip() or sistema_nome

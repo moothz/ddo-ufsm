@@ -99,6 +99,7 @@ class NotificacoesMultiEmailTests(APITestCase):
         self.assertEqual(res_pub.status_code, status.HTTP_200_OK)
         self.assertIn('instituicao_nome', res_pub.data)
         self.assertIn('cor_primaria', res_pub.data)
+        self.assertEqual(res_pub.data['sistema_nome'], 'Controle de Obras')
 
         # Admin atualiza identidade + logo via multipart
         buf = io.BytesIO()

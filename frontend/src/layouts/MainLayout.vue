@@ -28,7 +28,7 @@
             <q-icon name="apartment" size="28px" />
           </q-avatar>
           <div>
-            <div class="text-weight-bold text-subtitle1">{{ identidadeStore.sistema_nome || 'Diário de Obras' }}</div>
+            <div class="text-weight-bold text-subtitle1">{{ identidadeStore.sistema_nome || 'Controle de Obras' }}</div>
             <div class="text-caption text-blue-2" style="font-size: 10px; line-height: 10px;">{{ identidadeStore.orgaoInstituicao }}</div>
           </div>
         </q-toolbar-title>
