@@ -49,17 +49,24 @@
         <td style="font-weight: bold; color: {{ identidade.cor_primaria|default:'#21376b' }};">Status da Vistoria:</td>
         <td><strong>{{ vistoria.get_status_display }}</strong></td>
       </tr>
-      {% if vistoria.medicao_vinculada %}
+      {% with meds_vinc=vistoria.medicoes_vinculadas.all %}
+      {% if meds_vinc %}
       <tr>
-        <td style="font-weight: bold; color: {{ identidade.cor_primaria|default:'#21376b' }};">Medição Vinculada:</td>
+        <td style="font-weight: bold; color: {{ identidade.cor_primaria|default:'#21376b' }}; vertical-align: top;">Boletins / Medições Vinculadas:</td>
         <td colspan="3">
-          <strong>Medição #{{ vistoria.medicao_vinculada.numero }}</strong> ({{ vistoria.medicao_vinculada.get_status_display }})
-          {% if vistoria.medicao_vinculada.data_inicio and vistoria.medicao_vinculada.data_fim %}
-            — Período: {{ vistoria.medicao_vinculada.data_inicio|date:"d/m/Y" }} a {{ vistoria.medicao_vinculada.data_fim|date:"d/m/Y" }}
-          {% endif %}
+          {% for mv in meds_vinc %}
+            <div>
+              <strong>Medição #{{ mv.numero|stringformat:"02d" }}</strong>
+              ({% if mv.orcamento %}{{ mv.orcamento.titulo_exibicao }}{% elif mv.tipo_medicao == 'reajuste' %}Reajuste Contratual{% else %}Contrato Original{% endif %} — {{ mv.get_status_display }})
+              {% if mv.data_inicio and mv.data_fim %}
+                — Período: {{ mv.data_inicio|date:"d/m/Y" }} a {{ mv.data_fim|date:"d/m/Y" }}
+              {% endif %}
+            </div>
+          {% endfor %}
         </td>
       </tr>
       {% endif %}
+      {% endwith %}
       {% if vistoria.clima %}
       <tr>
         <td style="font-weight: bold; color: {{ identidade.cor_primaria|default:'#21376b' }};">Condições Climáticas:</td>

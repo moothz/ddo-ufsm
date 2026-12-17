@@ -355,3 +355,192 @@ class MedicaoPeriodoETestesRelatorio(TestCase):
             self.assertEqual(r_pdf.status_code, status.HTTP_200_OK, msg=pdf_url)
             self.assertEqual(r_pdf['Content-Type'], 'application/pdf')
 
+    def test_boletim_tcu_encadeado_grupos_ponderados_e_resumo_quantidades(self):
+        # Monta hierarquia multinível estilo Obra da Arena (1 -> 1.1, 1.2 e 3 -> 3.1 -> 3.1.4)
+        self.orcamento.itens.all().delete()
+        g1 = ItemOrcamento.objects.create(
+            orcamento=self.orcamento, codigo='1', descricao='ADMINISTRAÇÃO LOCAL E CANTEIRO',
+            eh_item_pai=True, ordem=1,
+        )
+        it_1_1 = ItemOrcamento.objects.create(
+            orcamento=self.orcamento, codigo='1.1', codigo_composicao='CPU 02 PJ', banco='Próprio',
+            descricao='ADMINISTRAÇÃO DO CANTEIRO', unidade='UN',
+            quantidade_contratada=Decimal('1.0000'), valor_unitario=Decimal('411022.1400'),
+            eh_item_pai=False, item_pai=g1, ordem=2,
+        )
+        it_1_2 = ItemOrcamento.objects.create(
+            orcamento=self.orcamento, codigo='1.2', codigo_composicao='CPU 03 PJ', banco='Próprio',
+            descricao='CANTEIRO DE OBRAS', unidade='UN',
+            quantidade_contratada=Decimal('1.0000'), valor_unitario=Decimal('47557.4900'),
+            eh_item_pai=False, item_pai=g1, ordem=3,
+        )
+        g3 = ItemOrcamento.objects.create(
+            orcamento=self.orcamento, codigo='3', descricao='DEMOLIÇÕES/MOVIMENTAÇÃO DE TERRA',
+            eh_item_pai=True, ordem=4,
+        )
+        g3_1 = ItemOrcamento.objects.create(
+            orcamento=self.orcamento, codigo='3.1', descricao='DEMOLIÇÕES',
+            eh_item_pai=True, item_pai=g3, ordem=5,
+        )
+        it_3_1_4 = ItemOrcamento.objects.create(
+            orcamento=self.orcamento, codigo='3.1.4', codigo_composicao='97644', banco='SINAPI',
+            descricao='REMOÇÃO DE PORTAS', unidade='m²',
+            quantidade_contratada=Decimal('16.0000'), valor_unitario=Decimal('10.6600'),
+            eh_item_pai=False, item_pai=g3_1, ordem=6,
+        )
+
+        # Medição #01 (Aprovada): 1.1 = 0.03, 1.2 = 0.038, 3.1.4 = 14.4016 (sem arredondar por item)
+        med1 = Medicao.objects.create(
+            obra=self.obra, empresa=self.empresa, orcamento=self.orcamento,
+            data_inicio=datetime.date(2026, 5, 1), data_fim=datetime.date(2026, 5, 31),
+            status=Medicao.STATUS_APROVADA,
+        )
+        ItemMedicao.objects.create(medicao=med1, item_orcamento=it_1_1, quantidade=Decimal('0.0300'))
+        ItemMedicao.objects.create(medicao=med1, item_orcamento=it_1_2, quantidade=Decimal('0.0380'))
+        ItemMedicao.objects.create(medicao=med1, item_orcamento=it_3_1_4, quantidade=Decimal('14.4016'))
+
+        # Medição #02 (Aprovada): 1.1 = 0.03, 1.2 = 0.03, 3.1.4 = 1.5984 (fecha 100% do item 3.1.4)
+        med2 = Medicao.objects.create(
+            obra=self.obra, empresa=self.empresa, orcamento=self.orcamento,
+            data_inicio=datetime.date(2026, 6, 1), data_fim=datetime.date(2026, 6, 30),
+            status=Medicao.STATUS_APROVADA,
+        )
+        ItemMedicao.objects.create(medicao=med2, item_orcamento=it_1_1, quantidade=Decimal('0.0300'))
+        ItemMedicao.objects.create(medicao=med2, item_orcamento=it_1_2, quantidade=Decimal('0.0300'))
+        ItemMedicao.objects.create(medicao=med2, item_orcamento=it_3_1_4, quantidade=Decimal('1.5984'))
+
+        self.client.force_authenticate(user=self.user_eng)
+
+        # 1. Consultar Boletim #01 mesmo com #02 já aprovada -> Acumulado Anterior DEVE ser zero!
+        res_b1 = self.client.get(f'/api/v1/medicoes/{med1.id}/boletim/')
+        self.assertEqual(res_b1.status_code, status.HTTP_200_OK)
+        self.assertAlmostEqual(res_b1.data['totais']['valor_anterior'], 0.0, places=4)
+        # 12330.6642 + 1807.18462 + 153.521056 = 14291.369876
+        self.assertAlmostEqual(res_b1.data['totais']['valor_atual'], 14291.369876, places=4)
+        self.assertAlmostEqual(res_b1.data['totais']['valor_acumulado'], 14291.369876, places=4)
+
+        # 2. Consultar Boletim #02 -> Acumulado Anterior = Acumulado Total da #01
+        res_b2 = self.client.get(f'/api/v1/medicoes/{med2.id}/boletim/')
+        self.assertEqual(res_b2.status_code, status.HTTP_200_OK)
+        self.assertAlmostEqual(res_b2.data['totais']['valor_anterior'], 14291.369876, places=4)
+
+        # Grupo 1 na própria linha do título: total contratado = 458579.63; anterior = 14137.84882 (3.08296%)
+        linha_g1 = next(i for i in res_b2.data['itens'] if i['codigo'] == '1')
+        self.assertTrue(linha_g1['eh_item_pai'])
+        self.assertAlmostEqual(linha_g1['valor_total_contratado'], 458579.63, places=2)
+        self.assertAlmostEqual(linha_g1['valor_anterior'], 14137.84882, places=4)
+        self.assertAlmostEqual(linha_g1['pct_anterior'], (14137.84882 / 458579.63) * 100, places=4)
+        self.assertAlmostEqual(linha_g1['valor_atual'], 13757.3889, places=4)
+        self.assertAlmostEqual(linha_g1['valor_acumulado'], 27895.23772, places=4)
+
+        # Item 3.1.4 na Medição #02 fechou 100% (16.0000), saldo = 0
+        linha_314 = next(i for i in res_b2.data['itens'] if i['codigo'] == '3.1.4')
+        self.assertAlmostEqual(linha_314['qtd_anterior'], 14.4016, places=4)
+        self.assertAlmostEqual(linha_314['qtd_atual'], 1.5984, places=4)
+        self.assertAlmostEqual(linha_314['qtd_acumulada'], 16.0, places=4)
+        self.assertAlmostEqual(linha_314['pct_acumulado'], 100.0, places=4)
+        self.assertAlmostEqual(linha_314['qtd_saldo'], 0.0, places=4)
+        self.assertFalse(linha_314['acima_contratado'])
+
+        # 3. Resumo de Quantidades lado a lado
+        res_matriz = self.client.get(f'/api/v1/medicoes/resumo-quantidades/?obra={self.obra.id}')
+        self.assertEqual(res_matriz.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(res_matriz.data['medicoes']), 2)
+        m_314 = next(i for i in res_matriz.data['itens'] if i['codigo'] == '3.1.4')
+        self.assertAlmostEqual(m_314['total_medido_aprovado'], 16.0, places=4)
+        self.assertAlmostEqual(m_314['saldo_quantidade'], 0.0, places=4)
+
+        # 4. PDF do Boletim #02 gera com sucesso no layout TCU paisagem
+        res_pdf = self.client.get(f'/api/v1/obras/{self.obra.id}/relatorios/medicoes/?medicao_id={med2.id}')
+        self.assertEqual(res_pdf.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_pdf['Content-Type'], 'application/pdf')
+
+    def test_mesma_vistoria_pre_medicao_vinculada_em_multiplos_boletins(self):
+        # Cria parecer do fiscal na vistoria pré-medição para deixá-la concluída
+        from apps.vistorias.models import ParecerVistoria
+        ParecerVistoria.objects.create(
+            vistoria=self.vistoria_pre,
+            engenheiro=self.engenheiro,
+            descricao='Serviços do mês e reajuste conferidos em campo.',
+        )
+        self.vistoria_pre.atualizar_status_conclusao()
+
+        self.orcamento.reajuste_percentual = Decimal('0.0500')
+        self.orcamento.save()
+
+        # Medição #01 do Contrato (submetida) + Medição #01 de Reajuste (submetida)
+        med_contrato = Medicao.objects.create(
+            obra=self.obra,
+            empresa=self.empresa,
+            tipo_medicao=Medicao.TIPO_CONTRATO,
+            orcamento=self.orcamento,
+            data_inicio=datetime.date(2026, 5, 1),
+            data_fim=datetime.date(2026, 5, 31),
+            status=Medicao.STATUS_SUBMETIDA,
+        )
+        ItemMedicao.objects.create(medicao=med_contrato, item_orcamento=self.item_orc, quantidade=Decimal('20.0000'))
+
+        med_reajuste = Medicao.objects.create(
+            obra=self.obra,
+            empresa=self.empresa,
+            tipo_medicao=Medicao.TIPO_REAJUSTE,
+            medicao_referencia=med_contrato,
+            reajuste_percentual_aplicado=Decimal('0.0500'),
+            valor_reajuste=Decimal('50.00'),
+            data_inicio=datetime.date(2026, 5, 1),
+            data_fim=datetime.date(2026, 5, 31),
+            status=Medicao.STATUS_SUBMETIDA,
+        )
+
+        self.client.force_authenticate(user=self.user_eng)
+
+        # 1. Fiscal vincula a Vistoria Pré-Medição à Medição do Contrato E aprova a Medição do Contrato
+        res_v1 = self.client.post(f'/api/v1/medicoes/{med_contrato.id}/vincular-vistoria/', {
+            'vistoria_id': self.vistoria_pre.id,
+        }, format='json')
+        self.assertEqual(res_v1.status_code, status.HTTP_200_OK)
+
+        res_apr1 = self.client.post(f'/api/v1/medicoes/{med_contrato.id}/aprovar/')
+        self.assertEqual(res_apr1.status_code, status.HTTP_200_OK)
+
+        # 2. Fiscal vincula O MESMO relatório de Vistoria Pré-Medição ao Boletim de Reajuste (mesmo com med_contrato já aprovada!)
+        res_v2 = self.client.post(f'/api/v1/medicoes/{med_reajuste.id}/vincular-vistoria/', {
+            'vistoria_id': self.vistoria_pre.id,
+        }, format='json')
+        self.assertEqual(res_v2.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_v2.data['medicao']['vistoria_pre_medicao'], self.vistoria_pre.id)
+        self.assertEqual(len(res_v2.data['medicao']['vistoria_pre_medicao_data']['medicoes_vinculadas']), 2)
+
+        # 3. Vistoria lista ambos os boletins em medicoes_vinculadas
+        res_vist_det = self.client.get(f'/api/v1/vistorias/{self.vistoria_pre.id}/')
+        self.assertEqual(res_vist_det.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(res_vist_det.data['medicoes_vinculadas']), 2)
+        self.assertTrue(res_vist_det.data['tem_medicao_aprovada'])
+
+        # 4. Edição da vistoria continua bloqueada pois med_contrato está aprovada, mas desvincular med_reajuste (ainda não aprovada) é permitido
+        res_edit_block = self.client.patch(f'/api/v1/vistorias/{self.vistoria_pre.id}/', {
+            'descricao': 'Tentativa de editar vistoria de medição aprovada',
+        }, format='json')
+        self.assertEqual(res_edit_block.status_code, status.HTTP_403_FORBIDDEN)
+
+        res_desvinc_reaj = self.client.post(f'/api/v1/vistorias/{self.vistoria_pre.id}/vincular-medicao/', {
+            'medicao_id': med_reajuste.id,
+            'desvincular': True,
+        }, format='json')
+        self.assertEqual(res_desvinc_reaj.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(res_desvinc_reaj.data['vistoria']['medicoes_vinculadas']), 1)
+
+        # 5. Re-vincula via endpoint da vistoria com medicoes_ids e aprova também o Boletim de Reajuste + gera PDFs
+        res_revinc = self.client.post(f'/api/v1/vistorias/{self.vistoria_pre.id}/vincular-medicao/', {
+            'medicoes_ids': [med_reajuste.id],
+        }, format='json')
+        self.assertEqual(res_revinc.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(res_revinc.data['vistoria']['medicoes_vinculadas']), 2)
+
+        res_apr2 = self.client.post(f'/api/v1/medicoes/{med_reajuste.id}/aprovar/')
+        self.assertEqual(res_apr2.status_code, status.HTTP_200_OK)
+
+        res_pdf_vist = self.client.get(f'/api/v1/vistorias/{self.vistoria_pre.id}/relatorios/')
+        self.assertEqual(res_pdf_vist.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_pdf_vist['Content-Type'], 'application/pdf')
+

@@ -126,20 +126,23 @@
                 </q-chip>
 
                 <q-chip
-                  v-if="vistoria.medicao_vinculada_numero"
+                  v-for="medVinc in (vistoria.medicoes_vinculadas || [])"
+                  :key="medVinc.id"
                   clickable
                   dense
                   size="sm"
                   color="blue-1"
                   text-color="primary"
                   icon="link"
-                  @click="irParaMedicao(vistoria.medicao_vinculada_id)"
+                  :removable="podeVincularMedicao && medVinc.status !== 'aprovada'"
+                  @click="irParaMedicao(medVinc.id)"
+                  @remove="confirmarDesvincularMedicaoIndividual(vistoria, medVinc)"
                 >
-                  Vinculada à Medição #{{ vistoria.medicao_vinculada_numero }}
-                  <span v-if="vistoria.medicao_vinculada_status_display" class="q-ml-xs text-weight-regular">
-                    ({{ vistoria.medicao_vinculada_status_display }})
+                  Medição #{{ String(medVinc.numero).padStart(2, '0') }} — {{ medVinc.orcamento_titulo }}
+                  <span v-if="medVinc.status_display" class="q-ml-xs text-weight-regular">
+                    ({{ medVinc.status_display }})
                   </span>
-                  <q-tooltip>Abrir Medição #{{ vistoria.medicao_vinculada_numero }}</q-tooltip>
+                  <q-tooltip>Abrir Medição #{{ medVinc.numero }} ({{ medVinc.orcamento_titulo }})</q-tooltip>
                 </q-chip>
               </template>
 
@@ -213,24 +216,14 @@
                   @click="abrirModalParecer(vistoria)"
                 />
                 <q-btn
-                  v-if="podeVincularMedicao && !vistoria.medicao_vinculada_id"
+                  v-if="podeVincularMedicao"
                   outline
                   color="primary"
                   size="sm"
-                  icon="link"
-                  label="Vincular à Medição"
+                  icon="add_link"
+                  :label="(vistoria.medicoes_vinculadas?.length > 0) ? 'Vincular Mais Boletins' : 'Vincular a Boletim'"
                   no-caps
                   @click="abrirModalVincularMedicao(vistoria)"
-                />
-                <q-btn
-                  v-if="podeVincularMedicao && vistoria.medicao_vinculada_id && vistoria.medicao_vinculada_status !== 'aprovada'"
-                  flat
-                  color="negative"
-                  size="sm"
-                  icon="link_off"
-                  label="Desvincular Medição"
-                  no-caps
-                  @click="confirmarDesvincularMedicao(vistoria)"
                 />
               </div>
             </div>
@@ -447,37 +440,39 @@
       </q-card>
     </q-dialog>
 
-    <!-- Modal Vincular Vistoria Pré-Medição a uma Medição -->
+    <!-- Modal Vincular Vistoria Pré-Medição a um ou mais Boletins de Medição -->
     <q-dialog v-model="modalVincularMedicaoAberto">
-      <q-card style="min-width: 440px; max-width: 600px;" class="card-rounded">
+      <q-card style="min-width: 460px; max-width: 620px;" class="card-rounded">
         <q-card-section class="row items-center justify-between q-pb-none">
           <div class="text-h6 text-primary text-weight-bold row items-center q-gutter-sm">
-            <q-icon name="link" />
-            <span>Vincular Vistoria #{{ vistoriaModalVincular?.id }} à Medição</span>
+            <q-icon name="add_link" />
+            <span>Vincular Vistoria #{{ vistoriaModalVincular?.id }} a Boletim(ns)</span>
           </div>
           <q-btn icon="close" flat round dense v-close-popup />
         </q-card-section>
 
         <q-card-section class="q-gutter-y-md">
           <div class="text-caption text-grey-7">
-            Selecione uma medição sem vistoria vinculada para associar a esta Vistoria Pré-Medição:
+            Selecione um ou mais boletins de medição (Contrato, Aditivo ou Reajuste) para vincular a este relatório de Vistoria Pré-Medição:
           </div>
 
           <q-select
-            v-model="medicaoParaVincularId"
+            v-model="medicoesParaVincularIds"
             :options="medicoesSemVistoriaOptions"
             option-value="value"
             option-label="label"
             emit-value
             map-options
+            multiple
+            use-chips
             outlined
             :loading="carregandoMedicoesSemVistoria"
-            label="Medição / Pré-Medição *"
+            label="Boletim(ns) de Medição *"
           >
             <template v-slot:no-option>
               <q-item>
                 <q-item-section class="text-grey text-caption">
-                  Nenhuma medição sem vistoria disponível nesta obra.
+                  Nenhum boletim em aberto disponível para novo vínculo nesta obra.
                 </q-item-section>
               </q-item>
             </template>
@@ -487,11 +482,11 @@
             <q-btn flat label="Cancelar" color="grey-7" v-close-popup no-caps />
             <q-btn
               color="primary"
-              label="Vincular"
+              label="Vincular Selecionada(s)"
               icon="link"
               unelevated
               no-caps
-              :disable="!medicaoParaVincularId"
+              :disable="!medicoesParaVincularIds || medicoesParaVincularIds.length === 0"
               :loading="vinculandoMedicao"
               @click="confirmarVincularMedicao"
             />
@@ -578,7 +573,7 @@ const salvandoParecer = ref(false)
 const modalVincularMedicaoAberto = ref(false)
 const vistoriaModalVincular = ref(null)
 const medicoesSemVistoria = ref([])
-const medicaoParaVincularId = ref(null)
+const medicoesParaVincularIds = ref([])
 const carregandoMedicoesSemVistoria = ref(false)
 const vinculandoMedicao = ref(false)
 
@@ -621,14 +616,16 @@ const podeVincularMedicao = computed(() => podeCadastrarVistoria.value)
 
 const medicoesSemVistoriaOptions = computed(() => {
   return medicoesSemVistoria.value.map(m => {
+    const tipoPlanilha = m.orcamento_titulo || (m.tipo_medicao === 'reajuste' ? 'Reajuste Contratual' : 'Contrato Original')
     const valor = Number(m.valor_total || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
     const pct = m.percentual_obra !== null && m.percentual_obra !== undefined
       ? ` (${Number(m.percentual_obra).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%)`
       : ''
     const statusLabel = m.status_display || m.status
+    const atualTag = m.vistoria_pre_medicao ? ` [Vinculada à Vistoria #${m.vistoria_pre_medicao}]` : ''
     return {
       value: m.id,
-      label: `#${m.numero} (${statusLabel}) — ${valor}${pct}`,
+      label: `#${m.numero} [${tipoPlanilha}] (${statusLabel}) — ${valor}${pct}${atualTag}`,
     }
   })
 })
@@ -636,7 +633,7 @@ const medicoesSemVistoriaOptions = computed(() => {
 function podeRegistrarMeuParecer(vistoria) {
   if (!authStore.isEngenheiro && !authStore.isProinfra) return false
   if (vistoria.tipo !== 'pre_medicao') return false
-  if (vistoria.medicao_vinculada_status === 'aprovada') return false
+  if (vistoria.tem_medicao_aprovada || vistoria.medicao_vinculada_status === 'aprovada') return false
 
   // Se for PROINFRA / admin sempre pode
   if (authStore.isProinfra) return true
@@ -667,14 +664,15 @@ function irParaMedicao(medId) {
 
 async function abrirModalVincularMedicao(vistoria) {
   vistoriaModalVincular.value = vistoria
-  medicaoParaVincularId.value = null
+  medicoesParaVincularIds.value = []
   modalVincularMedicaoAberto.value = true
   carregandoMedicoesSemVistoria.value = true
   try {
-    const res = await apiService.getMedicoes({ obra: obraId.value, sem_vistoria: true })
+    const res = await apiService.getMedicoes({ obra: obraId.value })
     const lista = Array.isArray(res.data) ? res.data : (res.data?.results || [])
+    const jaVinculadasIds = new Set((vistoria.medicoes_vinculadas || []).map(mv => mv.id))
     medicoesSemVistoria.value = lista
-      .filter(m => m.status !== 'aprovada')
+      .filter(m => m.status !== 'aprovada' && !jaVinculadasIds.has(m.id))
       .sort((a, b) => b.numero - a.numero)
   } catch {
     medicoesSemVistoria.value = []
@@ -685,14 +683,15 @@ async function abrirModalVincularMedicao(vistoria) {
 }
 
 async function confirmarVincularMedicao() {
-  if (!vistoriaModalVincular.value || !medicaoParaVincularId.value) return
+  if (!vistoriaModalVincular.value || !medicoesParaVincularIds.value.length) return
   vinculandoMedicao.value = true
   try {
     const res = await apiService.vincularMedicaoVistoria(
       vistoriaModalVincular.value.id,
-      medicaoParaVincularId.value
+      null,
+      { medicoes_ids: medicoesParaVincularIds.value }
     )
-    $q.notify({ type: 'positive', message: res.data?.mensagem || 'Vistoria vinculada à medição com sucesso!' })
+    $q.notify({ type: 'positive', message: res.data?.mensagem || 'Vistoria vinculada ao(s) boletim(ns) com sucesso!' })
     modalVincularMedicaoAberto.value = false
     await carregarVistorias()
   } catch (e) {
@@ -703,16 +702,16 @@ async function confirmarVincularMedicao() {
   }
 }
 
-function confirmarDesvincularMedicao(vistoria) {
+function confirmarDesvincularMedicaoIndividual(vistoria, medVinc) {
   $q.dialog({
-    title: 'Desvincular Medição',
-    message: `Deseja remover o vínculo desta Vistoria Pré-Medição #${vistoria.id} com a Medição #${vistoria.medicao_vinculada_numero}?`,
+    title: 'Desvincular Boletim de Medição',
+    message: `Deseja remover o vínculo da Vistoria Pré-Medição #${vistoria.id} com a Medição #${medVinc.numero} (${medVinc.orcamento_titulo})?`,
     cancel: { label: 'Cancelar', flat: true },
     ok: { label: 'Desvincular', color: 'negative' },
     persistent: true,
   }).onOk(async () => {
     try {
-      const res = await apiService.vincularMedicaoVistoria(vistoria.id, null)
+      const res = await apiService.vincularMedicaoVistoria(vistoria.id, medVinc.id, { desvincular: true })
       $q.notify({ type: 'positive', message: res.data?.mensagem || 'Vínculo removido com sucesso!' })
       await carregarVistorias()
     } catch (e) {

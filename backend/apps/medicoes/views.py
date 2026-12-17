@@ -15,9 +15,15 @@ from apps.accounts.permissions import (
     IsEmpresaVinculada
 )
 from apps.notificacoes.services import criar_notificacao
+from apps.obras.models import Obra
+from apps.orcamentos.models import Orcamento
 from apps.vistorias.models import Vistoria
 from .models import Medicao, ItemMedicao, DocumentoMedicao
-from .services import vincular_vistoria_medicao
+from .services import (
+    vincular_vistoria_medicao,
+    build_boletim_medicao,
+    build_resumo_quantidades_medicoes,
+)
 from .serializers import (
     MedicaoSerializer,
     ItemMedicaoSerializer,
@@ -43,7 +49,8 @@ class MedicaoViewSet(viewsets.ModelViewSet):
             'documentos',
             'obra__orcamentos__itens',
             'obra__engenheiros__usuario',
-            'vistoria_pre_medicao__pareceres__engenheiro__usuario'
+            'vistoria_pre_medicao__pareceres__engenheiro__usuario',
+            'vistoria_pre_medicao__medicoes_vinculadas__orcamento',
         ).all()
 
         # Isolamento por perfil
@@ -417,3 +424,63 @@ class MedicaoViewSet(viewsets.ModelViewSet):
 
         doc.delete()
         return Response({'mensagem': 'Documento removido com sucesso.'}, status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=True, methods=['get'], url_path='boletim')
+    def boletim(self, request, pk=None):
+        """
+        Retorna a planilha completa do Boletim de Medição (padrão TCU):
+        Acumulado Anterior, Medição Atual, Acumulado Total e Saldo a Medir
+        com percentuais ponderados nas linhas de grupo e totais gerais.
+        """
+        medicao = self.get_object()
+        if medicao.tipo_medicao == Medicao.TIPO_REAJUSTE:
+            return Response({
+                'tipo_medicao': medicao.tipo_medicao,
+                'orcamento_id': None,
+                'orcamento_titulo': 'Demonstrativo de Reajuste',
+                'itens': [],
+                'totais': None,
+            })
+
+        orcamento = medicao.orcamento or getattr(medicao.obra, 'orcamento', None)
+        dados = build_boletim_medicao(
+            obra=medicao.obra,
+            orcamento=orcamento,
+            medicoes_selecionadas=[medicao],
+            as_float=True,
+        )
+        return Response(dados)
+
+    @action(detail=False, methods=['get'], url_path='resumo-quantidades')
+    def resumo_quantidades(self, request):
+        """
+        Retorna a matriz 'Resumo Quantidades' com todas as medições da planilha lado a lado,
+        total medido, percentual acumulado, saldo e alerta de quantidade acima do contratado.
+        """
+        obra_param = request.query_params.get('obra') or request.query_params.get('obra_id')
+        if not obra_param:
+            return Response({'erro': 'Informe o parâmetro obra.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        if str(obra_param).isdigit():
+            obra = get_object_or_404(Obra, pk=int(obra_param))
+        else:
+            obra = get_object_or_404(Obra, id_obra=obra_param)
+
+        user = request.user
+        if user.tipo == 'empresa':
+            if not hasattr(user, 'empresa') or obra.empresa_id != user.empresa.id:
+                raise PermissionDenied('Permissão negada.')
+
+        orcamento_id = request.query_params.get('orcamento') or request.query_params.get('orcamento_id')
+        if orcamento_id and str(orcamento_id).isdigit():
+            orcamento = get_object_or_404(Orcamento, pk=int(orcamento_id), obra=obra)
+        else:
+            orcamento = getattr(obra, 'orcamento', None)
+
+        incluir_nao_aprovadas = str(request.query_params.get('incluir_nao_aprovadas', 'true')).lower() in ['true', '1', 't', 'yes']
+        dados = build_resumo_quantidades_medicoes(
+            obra=obra,
+            orcamento=orcamento,
+            incluir_nao_aprovadas=incluir_nao_aprovadas,
+        )
+        return Response(dados)

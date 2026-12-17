@@ -76,17 +76,19 @@
             </q-banner>
 
             <q-select
-              v-model="medicaoVinculadaId"
+              v-model="medicoesVinculadasIds"
               :options="medicoesSemVistoriaOptions"
               option-value="value"
               option-label="label"
               emit-value
               map-options
+              multiple
+              use-chips
               clearable
               outlined
               :loading="carregandoMedicoes"
-              label="Vincular à Pré-Medição / Medição (Opcional)"
-              hint="Selecione uma medição submetida ou em aberto sem vistoria vinculada, ou vincule depois."
+              label="Vincular a Boletim(ns) de Medição (Opcional — permite mais de um)"
+              hint="Você pode vincular este mesmo relatório a mais de um boletim (ex: Medição do Mês + Medição de Reajuste/Aditivo)."
             >
               <template v-slot:prepend>
                 <q-icon name="link" color="primary" />
@@ -94,7 +96,7 @@
               <template v-slot:no-option>
                 <q-item>
                   <q-item-section class="text-grey text-caption">
-                    Nenhuma medição sem vistoria disponível nesta obra.
+                    Nenhuma medição em aberto sem vistoria disponível nesta obra.
                   </q-item-section>
                 </q-item>
               </template>
@@ -302,7 +304,7 @@ const router = useRouter()
 const obraId = computed(() => route.params.id || route.params.obraId)
 const obra = ref(null)
 const tipoVistoria = ref(route.query.tipo === 'pre_medicao' ? 'pre_medicao' : 'ordinaria')
-const medicaoVinculadaId = ref(null)
+const medicoesVinculadasIds = ref([])
 const medicoesSemVistoria = ref([])
 const carregandoMedicoes = ref(false)
 const descricao = ref('')
@@ -330,6 +332,7 @@ function toggleClima(val) {
 
 const medicoesSemVistoriaOptions = computed(() => {
   return medicoesSemVistoria.value.map(m => {
+    const tipoPlanilha = m.orcamento_titulo || (m.tipo_medicao === 'reajuste' ? 'Reajuste Contratual' : 'Contrato Original')
     const periodo = m.data_inicio && m.data_fim
       ? `${formatData(m.data_inicio)} a ${formatData(m.data_fim)} — `
       : ''
@@ -340,7 +343,7 @@ const medicoesSemVistoriaOptions = computed(() => {
     const statusLabel = m.status_display || m.status
     return {
       value: m.id,
-      label: `#${m.numero} (${statusLabel}) — ${periodo}${valor}${pct}`,
+      label: `#${m.numero} [${tipoPlanilha}] (${statusLabel}) — ${periodo}${valor}${pct}`,
     }
   })
 })
@@ -417,11 +420,9 @@ async function carregarMedicoesSemVistoria() {
     medicoesSemVistoria.value = lista
       .filter(m => m.status !== 'aprovada')
       .sort((a, b) => b.numero - a.numero)
-    if (
-      medicaoVinculadaId.value &&
-      !medicoesSemVistoria.value.some(m => m.id === Number(medicaoVinculadaId.value))
-    ) {
-      medicaoVinculadaId.value = null
+    if (medicoesVinculadasIds.value.length > 0) {
+      const validIds = new Set(medicoesSemVistoria.value.map(m => m.id))
+      medicoesVinculadasIds.value = medicoesVinculadasIds.value.filter(id => validIds.has(Number(id)))
     }
   } catch {
     medicoesSemVistoria.value = []
@@ -434,7 +435,7 @@ watch(tipoVistoria, (novoTipo) => {
   if (novoTipo === 'pre_medicao') {
     carregarMedicoesSemVistoria()
   } else {
-    medicaoVinculadaId.value = null
+    medicoesVinculadasIds.value = []
   }
 })
 
@@ -452,8 +453,8 @@ async function salvarVistoria() {
       descricao: descricao.value.trim(),
       clima: climaSelecionado.value,
     }
-    if (tipoVistoria.value === 'pre_medicao' && medicaoVinculadaId.value) {
-      payload.medicao_id = medicaoVinculadaId.value
+    if (tipoVistoria.value === 'pre_medicao' && medicoesVinculadasIds.value.length > 0) {
+      payload.medicoes_ids = medicoesVinculadasIds.value
     }
 
     const resVistoria = await apiService.createVistoria(payload)
@@ -492,7 +493,7 @@ onMounted(async () => {
   if (route.query.medicao_id) {
     const parsedId = Number(route.query.medicao_id)
     if (!Number.isNaN(parsedId) && parsedId > 0) {
-      medicaoVinculadaId.value = parsedId
+      medicoesVinculadasIds.value = [parsedId]
     }
   }
   await carregarObra()

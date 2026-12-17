@@ -252,6 +252,12 @@ export default {
   getMedicao(id) {
     return api.get(`/api/v1/medicoes/${id}/`)
   },
+  getBoletimMedicao(id) {
+    return api.get(`/api/v1/medicoes/${id}/boletim/`)
+  },
+  getResumoQuantidadesMedicoes(params) {
+    return api.get('/api/v1/medicoes/resumo-quantidades/', { params })
+  },
   createMedicao(data) {
     return api.post('/api/v1/medicoes/', data)
   },
@@ -320,8 +326,8 @@ export default {
   registrarParecerVistoria(vistoriaId, data) {
     return api.post(`/api/v1/vistorias/${vistoriaId}/registrar-parecer/`, data)
   },
-  vincularMedicaoVistoria(vistoriaId, medicaoId) {
-    return api.post(`/api/v1/vistorias/${vistoriaId}/vincular-medicao/`, { medicao_id: medicaoId })
+  vincularMedicaoVistoria(vistoriaId, medicaoId, extra = {}) {
+    return api.post(`/api/v1/vistorias/${vistoriaId}/vincular-medicao/`, { medicao_id: medicaoId, ...extra })
   },
   getProblemasObra(params) {
     return api.get('/api/v1/vistorias/problemas/', { params })

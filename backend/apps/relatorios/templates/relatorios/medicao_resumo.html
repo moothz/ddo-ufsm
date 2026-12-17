@@ -1,83 +1,203 @@
 {% extends "relatorios/base_relatorio.html" %}
 {% load relatorio_tags %}
 
-{% block title %}Resumo de Medições ({{ titulo_planilha|default:"Contrato" }}) — Obra {{ obra.id_obra }}{% endblock %}
+{% block title %}{% if medicao_unica %}Boletim de Medição Nº {{ medicao_unica.numero|stringformat:"02d" }}{% else %}Resumo de Medições{% endif %} ({{ titulo_planilha|default:"Contrato" }}) — Obra {{ obra.id_obra }}{% endblock %}
 
-{% block doc_title %}Extrato de Medições — {{ titulo_planilha|default:"Orçamento Original" }}{% endblock %}
+{% block doc_title %}{% if medicao_unica %}Boletim de Medição Nº {{ medicao_unica.numero|stringformat:"02d" }} — {{ titulo_planilha|default:"Orçamento Original" }}{% else %}Boletim / Extrato de Medições — {{ titulo_planilha|default:"Orçamento Original" }}{% endif %}{% endblock %}
 
 {% block extra_style %}
 <style>
   @page {
     size: A4 landscape;
-    margin: 15mm 12mm 15mm 12mm;
+    margin: 12mm 8mm 14mm 8mm;
   }
-  .tr-pai {
-    background-color: #e9eff5 !important;
+  .header-institucional {
+    margin-bottom: 8px;
+    padding-bottom: 6px;
+  }
+  .doc-title {
+    font-size: 11.5pt;
+    margin: 6px 0 8px 0;
+    padding: 4px 6px;
+  }
+  .card-info {
+    padding: 7px 10px;
+    margin-bottom: 10px;
+  }
+  .card-info table {
+    font-size: 8pt;
+  }
+  .card-info td {
+    padding: 2px 5px;
+  }
+
+  table.boletim-tabela {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+    margin-top: 6px;
+    margin-bottom: 8px;
+    font-size: 6.3pt;
+    line-height: 1.25;
+  }
+  table.boletim-tabela thead {
+    display: table-header-group;
+  }
+  table.boletim-tabela tfoot {
+    display: table-row-group;
+  }
+  table.boletim-tabela th {
+    color: #ffffff;
     font-weight: bold;
-    color: #1a2c56;
+    padding: 4px 2.5px;
+    border: 0.6pt solid #1a2c56;
+    vertical-align: middle;
+    word-wrap: break-word;
   }
-  .tr-destaque {
+  table.boletim-tabela td {
+    padding: 3px 2.5px;
+    border: 0.5pt solid #cbd5e1;
+    vertical-align: middle;
+    overflow-wrap: break-word;
+  }
+  .th-base {
+    background-color: {{ identidade.cor_primaria|default:"#21376b" }};
+  }
+  .th-ant {
+    background-color: #364f78;
+  }
+  .th-atu {
+    background-color: #9c6500;
+  }
+  .th-acu {
+    background-color: #196f48;
+  }
+  .th-sal {
+    background-color: #334e68;
+  }
+  .num-cell {
+    text-align: right;
+    white-space: nowrap;
+  }
+  .sep-bloco {
+    border-left: 1.1pt solid #64748b !important;
+  }
+
+  .tr-grupo-n1 td {
+    background-color: #dbe7f5 !important;
+    font-weight: bold;
+    color: #15264a;
+  }
+  .tr-grupo-sub td {
+    background-color: #edf2f7 !important;
+    font-weight: bold;
+    color: #1e293b;
+  }
+  .tr-medido td {
     background-color: #fff9c4 !important;
   }
-  .tr-destaque td {
-    color: {{ identidade.cor_primaria|default:"#21376b" }};
+  .tr-acima td {
+    background-color: #fee2e2 !important;
+    color: #991b1b;
   }
-  .badge-medido {
-    background-color: #198754;
-    color: #fff;
-    padding: 2px 4px;
-    border-radius: 3px;
-    font-size: 7pt;
+  .td-atu-edit {
+    color: #0f3d7a;
     font-weight: bold;
+  }
+  .tr-total-geral td {
+    background-color: {{ identidade.cor_primaria|default:"#21376b" }} !important;
+    color: #ffffff !important;
+    font-weight: bold;
+    font-size: 6.8pt;
+    padding: 5px 2.5px;
+    border: 0.7pt solid #15264a;
+  }
+  .legenda-boletim {
+    font-size: 7pt;
+    color: #475569;
+    background-color: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 3px;
+    padding: 5px 8px;
+    margin-top: 4px;
+    page-break-inside: avoid;
   }
 </style>
 {% endblock %}
 
 {% block content %}
-  <!-- Resumo Financeiro Geral -->
-  <div class="card-info" style="margin-bottom: 15px;">
-    <table style="width: 100%; font-size: 8.5pt;">
+  <!-- Quadro Resumo Financeiro do Boletim (Padrão TCU) -->
+  <div class="card-info">
+    <table style="width: 100%;">
       <tr>
-        <td class="label">{% if eh_aditivo %}Valor Total da Planilha ({{ titulo_planilha }}):{% else %}Valor Total do Contrato:{% endif %}</td>
-        <td class="value text-bold">R$ {{ valor_total_orcamento|moeda_br }}</td>
-        <td class="label">Total Aprovado ({% if eh_aditivo %}{{ titulo_planilha }}{% else %}Geral{% endif %}):</td>
-        <td class="value text-bold" style="color: #198754;">R$ {{ total_aprovado|moeda_br }} ({{ percentual_executado }}%)</td>
+        <td class="label" style="width: 17%;">{% if eh_aditivo %}Total da Planilha ({{ titulo_planilha }}):{% else %}Valor Total Contratado:{% endif %}</td>
+        <td class="value text-bold" style="width: 16%;">R$ {{ totais_boletim.valor_total_contratado|moeda_br }}</td>
+        <td class="label" style="width: 16%;">Acumulado Anterior:</td>
+        <td class="value text-bold" style="width: 18%;">R$ {{ totais_boletim.valor_anterior|moeda_br }} ({{ totais_boletim.pct_anterior|pct_br }}%)</td>
+        <td class="label" style="width: 15%;">{% if medicao_unica %}Medição Atual (#{{ medicao_unica.numero|stringformat:"02d" }}):{% else %}Medição no Período:{% endif %}</td>
+        <td class="value text-bold" style="width: 18%; color: #9c6500;">R$ {{ totais_boletim.valor_atual|moeda_br }} ({{ totais_boletim.pct_atual|pct_br }}%)</td>
       </tr>
       <tr>
-        <td class="label">Medições Selecionadas:</td>
+        <td class="label">Acumulado Total:</td>
+        <td class="value text-bold" style="color: #198754;">R$ {{ totais_boletim.valor_acumulado|moeda_br }} ({{ totais_boletim.pct_acumulado|pct_br }}%)</td>
+        <td class="label">Saldo a Medir:</td>
+        <td class="value text-bold" style="color: {% if totais_boletim.valor_saldo < 0 %}#dc3545{% else %}#334e68{% endif %};">
+          R$ {{ totais_boletim.valor_saldo|moeda_br }} ({{ totais_boletim.pct_saldo|pct_br }}%)
+        </td>
+        {% if medicao_unica %}
+        <td class="label">Período / Status:</td>
+        <td class="value">
+          {% if medicao_unica.data_inicio and medicao_unica.data_fim %}
+            {{ medicao_unica.data_inicio|date:"d/m/Y" }} a {{ medicao_unica.data_fim|date:"d/m/Y" }} —
+          {% endif %}
+          <strong>{{ medicao_unica.get_status_display }}</strong>
+        </td>
+        {% else %}
+        <td class="label">Medições no Boletim:</td>
         <td class="value">{{ medicoes|length }} de {{ todas_medicoes_count }} medição(ões)</td>
-        <td class="label">Total Nesta Seleção:</td>
-        <td class="value text-bold" style="color: {{ identidade.cor_primaria|default:'#21376b' }};">R$ {{ total_selecionado|moeda_br }} ({{ percentual_selecionado }}% da obra)</td>
+        {% endif %}
       </tr>
+      {% if medicao_unica and medicao_unica.vistoria_pre_medicao %}
       <tr>
-        <td class="label">Saldo Contratual a Executar:</td>
-        <td class="value text-bold" style="color: #dc3545;">R$ {{ saldo_restante|moeda_br }}</td>
-        <td class="label">Filtro Aplicado:</td>
-        <td class="value">{% if filtro_ativo %}Seleção específica de medições{% else %}Todas as medições{% endif %}</td>
+        <td class="label">Vistoria Pré-Medição:</td>
+        <td class="value" colspan="3">
+          <strong>Vistoria #{{ medicao_unica.vistoria_pre_medicao.id }}</strong> — Realizada em {{ medicao_unica.vistoria_pre_medicao.data_vistoria|date:"d/m/Y H:i" }} ({{ medicao_unica.vistoria_pre_medicao.get_status_display }})
+        </td>
+        <td class="label">Aprovação Técnica:</td>
+        <td class="value">
+          {% if medicao_unica.aprovada_por %}
+            {{ medicao_unica.aprovada_por.usuario.nome }} ({{ medicao_unica.data_aprovacao|date:"d/m/Y"|default:"-" }})
+          {% elif medicao_unica.data_aprovacao %}
+            Aprovada em {{ medicao_unica.data_aprovacao|date:"d/m/Y" }}
+          {% else %}
+            Pendente
+          {% endif %}
+        </td>
       </tr>
+      {% endif %}
     </table>
   </div>
 
-  <!-- Tabela de Medições -->
-  <div class="secao-titulo">Histórico Sequencial de Medições</div>
-  {% if medicoes %}
-  <table class="relatorio-tabela">
+  <!-- Histórico Sequencial (exibido quando múltiplas medições são selecionadas) -->
+  {% if medicoes and not medicao_unica %}
+  <div class="secao-titulo" style="margin-top: 8px; margin-bottom: 6px; font-size: 9.5pt;">Histórico Sequencial de Medições Selecionadas</div>
+  <table class="relatorio-tabela" style="font-size: 7.5pt; margin-top: 4px; margin-bottom: 10px;">
     <thead>
       <tr>
         <th style="width: 6%;" class="text-center">Nº</th>
-        <th style="width: 18%;">Período de Medição</th>
-        <th style="width: 12%;">Data de Criação</th>
-        <th style="width: 12%;">Status</th>
-        <th style="width: 12%;">Data Aprovação</th>
-        <th style="width: 18%;">Fiscal Responsável</th>
+        <th style="width: 19%;">Período de Medição</th>
+        <th style="width: 13%;">Data de Criação</th>
+        <th style="width: 11%;">Status</th>
+        <th style="width: 13%;">Data Aprovação</th>
+        <th style="width: 16%;">Fiscal Responsável</th>
         <th style="width: 11%;" class="text-right">Valor Medição (R$)</th>
-        <th style="width: 11%;" class="text-right">Total Acumulado (R$)</th>
+        <th style="width: 11%;" class="text-right">Acumulado Aprov. (R$)</th>
       </tr>
     </thead>
     <tbody>
       {% for m in medicoes %}
       <tr>
-        <td class="text-center text-bold">#{{ m.numero }}</td>
+        <td class="text-center text-bold">#{{ m.numero|stringformat:"02d" }}</td>
         <td>
           {% if m.data_inicio and m.data_fim %}
             {{ m.data_inicio|date:"d/m/Y" }} a {{ m.data_fim|date:"d/m/Y" }}
@@ -93,93 +213,152 @@
         </td>
         <td>{{ m.data_aprovacao|date:"d/m/Y H:i"|default:"-" }}</td>
         <td>{{ m.aprovada_por.usuario.nome|default:"-" }}</td>
-        <td class="text-right text-bold">
-          R$ {{ m.valor_total|moeda_br }}
-          <div style="font-size: 7.5pt; color: #555; font-weight: normal;">({{ m.percentual_obra }}% da obra)</div>
-        </td>
+        <td class="text-right text-bold">R$ {{ m.valor_total|moeda_br }} ({{ m.percentual_obra|pct_br }}%)</td>
         <td class="text-right text-bold" style="color: {{ identidade.cor_primaria|default:'#21376b' }};">R$ {{ m.valor_acumulado|moeda_br }}</td>
       </tr>
       {% endfor %}
     </tbody>
-    <tfoot>
-      <tr style="background-color: #e9ecef; font-weight: bold;">
-        <td colspan="6" class="text-right">Total das Medições Selecionadas:</td>
-        <td colspan="2" class="text-right" style="color: #198754; font-size: 9.5pt;">
-          R$ {{ total_selecionado|moeda_br }}
-        </td>
-      </tr>
-    </tfoot>
   </table>
-  {% else %}
-    <div class="card-info text-center" style="padding: 15px;">
+  {% elif not medicoes %}
+    <div class="card-info text-center" style="padding: 12px;">
       Nenhuma medição encontrada para os filtros informados.
     </div>
   {% endif %}
 
-  <!-- Quebra de Página para Exibição dos Dados Completos da Medição -->
+  <!-- Planilha Completa do Boletim de Medição (Padrão TCU) -->
   {% if itens_detalhe %}
-  <div style="page-break-before: always;"></div>
-
-  <div class="secao-titulo">
-    Detalhamento dos Itens da Planilha Orçamentária
-    <span style="font-size: 8.5pt; font-weight: normal; color: #555; margin-left: 10px;">
-      (Linhas em amarelo indicam itens com quantidade medida nas medições selecionadas)
-    </span>
-  </div>
-
-  <table class="relatorio-tabela">
+  <table class="boletim-tabela">
+    <colgroup>
+      <col style="width: 3.4%;" />
+      <col style="width: 4.4%;" />
+      <col style="width: 3.4%;" />
+      <col style="width: 20.0%;" />
+      <col style="width: 2.4%;" />
+      <col style="width: 4.0%;" />
+      <col style="width: 5.0%;" />
+      <col style="width: 5.8%;" />
+      <!-- Acumulado Anterior -->
+      <col style="width: 3.8%;" />
+      <col style="width: 3.3%;" />
+      <col style="width: 5.8%;" />
+      <!-- Medição Atual -->
+      <col style="width: 3.8%;" />
+      <col style="width: 3.3%;" />
+      <col style="width: 5.8%;" />
+      <!-- Acumulado Total -->
+      <col style="width: 3.8%;" />
+      <col style="width: 3.3%;" />
+      <col style="width: 5.8%;" />
+      <!-- Saldo a Medir -->
+      <col style="width: 3.8%;" />
+      <col style="width: 3.3%;" />
+      <col style="width: 5.8%;" />
+    </colgroup>
     <thead>
       <tr>
-        <th style="width: 7%;">Item</th>
-        <th style="width: 25%;">Descrição</th>
-        <th style="width: 5%;" class="text-center">Un.</th>
-        <th style="width: 8%;" class="text-right">Qtd. Contratada</th>
-        <th style="width: 9%;" class="text-right">V. Unit. (R$)</th>
-        <th style="width: 10%;" class="text-right">Total Contratado (R$)</th>
-        <th style="width: 9%;" class="text-right">Qtd. Medida</th>
-        <th style="width: 10%;" class="text-right">Total Medido (R$)</th>
-        <th style="width: 9%;" class="text-right">Qtd. Acumulada</th>
-        <th style="width: 8%;" class="text-right">Saldo Qtd.</th>
+        <th rowspan="2" class="th-base text-center">Item</th>
+        <th rowspan="2" class="th-base text-center">Código</th>
+        <th rowspan="2" class="th-base text-center">Banco</th>
+        <th rowspan="2" class="th-base">Descrição</th>
+        <th rowspan="2" class="th-base text-center">Und</th>
+        <th rowspan="2" class="th-base text-right">Quant.</th>
+        <th rowspan="2" class="th-base text-right">Valor unit. c/ BDI (R$)</th>
+        <th rowspan="2" class="th-base text-right">Valor total (R$)</th>
+        <th colspan="3" class="th-ant text-center sep-bloco">Acumulado Anterior</th>
+        <th colspan="3" class="th-atu text-center sep-bloco">{% if medicao_unica %}Medição Atual{% else %}Medição no Período{% endif %}</th>
+        <th colspan="3" class="th-acu text-center sep-bloco">Acumulado Total</th>
+        <th colspan="3" class="th-sal text-center sep-bloco">Saldo a Medir</th>
+      </tr>
+      <tr>
+        <th class="th-ant text-right sep-bloco">Quant.</th>
+        <th class="th-ant text-right">%</th>
+        <th class="th-ant text-right">Valor (R$)</th>
+        <th class="th-atu text-right sep-bloco">Quant.</th>
+        <th class="th-atu text-right">%</th>
+        <th class="th-atu text-right">Valor (R$)</th>
+        <th class="th-acu text-right sep-bloco">Quant.</th>
+        <th class="th-acu text-right">%</th>
+        <th class="th-acu text-right">Valor (R$)</th>
+        <th class="th-sal text-right sep-bloco">Quant.</th>
+        <th class="th-sal text-right">%</th>
+        <th class="th-sal text-right">Valor (R$)</th>
       </tr>
     </thead>
     <tbody>
       {% for item in itens_detalhe %}
-      <tr class="{% if item.eh_item_pai %}tr-pai{% elif item.foi_medido %}tr-destaque{% endif %}">
-        <td class="text-bold">
-          {{ item.codigo }}
-          {% if item.foi_medido %}<span class="badge-medido">MEDIDO</span>{% endif %}
-        </td>
+      <tr class="{% if item.eh_item_pai %}{% if item.nivel == 0 %}tr-grupo-n1{% else %}tr-grupo-sub{% endif %}{% elif item.acima_contratado %}tr-acima{% elif item.foi_medido %}tr-medido{% endif %}">
+        <td class="text-bold">{{ item.codigo }}</td>
+        <td class="text-center">{{ item.codigo_composicao }}</td>
+        <td class="text-center">{{ item.banco }}</td>
         <td>{{ item.descricao }}</td>
-        <td class="text-center">{{ item.unidade|default:"-" }}</td>
-        <td class="text-right">{% if not item.eh_item_pai %}{{ item.quantidade_contratada|floatformat:2 }}{% else %}-{% endif %}</td>
-        <td class="text-right">{% if not item.eh_item_pai %}R$ {{ item.valor_unitario_reajustado|moeda_br }}{% else %}-{% endif %}</td>
-        <td class="text-right text-bold">R$ {{ item.valor_total_reajustado|moeda_br }}</td>
-        <td class="text-right text-bold" style="{% if item.foi_medido %}color: #198754; font-size: 9pt;{% endif %}">
-          {% if not item.eh_item_pai %}{{ item.qtd_nesta_formatada }}{% else %}-{% endif %}
+        <td class="text-center">{% if not item.eh_item_pai %}{{ item.unidade }}{% endif %}</td>
+        <td class="num-cell">{% if not item.eh_item_pai %}{{ item.quantidade_contratada|qtd_br }}{% endif %}</td>
+        <td class="num-cell">{% if not item.eh_item_pai %}{{ item.valor_unitario|moeda_br }}{% endif %}</td>
+        <td class="num-cell text-bold">{{ item.valor_total_contratado|moeda_br }}</td>
+
+        <!-- Acumulado Anterior -->
+        <td class="num-cell sep-bloco">{% if not item.eh_item_pai %}{{ item.qtd_anterior|qtd_br }}{% endif %}</td>
+        <td class="num-cell">{{ item.pct_anterior|pct_br }}%</td>
+        <td class="num-cell">{{ item.valor_anterior|moeda_br }}</td>
+
+        <!-- Medição Atual -->
+        <td class="num-cell sep-bloco {% if not item.eh_item_pai and item.foi_medido %}td-atu-edit{% endif %}">
+          {% if not item.eh_item_pai %}{% if item.foi_medido %}{{ item.qtd_atual|qtd_br }}{% else %}0{% endif %}{% endif %}
         </td>
-        <td class="text-right text-bold" style="{% if item.foi_medido %}color: #198754; font-size: 9pt;{% endif %}">
-          {% if item.foi_medido %}R$ {{ item.valor_nesta|moeda_br }}{% else %}R$ 0,00{% endif %}
-        </td>
-        <td class="text-right">{% if not item.eh_item_pai %}{{ item.qtd_acumulada|floatformat:2 }}{% else %}-{% endif %}</td>
-        <td class="text-right">{% if not item.eh_item_pai %}{{ item.saldo_qtd|floatformat:2 }}{% else %}-{% endif %}</td>
+        <td class="num-cell {% if item.foi_medido %}td-atu-edit{% endif %}">{{ item.pct_atual|pct_br }}%</td>
+        <td class="num-cell {% if item.foi_medido %}td-atu-edit{% endif %}">{{ item.valor_atual|moeda_br }}</td>
+
+        <!-- Acumulado Total -->
+        <td class="num-cell sep-bloco">{% if not item.eh_item_pai %}{{ item.qtd_acumulada|qtd_br }}{% endif %}</td>
+        <td class="num-cell">{{ item.pct_acumulado|pct_br }}%</td>
+        <td class="num-cell text-bold">{{ item.valor_acumulado|moeda_br }}</td>
+
+        <!-- Saldo a Medir -->
+        <td class="num-cell sep-bloco">{% if not item.eh_item_pai %}{{ item.qtd_saldo|qtd_br }}{% endif %}</td>
+        <td class="num-cell">{{ item.pct_saldo|pct_br }}%</td>
+        <td class="num-cell">{{ item.valor_saldo|moeda_br }}</td>
       </tr>
       {% endfor %}
     </tbody>
     <tfoot>
-      <tr style="background-color: {{ identidade.cor_primaria|default:'#21376b' }}; color: #ffffff; font-weight: bold; font-size: 9pt;">
-        <td colspan="6" class="text-right">Total Medido nesta Seleção:</td>
-        <td colspan="4" class="text-right" style="color: #fff9c4; font-size: 10pt;">
-          R$ {{ total_selecionado|moeda_br }}
-          <span style="font-size: 8pt; font-weight: normal;">({{ percentual_selecionado }}% do total da obra)</span>
-        </td>
+      <tr class="tr-total-geral">
+        <td colspan="7" class="text-right">TOTAL GERAL DA OBRA ({{ titulo_planilha|upper }})</td>
+        <td class="num-cell">{{ totais_boletim.valor_total_contratado|moeda_br }}</td>
+
+        <!-- Acumulado Anterior -->
+        <td class="num-cell sep-bloco"></td>
+        <td class="num-cell">{{ totais_boletim.pct_anterior|pct_br }}%</td>
+        <td class="num-cell">{{ totais_boletim.valor_anterior|moeda_br }}</td>
+
+        <!-- Medição Atual -->
+        <td class="num-cell sep-bloco"></td>
+        <td class="num-cell" style="color: #fff9c4 !important;">{{ totais_boletim.pct_atual|pct_br }}%</td>
+        <td class="num-cell" style="color: #fff9c4 !important;">{{ totais_boletim.valor_atual|moeda_br }}</td>
+
+        <!-- Acumulado Total -->
+        <td class="num-cell sep-bloco"></td>
+        <td class="num-cell">{{ totais_boletim.pct_acumulado|pct_br }}%</td>
+        <td class="num-cell">{{ totais_boletim.valor_acumulado|moeda_br }}</td>
+
+        <!-- Saldo a Medir -->
+        <td class="num-cell sep-bloco"></td>
+        <td class="num-cell">{{ totais_boletim.pct_saldo|pct_br }}%</td>
+        <td class="num-cell">{{ totais_boletim.valor_saldo|moeda_br }}</td>
       </tr>
     </tfoot>
   </table>
+
+  <div class="legenda-boletim">
+    <strong>Critérios do Boletim (Padrão TCU):</strong>
+    Linhas de grupo/subgrupo somam seus itens filhos na própria linha do título, com percentuais ponderados pelo valor (% = R$ medido do grupo / Valor total do grupo).
+    Linhas em <strong>amarelo claro</strong> = itens com quantidade medida neste boletim; em <strong>vermelho claro</strong> = acumulado acima do contratado.
+    Valores em R$ são somados sem arredondamento intermediário por item.
+  </div>
   {% endif %}
 
   <!-- Assinaturas -->
-  <div style="margin-top: 40px; text-align: center; page-break-inside: avoid;">
-    <table style="width: 100%; font-size: 8.5pt;">
+  <div style="margin-top: 28px; text-align: center; page-break-inside: avoid;">
+    <table style="width: 100%; font-size: 8pt;">
       <tr>
         <td style="width: 45%;">
           __________________________________________________<br>

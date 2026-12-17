@@ -40,6 +40,14 @@
         <td class="label">Saldo de Reajuste Disponível:</td>
         <td class="value text-bold" style="color: #dc3545;">R$ {{ demo.saldo_reajuste|moeda_br }}</td>
       </tr>
+      {% if medicao_destaque and medicao_destaque.vistoria_pre_medicao %}
+      <tr>
+        <td class="label">Vistoria Pré-Medição Vinculada:</td>
+        <td class="value text-bold" colspan="3">
+          Vistoria #{{ medicao_destaque.vistoria_pre_medicao.id }} — Realizada em {{ medicao_destaque.vistoria_pre_medicao.data_vistoria|date:"d/m/Y H:i" }} ({{ medicao_destaque.vistoria_pre_medicao.get_status_display }})
+        </td>
+      </tr>
+      {% endif %}
     </table>
   </div>
 

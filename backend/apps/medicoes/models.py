@@ -107,14 +107,14 @@ class Medicao(models.Model):
         verbose_name='Flag de Retorno',
         help_text='Exibido como alerta no painel da empresa'
     )
-    vistoria_pre_medicao = models.OneToOneField(
+    vistoria_pre_medicao = models.ForeignKey(
         'vistorias.Vistoria',
         on_delete=models.PROTECT,
         null=True,
         blank=True,
-        related_name='medicao_vinculada',
+        related_name='medicoes_vinculadas',
         verbose_name='Vistoria Pré-Medição Vinculada',
-        help_text='Vistoria técnica pré-medição concluída por todos os fiscais da obra'
+        help_text='Vistoria técnica pré-medição concluída por todos os fiscais da obra (pode ser compartilhada entre mais de um boletim)'
     )
     aprovada_por = models.ForeignKey(
         'accounts.Engenheiro',
@@ -189,7 +189,7 @@ class Medicao(models.Model):
 
         total = Decimal('0.0000')
         for item in self.itens.select_related('item_orcamento__orcamento').all():
-            total += item.valor_total
+            total += item.quantidade * item.item_orcamento.valor_unitario_reajustado
         return round(total, 2)
 
 

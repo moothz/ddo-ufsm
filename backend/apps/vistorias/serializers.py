@@ -66,11 +66,19 @@ class VistoriaSerializer(serializers.ModelSerializer):
     pareceres = ParecerVistoriaSerializer(many=True, read_only=True)
     fiscais_pendentes = serializers.SerializerMethodField()
     fiscais_responsaveis = serializers.SerializerMethodField()
+    medicoes_vinculadas = serializers.SerializerMethodField()
+    tem_medicao_aprovada = serializers.SerializerMethodField()
     medicao_vinculada_id = serializers.SerializerMethodField()
     medicao_vinculada_numero = serializers.SerializerMethodField()
     medicao_vinculada_status = serializers.SerializerMethodField()
     medicao_vinculada_status_display = serializers.SerializerMethodField()
     medicao_id = serializers.IntegerField(write_only=True, required=False, allow_null=True)
+    medicoes_ids = serializers.ListField(
+        child=serializers.IntegerField(),
+        write_only=True,
+        required=False,
+        allow_empty=True,
+    )
     disponivel_para_medicao = serializers.SerializerMethodField()
 
     class Meta:
@@ -96,11 +104,14 @@ class VistoriaSerializer(serializers.ModelSerializer):
             'pareceres',
             'fiscais_pendentes',
             'fiscais_responsaveis',
+            'medicoes_vinculadas',
+            'tem_medicao_aprovada',
             'medicao_vinculada_id',
             'medicao_vinculada_numero',
             'medicao_vinculada_status',
             'medicao_vinculada_status_display',
             'medicao_id',
+            'medicoes_ids',
             'disponivel_para_medicao',
         ]
         read_only_fields = [
@@ -158,27 +169,65 @@ class VistoriaSerializer(serializers.ModelSerializer):
             for eng in fiscais_obra
         ]
 
+    def _get_medicoes_vinculadas_ordered(self, obj):
+        if not hasattr(obj, '_cached_medicoes_vinc'):
+            obj._cached_medicoes_vinc = sorted(
+                list(obj.medicoes_vinculadas.all()),
+                key=lambda m: (m.numero, m.id),
+            )
+        return obj._cached_medicoes_vinc
+
+    def get_medicoes_vinculadas(self, obj):
+        meds = self._get_medicoes_vinculadas_ordered(obj)
+        resultado = []
+        for m in meds:
+            if m.orcamento_id and m.orcamento:
+                planilha_titulo = m.orcamento.titulo_exibicao
+            elif m.tipo_medicao == 'reajuste':
+                planilha_titulo = 'Reajuste Contratual'
+            else:
+                planilha_titulo = 'Contrato Original'
+            resultado.append({
+                'id': m.id,
+                'numero': m.numero,
+                'tipo_medicao': m.tipo_medicao,
+                'tipo_medicao_display': m.get_tipo_medicao_display(),
+                'orcamento_titulo': planilha_titulo,
+                'status': m.status,
+                'status_display': m.get_status_display(),
+                'data_inicio': m.data_inicio,
+                'data_fim': m.data_fim,
+                'valor_total': str(m.valor_total),
+            })
+        return resultado
+
+    def get_tem_medicao_aprovada(self, obj):
+        return any(m.status == 'aprovada' for m in self._get_medicoes_vinculadas_ordered(obj))
+
     def get_medicao_vinculada_id(self, obj):
-        med = getattr(obj, 'medicao_vinculada', None)
-        return med.id if med else None
+        meds = self._get_medicoes_vinculadas_ordered(obj)
+        return meds[0].id if meds else None
 
     def get_medicao_vinculada_numero(self, obj):
-        med = getattr(obj, 'medicao_vinculada', None)
-        return med.numero if med else None
+        meds = self._get_medicoes_vinculadas_ordered(obj)
+        return meds[0].numero if meds else None
 
     def get_medicao_vinculada_status(self, obj):
-        med = getattr(obj, 'medicao_vinculada', None)
-        return med.status if med else None
+        meds = self._get_medicoes_vinculadas_ordered(obj)
+        if not meds:
+            return None
+        if any(m.status == 'aprovada' for m in meds):
+            return 'aprovada'
+        return meds[0].status
 
     def get_medicao_vinculada_status_display(self, obj):
-        med = getattr(obj, 'medicao_vinculada', None)
-        return med.get_status_display() if med else None
+        meds = self._get_medicoes_vinculadas_ordered(obj)
+        return meds[0].get_status_display() if meds else None
 
     def get_disponivel_para_medicao(self, obj):
         return (
             obj.tipo == Vistoria.TIPO_PRE_MEDICAO and
-            obj.status == Vistoria.STATUS_CONCLUIDA and
-            getattr(obj, 'medicao_vinculada', None) is None
+            obj.status == Vistoria.STATUS_CONCLUIDA
         )
 
 

@@ -276,57 +276,81 @@ class ObraOrcamentoResumoView(APIView):
             return Response({'detail': 'Nenhum orçamento cadastrado.'}, status=status.HTTP_404_NOT_FOUND)
 
         incluir_pais = str(request.query_params.get('incluir_pais', 'false')).lower() in ['true', '1', 't', 'yes']
-        if incluir_pais:
-            itens = orcamento.itens.all().order_by('ordem', 'id')
-        else:
-            itens = orcamento.itens.filter(eh_item_pai=False).order_by('ordem', 'id')
-        resumo_data = []
+        medicao_id = request.query_params.get('medicao_id')
 
-        for item in itens:
-            if item.eh_item_pai:
-                valor_total_pai = item.valor_total_reajustado
+        from apps.medicoes.models import Medicao
+        from apps.medicoes.services import build_boletim_medicao
+
+        medicao_em_edicao = None
+        if medicao_id and str(medicao_id).isdigit():
+            medicao_em_edicao = Medicao.objects.filter(pk=int(medicao_id), obra=obra).first()
+
+        boletim = build_boletim_medicao(
+            obra=obra,
+            orcamento=orcamento,
+            para_formulario=True,
+            medicao_em_edicao=medicao_em_edicao,
+            as_float=False,
+        )
+
+        resumo_data = []
+        for linha in boletim['itens']:
+            if not incluir_pais and linha['eh_item_pai']:
+                continue
+
+            if linha['eh_item_pai']:
+                v_tot = float(linha['valor_total_contratado'])
                 resumo_data.append({
-                    'id': item.id,
-                    'codigo': item.codigo,
-                    'descricao': item.descricao,
-                    'unidade': item.unidade,
+                    'id': linha['id'],
+                    'codigo': linha['codigo'],
+                    'codigo_composicao': linha['codigo_composicao'],
+                    'banco': linha['banco'],
+                    'descricao': linha['descricao'],
+                    'unidade': linha['unidade'],
                     'eh_item_pai': True,
                     'quantidade_contratada': 0.0,
                     'valor_unitario_base': 0.0,
                     'valor_unitario_reajustado': 0.0,
-                    'valor_total_contratado': float(valor_total_pai),
-                    'valor_total_reajustado': float(valor_total_pai),
+                    'valor_total_contratado': v_tot,
+                    'valor_total_reajustado': v_tot,
                     'quantidade_acumulada_medicoes': 0.0,
+                    'qtd_anterior': 0.0,
+                    'pct_anterior': float(linha['pct_anterior']),
+                    'valor_anterior': float(linha['valor_anterior']),
                     'saldo_quantidade': 0.0,
-                    'saldo_valor': 0.0,
+                    'saldo_valor': float(linha['valor_saldo']),
                 })
                 continue
 
-            qtd_acumulada = Decimal('0.0000')
-            # Acumula quantidades apenas de medições APROVADAS
-            if hasattr(item, 'itens_medicao'):
-                medicoes_aprovadas = item.itens_medicao.filter(medicao__status='aprovada')
-                qtd_acumulada = sum((im.quantidade for im in medicoes_aprovadas), Decimal('0.0000'))
-
-            saldo_qtd = max(Decimal('0.0000'), item.quantidade_contratada - qtd_acumulada)
-            valor_unit_reaj = item.valor_unitario_reajustado
-            valor_total_contratado = round(item.quantidade_contratada * valor_unit_reaj, 4)
-            saldo_valor = round(saldo_qtd * valor_unit_reaj, 4)
+            qtd_contratada = linha['quantidade_contratada']
+            v_unit = linha['valor_unitario']
+            v_tot = linha['valor_total_contratado']
+            qtd_ant = linha['qtd_anterior']
+            saldo_qtd_anterior = qtd_contratada - qtd_ant
+            saldo_qtd_clamp = max(Decimal('0.0000'), saldo_qtd_anterior)
+            saldo_valor_anterior = v_tot - linha['valor_anterior']
 
             resumo_data.append({
-                'id': item.id,
-                'codigo': item.codigo,
-                'descricao': item.descricao,
-                'unidade': item.unidade,
+                'id': linha['id'],
+                'codigo': linha['codigo'],
+                'codigo_composicao': linha['codigo_composicao'],
+                'banco': linha['banco'],
+                'descricao': linha['descricao'],
+                'unidade': linha['unidade'],
                 'eh_item_pai': False,
-                'quantidade_contratada': float(item.quantidade_contratada),
-                'valor_unitario_base': float(item.valor_unitario),
-                'valor_unitario_reajustado': float(valor_unit_reaj),
-                'valor_total_contratado': float(valor_total_contratado),
-                'valor_total_reajustado': float(valor_total_contratado),
-                'quantidade_acumulada_medicoes': float(qtd_acumulada),
-                'saldo_quantidade': float(saldo_qtd),
-                'saldo_valor': float(saldo_valor),
+                'quantidade_contratada': float(qtd_contratada),
+                'valor_unitario_base': float(v_unit),
+                'valor_unitario_reajustado': float(v_unit),
+                'valor_total_contratado': float(v_tot),
+                'valor_total_reajustado': float(v_tot),
+                'quantidade_acumulada_medicoes': float(qtd_ant),
+                'qtd_anterior': float(qtd_ant),
+                'pct_anterior': float(linha['pct_anterior']),
+                'valor_anterior': float(linha['valor_anterior']),
+                'saldo_quantidade': float(saldo_qtd_clamp),
+                'saldo_quantidade_real': float(saldo_qtd_anterior),
+                'saldo_valor': float(max(Decimal('0.0000'), saldo_valor_anterior)),
+                'saldo_valor_real': float(saldo_valor_anterior),
             })
 
         return Response(resumo_data)

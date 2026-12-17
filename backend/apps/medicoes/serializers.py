@@ -222,6 +222,22 @@ class MedicaoSerializer(serializers.ModelSerializer):
             }
             for p in pareceres_qs
         ]
+        medicoes_vinc_list = [
+            {
+                'id': mv.id,
+                'numero': mv.numero,
+                'tipo_medicao': mv.tipo_medicao,
+                'tipo_medicao_display': mv.get_tipo_medicao_display(),
+                'orcamento_titulo': (
+                    mv.orcamento.titulo_exibicao
+                    if mv.orcamento
+                    else ('Reajuste Contratual' if mv.tipo_medicao == Medicao.TIPO_REAJUSTE else 'Contrato Original')
+                ),
+                'status': mv.status,
+                'status_display': mv.get_status_display(),
+            }
+            for mv in v.medicoes_vinculadas.select_related('orcamento').all().order_by('numero', 'id')
+        ]
         return {
             'id': v.id,
             'tipo': v.tipo,
@@ -232,6 +248,7 @@ class MedicaoSerializer(serializers.ModelSerializer):
             'total_pareceres': len(pareceres_list),
             'fiscais_pendentes': fiscais_pendentes,
             'pareceres': pareceres_list,
+            'medicoes_vinculadas': medicoes_vinc_list,
         }
 
     def get_empresa_nome(self, obj):

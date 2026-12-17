@@ -1,12 +1,12 @@
 <template>
   <q-page class="q-pa-md q-pa-md-lg" v-if="obra">
     <!-- Header -->
-    <div class="row items-center justify-between q-mb-lg">
+    <div class="row items-center justify-between q-mb-lg q-col-gutter-sm">
       <div class="row items-center q-gutter-sm">
         <q-btn flat round icon="arrow_back" color="primary" @click="voltar" />
         <div>
           <h1 class="text-h5 text-weight-bold text-primary q-ma-none">
-            {{ isEdicao ? `Editar Medição #${medicaoExistente?.numero}` : 'Lançamento de Nova Medição' }}
+            {{ isEdicao ? `Editar Boletim de Medição #${String(medicaoExistente?.numero || '').padStart(2, '0')}` : 'Lançamento de Novo Boletim de Medição' }}
           </h1>
           <div class="text-caption text-grey-7">
             [{{ obra.id_obra }}] {{ obra.nome || obra.objeto_contratado }}
@@ -16,10 +16,10 @@
 
       <div class="row items-center q-gutter-sm">
         <div class="text-right">
-          <div class="text-caption text-grey-7">Valor Total Desta Medição:</div>
+          <div class="text-caption text-grey-7">Valor Desta Medição:</div>
           <div class="text-h5 text-weight-bold text-primary">{{ formatMoeda(totalMedicaoCalculado) }}</div>
           <div v-if="valorTotalObraReferencia > 0" class="text-caption text-secondary text-weight-bold">
-            {{ formatPercentual(percentualDaObra) }} {{ tipoMedicao === 'aditivo' ? 'do aditivo' : (tipoMedicao === 'reajuste' ? 'do previsto de reajuste' : 'do total da obra') }}
+            {{ formatPercentual(percentualDaObra) }} {{ tipoMedicao === 'aditivo' ? 'do aditivo' : (tipoMedicao === 'reajuste' ? 'do previsto de reajuste' : 'do total do contrato') }}
           </div>
         </div>
       </div>
@@ -76,7 +76,7 @@
     <template v-if="tipoMedicao === 'reajuste'">
       <q-banner class="bg-amber-1 text-dark card-rounded q-mb-md shadow-1">
         <template v-slot:avatar>
-          <q-icon name="trending_up" color="amber-10" size="28px" />
+          <q-icon name="trending_up" color="warning" size="28px" />
         </template>
         <div class="text-weight-bold">Apuração em Planilha Separada de Reajuste Contratual:</div>
         <div class="text-caption">
@@ -152,20 +152,63 @@
       </q-card>
     </template>
 
-    <!-- Seção Itens Orçamentários (Contrato ou Aditivo) -->
+    <!-- Seção Itens Orçamentários — Boletim de Medição Padrão TCU (Contrato ou Aditivo) -->
     <template v-else>
       <q-banner class="bg-blue-1 text-primary card-rounded q-mb-md shadow-1">
         <template v-slot:avatar>
           <q-icon name="info" color="primary" size="28px" />
         </template>
-        <div class="text-weight-bold">Instruções de Lançamento:</div>
+        <div class="text-weight-bold">Boletim de Medição (Padrão TCU):</div>
         <div class="text-caption">
-          Insira a porcentagem executada em <strong>Qtd Nesta Medição</strong> (ex: digite <strong>25</strong> para <strong>25%</strong>) — o sistema completa com o <strong>%</strong> automaticamente e exibe logo abaixo a quantidade correspondente da Qtd Contratada.
+          No bloco <strong>Medição Atual</strong> (em destaque amarelo), você pode informar tanto a <strong>Quantidade</strong> executada no período quanto o <strong>Percentual (%)</strong> — os dois campos sincronizam automaticamente e atualizam em tempo real o <strong>Acumulado Total</strong>, os totais por grupo e o <strong>Saldo a Medir</strong>.
         </div>
       </q-banner>
 
+      <!-- Resumo ao Vivo dos 4 Blocos do Boletim -->
+      <div class="row q-col-gutter-sm q-mb-md">
+        <div class="col-12 col-sm-6 col-md-3">
+          <q-card class="card-rounded shadow-1 bg-grey-9 text-white">
+            <q-card-section class="q-py-sm">
+              <div class="text-caption text-grey-4">Acumulado Anterior</div>
+              <div class="text-subtitle1 text-weight-bold">{{ formatMoeda(resumoGeral.valorAnterior) }}</div>
+              <div class="text-caption text-grey-4">{{ formatPercentual(resumoGeral.pctAnterior) }}</div>
+            </q-card-section>
+          </q-card>
+        </div>
+        <div class="col-12 col-sm-6 col-md-3">
+          <q-card class="card-rounded shadow-1 bg-primary text-white">
+            <q-card-section class="q-py-sm">
+              <div class="text-caption text-blue-2">Medição Atual (Mês)</div>
+              <div class="text-subtitle1 text-weight-bold">{{ formatMoeda(resumoGeral.valorAtual) }}</div>
+              <div class="text-caption text-blue-2">{{ formatPercentual(resumoGeral.pctAtual) }}</div>
+            </q-card-section>
+          </q-card>
+        </div>
+        <div class="col-12 col-sm-6 col-md-3">
+          <q-card class="card-rounded shadow-1 bg-accent text-white">
+            <q-card-section class="q-py-sm">
+              <div class="text-caption text-green-1">Acumulado Total</div>
+              <div class="text-subtitle1 text-weight-bold">{{ formatMoeda(resumoGeral.valorAcumulado) }}</div>
+              <div class="text-caption text-green-1">{{ formatPercentual(resumoGeral.pctAcumulado) }}</div>
+            </q-card-section>
+          </q-card>
+        </div>
+        <div class="col-12 col-sm-6 col-md-3">
+          <q-card
+            class="card-rounded shadow-1 text-white"
+            :class="resumoGeral.valorSaldo < 0 ? 'bg-negative' : 'bg-secondary'"
+          >
+            <q-card-section class="q-py-sm">
+              <div class="text-caption text-blue-1">Saldo a Medir</div>
+              <div class="text-subtitle1 text-weight-bold">{{ formatMoeda(resumoGeral.valorSaldo) }}</div>
+              <div class="text-caption text-blue-1">{{ formatPercentual(resumoGeral.pctSaldo) }}</div>
+            </q-card-section>
+          </q-card>
+        </div>
+      </div>
+
       <!-- Card de Período da Medição -->
-      <q-card class="card-rounded shadow-1 q-mb-lg">
+      <q-card class="card-rounded shadow-1 q-mb-md">
         <q-card-section class="q-pb-none">
           <div class="text-subtitle1 text-weight-bold text-primary row items-center q-gutter-sm">
             <q-icon name="date_range" size="22px" />
@@ -196,20 +239,54 @@
                 :rules="[val => !!val || 'Informe a data final.']"
               />
             </div>
+            <div class="col-12 col-md-4">
+              <q-input
+                v-model="filtroBusca"
+                dense
+                outlined
+                clearable
+                label="Buscar item na planilha"
+                placeholder="Código ou descrição..."
+              >
+                <template v-slot:prepend><q-icon name="search" size="18px" /></template>
+              </q-input>
+            </div>
           </div>
         </q-card-section>
       </q-card>
 
-      <!-- Tabela de Lançamento por Item do Orçamento -->
+      <!-- Alerta de itens acima do contratado -->
+      <q-banner
+        v-if="resumoGeral.acimaContratadoCount > 0"
+        class="bg-red-1 text-negative card-rounded q-mb-md shadow-1"
+        rounded
+      >
+        <template v-slot:avatar>
+          <q-icon name="warning" color="negative" size="26px" />
+        </template>
+        <div class="text-weight-bold">
+          Atenção: {{ resumoGeral.acimaContratadoCount }} item(ns) com quantidade acumulada acima da quantidade contratada (destacados em vermelho).
+        </div>
+      </q-banner>
+
+      <!-- Tabela de Lançamento do Boletim de Medição -->
       <q-card class="card-rounded shadow-1 q-mb-lg">
-        <q-card-section class="q-pb-none">
+        <q-card-section class="row items-center justify-between q-pb-sm">
           <div class="text-subtitle1 text-weight-bold text-primary row items-center q-gutter-sm">
             <q-icon name="list_alt" size="22px" />
             <span>
-              Itens da Planilha ({{ tipoMedicao === 'aditivo' ? (aditivosOptions.find(a => a.value === orcamentoSelecionadoId)?.label || 'Aditivo') : 'Orçamento Original' }})
+              Planilha de Boletim ({{ tipoMedicao === 'aditivo' ? (aditivosOptions.find(a => a.value === orcamentoSelecionadoId)?.label || 'Aditivo') : 'Orçamento Original' }})
             </span>
           </div>
+          <q-toggle
+            v-model="apenasComMedicao"
+            color="primary"
+            dense
+            label="Exibir apenas itens preenchidos neste boletim"
+            class="text-caption text-weight-medium"
+          />
         </q-card-section>
+        <q-separator />
 
         <q-card-section class="q-pa-none">
           <div v-if="loadingOrcamento" class="text-center q-py-xl">
@@ -220,91 +297,154 @@
             Nenhum item orçamentário encontrado para a planilha selecionada. Importe a planilha primeiro na aba Orçamentos.
           </div>
 
-          <div v-else class="q-pa-md overflow-auto">
-            <table class="tabela-orcamento full-width">
+          <div v-else class="q-pa-sm overflow-auto">
+            <table class="tabela-boletim full-width">
               <thead>
-                <tr class="bg-grey-2 text-grey-9 text-weight-bold">
-                  <th style="width: 80px;">Código</th>
-                  <th>Descrição do Serviço</th>
-                  <th style="width: 60px;">Un.</th>
-                  <th style="width: 100px;" class="text-right">Qtd Contratada</th>
-                  <th style="width: 100px;" class="text-right">Saldo Disp.</th>
-                  <th style="width: 120px;" class="text-right">V. Unitário</th>
-                  <th style="width: 150px;" class="text-center">Qtd Nesta Medição</th>
-                  <th style="width: 130px;" class="text-right">Subtotal (R$)</th>
+                <tr>
+                  <th rowspan="2" class="th-base" style="min-width: 56px;">Item</th>
+                  <th rowspan="2" class="th-base text-center" style="min-width: 72px;">Código</th>
+                  <th rowspan="2" class="th-base" style="min-width: 240px;">Descrição do Serviço</th>
+                  <th rowspan="2" class="th-base text-center" style="min-width: 48px;">Und.</th>
+                  <th rowspan="2" class="th-base text-right" style="min-width: 76px;">Quant.</th>
+                  <th rowspan="2" class="th-base text-right" style="min-width: 98px;">V. Unit. c/ BDI</th>
+                  <th rowspan="2" class="th-base text-right" style="min-width: 108px;">Valor Total (R$)</th>
+                  <th colspan="3" class="th-ant text-center sep-bloco">Acumulado Anterior</th>
+                  <th colspan="3" class="th-atu text-center sep-bloco">Medição Atual (Preencher)</th>
+                  <th colspan="3" class="th-acu text-center sep-bloco">Acumulado Total</th>
+                  <th colspan="3" class="th-sal text-center sep-bloco">Saldo a Medir</th>
+                </tr>
+                <tr>
+                  <th class="th-ant text-right sep-bloco" style="min-width: 70px;">Quant.</th>
+                  <th class="th-ant text-right" style="min-width: 64px;">%</th>
+                  <th class="th-ant text-right" style="min-width: 100px;">Valor (R$)</th>
+
+                  <th class="th-atu text-center sep-bloco" style="min-width: 102px;">Quant.</th>
+                  <th class="th-atu text-center" style="min-width: 96px;">%</th>
+                  <th class="th-atu text-right" style="min-width: 105px;">Valor (R$)</th>
+
+                  <th class="th-acu text-right sep-bloco" style="min-width: 72px;">Quant.</th>
+                  <th class="th-acu text-right" style="min-width: 66px;">%</th>
+                  <th class="th-acu text-right" style="min-width: 102px;">Valor (R$)</th>
+
+                  <th class="th-sal text-right sep-bloco" style="min-width: 72px;">Quant.</th>
+                  <th class="th-sal text-right" style="min-width: 66px;">%</th>
+                  <th class="th-sal text-right" style="min-width: 102px;">Valor (R$)</th>
                 </tr>
               </thead>
               <tbody>
                 <tr
-                  v-for="item in itensPlanilha"
-                  :key="item.id"
+                  v-for="row in linhasCalculadasVisiveis"
+                  :key="row.raw.id"
                   :class="{
-                    'linha-pai text-weight-bold bg-blue-1': item.eh_item_pai && !String(item.codigo).includes('.'),
-                    'linha-subpai text-weight-bold bg-blue-grey-1': item.eh_item_pai && String(item.codigo).includes('.'),
-                    'linha-alterada': !item.eh_item_pai && isLinhaAlterada(item)
+                    'linha-grupo-n1 text-weight-bold': row.raw.eh_item_pai && row.nivel === 0,
+                    'linha-grupo-sub text-weight-bold': row.raw.eh_item_pai && row.nivel > 0,
+                    'linha-acima': !row.raw.eh_item_pai && row.acimaContratado,
+                    'linha-alterada': !row.raw.eh_item_pai && row.foiMedido && !row.acimaContratado
                   }"
                 >
-                  <td :style="{ paddingLeft: getPaddingPorNivel(item.codigo) }">{{ item.codigo }}</td>
-                  <td :style="{ paddingLeft: getPaddingPorNivel(item.codigo) }">
-                    {{ item.descricao }}
+                  <td class="text-weight-bold nowrap" :style="{ paddingLeft: getPaddingPorNivel(row.raw.codigo) }">
+                    {{ row.raw.codigo }}
                   </td>
-                  <td class="text-center">{{ item.eh_item_pai ? '' : item.unidade }}</td>
-                  <td class="text-right">{{ item.eh_item_pai ? '' : formatQtdLimpa(item.quantidade_contratada) }}</td>
-                  <td class="text-right">
-                    <span v-if="!item.eh_item_pai" :class="item.saldo_disponivel <= 0 ? 'text-negative' : 'text-positive'">
-                      {{ formatQtdLimpa(item.saldo_disponivel) }}
-                    </span>
+                  <td class="text-center text-caption">{{ row.raw.eh_item_pai ? '' : (row.raw.codigo_composicao || '') }}</td>
+                  <td :style="{ paddingLeft: getPaddingPorNivel(row.raw.codigo) }">
+                    {{ row.raw.descricao }}
+                    <q-badge v-if="!row.raw.eh_item_pai && row.acimaContratado" color="negative" dense class="q-ml-xs">
+                      Acima do contratado
+                    </q-badge>
                   </td>
-                  <td class="text-right">{{ item.eh_item_pai ? '' : formatMoeda(item.valor_unitario_reajustado) }}</td>
-                  <td class="text-center" style="vertical-align: middle;">
-                    <template v-if="!item.eh_item_pai">
+                  <td class="text-center">{{ row.raw.eh_item_pai ? '' : row.raw.unidade }}</td>
+                  <td class="text-right nowrap">{{ row.raw.eh_item_pai ? '' : formatQtdLimpa(row.qtdContratada) }}</td>
+                  <td class="text-right nowrap">{{ row.raw.eh_item_pai ? '' : formatMoeda(row.valorUnitario) }}</td>
+                  <td class="text-right text-weight-bold nowrap">{{ formatMoeda(row.valorTotalContratado) }}</td>
+
+                  <!-- Acumulado Anterior -->
+                  <td class="text-right nowrap sep-bloco">{{ row.raw.eh_item_pai ? '' : formatQtdLimpa(row.qtdAnterior) }}</td>
+                  <td class="text-right nowrap">{{ formatPercentual(row.pctAnterior) }}</td>
+                  <td class="text-right nowrap">{{ formatMoeda(row.valorAnterior) }}</td>
+
+                  <!-- Medição Atual (Campos Editáveis nas Folhas | Total Ponderado nos Grupos) -->
+                  <td class="text-center sep-bloco cell-medicao-atual">
+                    <q-input
+                      v-if="!row.raw.eh_item_pai"
+                      :model-value="row.raw.qtd_input"
+                      @update:model-value="val => onQtdInputChange(row.raw, val)"
+                      dense
+                      outlined
+                      placeholder="0"
+                      class="bg-white input-compacto"
+                      input-class="text-right text-weight-bold text-primary"
+                      @focus="$event.target.select()"
+                    />
+                  </td>
+                  <td class="text-center cell-medicao-atual">
+                    <template v-if="!row.raw.eh_item_pai">
                       <q-input
-                        v-model="item.quantidade_medir"
+                        :model-value="row.raw.pct_input"
+                        @update:model-value="val => onPctInputChange(row.raw, val)"
                         dense
                         outlined
                         suffix="%"
                         placeholder="0"
-                        style="max-width: 130px; margin: 0 auto;"
-                        class="bg-white"
+                        class="bg-white input-compacto"
                         input-class="text-right"
                         @focus="$event.target.select()"
                       />
-                      <div
-                        v-if="calcularQtdEPercentual(item).textoAbaixo"
-                        class="text-caption text-primary text-weight-bold q-mt-xs"
-                        style="font-size: 11px;"
-                      >
-                        {{ calcularQtdEPercentual(item).textoAbaixo }}
-                      </div>
                     </template>
+                    <span v-else class="nowrap">{{ formatPercentual(row.pctAtual) }}</span>
                   </td>
-                  <td class="text-right text-weight-bold">
-                    {{ item.eh_item_pai ? formatMoeda(calcularSubtotalPai(item)) : formatMoeda(calcularQtdEPercentual(item).qtd * item.valor_unitario_reajustado) }}
+                  <td class="text-right text-weight-bold nowrap cell-medicao-atual" :class="row.foiMedido ? 'text-primary' : ''">
+                    {{ formatMoeda(row.valorAtual) }}
+                  </td>
+
+                  <!-- Acumulado Total -->
+                  <td class="text-right nowrap sep-bloco">{{ row.raw.eh_item_pai ? '' : formatQtdLimpa(row.qtdAcumulada) }}</td>
+                  <td class="text-right nowrap">{{ formatPercentual(row.pctAcumulado) }}</td>
+                  <td class="text-right text-weight-bold nowrap">{{ formatMoeda(row.valorAcumulado) }}</td>
+
+                  <!-- Saldo a Medir -->
+                  <td
+                    class="text-right nowrap sep-bloco"
+                    :class="row.acimaContratado ? 'text-negative text-weight-bold' : (row.qtdSaldo > 0 ? 'text-positive' : '')"
+                  >
+                    {{ row.raw.eh_item_pai ? '' : formatQtdLimpa(row.qtdSaldo) }}
+                  </td>
+                  <td
+                    class="text-right nowrap"
+                    :class="row.acimaContratado ? 'text-negative text-weight-bold' : ''"
+                  >
+                    {{ formatPercentual(row.pctSaldo) }}
+                  </td>
+                  <td
+                    class="text-right nowrap"
+                    :class="row.acimaContratado ? 'text-negative text-weight-bold' : ''"
+                  >
+                    {{ formatMoeda(row.valorSaldo) }}
                   </td>
                 </tr>
               </tbody>
-            </table>
-          </div>
-        </q-card-section>
+              <tfoot>
+                <tr class="linha-total-geral text-weight-bold">
+                  <td colspan="6" class="text-right">TOTAL GERAL DA OBRA:</td>
+                  <td class="text-right nowrap">{{ formatMoeda(resumoGeral.valorTotalContratado) }}</td>
 
-        <!-- Rodapé Totalizador -->
-        <q-separator />
-        <q-card-section class="bg-grey-1 row items-center justify-between q-pa-md">
-          <div>
-            <div class="text-subtitle1 text-weight-bold text-grey-8">
-              Total Geral da Medição:
-            </div>
-            <div v-if="valorTotalObraReferencia > 0" class="text-caption text-grey-7">
-              Total da planilha selecionada: {{ formatMoeda(valorTotalObraReferencia) }}
-            </div>
-          </div>
-          <div class="text-right">
-            <div class="text-h5 text-weight-bold text-primary">
-              {{ formatMoeda(totalMedicaoCalculado) }}
-            </div>
-            <div v-if="valorTotalObraReferencia > 0" class="text-subtitle2 text-weight-bold text-secondary">
-              {{ formatPercentual(percentualDaObra) }} da planilha
-            </div>
+                  <td class="sep-bloco"></td>
+                  <td class="text-right nowrap">{{ formatPercentual(resumoGeral.pctAnterior) }}</td>
+                  <td class="text-right nowrap">{{ formatMoeda(resumoGeral.valorAnterior) }}</td>
+
+                  <td class="sep-bloco"></td>
+                  <td class="text-right nowrap text-amber-3">{{ formatPercentual(resumoGeral.pctAtual) }}</td>
+                  <td class="text-right nowrap text-amber-3">{{ formatMoeda(resumoGeral.valorAtual) }}</td>
+
+                  <td class="sep-bloco"></td>
+                  <td class="text-right nowrap">{{ formatPercentual(resumoGeral.pctAcumulado) }}</td>
+                  <td class="text-right nowrap">{{ formatMoeda(resumoGeral.valorAcumulado) }}</td>
+
+                  <td class="sep-bloco"></td>
+                  <td class="text-right nowrap">{{ formatPercentual(resumoGeral.pctSaldo) }}</td>
+                  <td class="text-right nowrap">{{ formatMoeda(resumoGeral.valorSaldo) }}</td>
+                </tr>
+              </tfoot>
+            </table>
           </div>
         </q-card-section>
       </q-card>
@@ -384,6 +524,9 @@ const documentosNovos = ref([])
 const loadingOrcamento = ref(false)
 const salvando = ref(false)
 
+const filtroBusca = ref('')
+const apenasComMedicao = ref(false)
+
 const tipoMedicao = ref(
   ['contrato', 'aditivo', 'reajuste'].includes(route.query.tipo) ? route.query.tipo : 'contrato'
 )
@@ -413,43 +556,55 @@ const medicoesElegiveisOptions = computed(() => {
   }))
 })
 
-function formatQtdLimpa(val) {
-  const num = Number(val)
-  if (!num || isNaN(num)) return '0'
-  return String(Number(num.toFixed(4)))
-}
-
-function calcularQtdEPercentual(item) {
-  if (!item) return { qtd: 0, percentual: 0, textoAbaixo: '' }
-  const valStr = String(item.quantidade_medir || '').replace('%', '').trim()
-  const qtdContratada = Number(item.quantidade_contratada) || 0
-
-  if (!valStr || valStr === '0') {
-    return { qtd: 0, percentual: 0, textoAbaixo: '' }
-  }
-
-  let str = valStr
+function parseNumeroDecimal(rawVal) {
+  const s0 = String(rawVal ?? '').replace('%', '').trim()
+  if (!s0) return 0
+  let str = s0
   if (str.includes(',') && str.includes('.')) {
     str = str.replace(/\./g, '').replace(',', '.')
   } else {
     str = str.replace(',', '.')
   }
+  const num = parseFloat(str)
+  return isNaN(num) || num < 0 ? 0 : num
+}
 
-  const perc = parseFloat(str) || 0
-  if (perc <= 0) {
-    return { qtd: 0, percentual: 0, textoAbaixo: '' }
-  }
+function formatInputNumber(num) {
+  if (!num || num <= 0) return ''
+  return String(Number(num.toFixed(4)))
+}
 
-  const qtdCalc = Number(((perc / 100) * qtdContratada).toFixed(4))
-  return {
-    qtd: qtdCalc,
-    percentual: perc,
-    textoAbaixo: `${formatQtdLimpa(qtdCalc)}${item.unidade ? ' ' + item.unidade : ''}`,
+function formatQtdLimpa(val) {
+  const num = Number(val)
+  if (!num || isNaN(num)) return '0'
+  return Number(num.toFixed(4)).toLocaleString('pt-BR', { maximumFractionDigits: 4 })
+}
+
+function onQtdInputChange(item, novoVal) {
+  item.qtd_input = novoVal
+  const qtd = Number(parseNumeroDecimal(novoVal).toFixed(4))
+  item.qtd_atual_num = qtd
+  const qtdContratada = Number(item.quantidade_contratada) || 0
+  if (qtd > 0 && qtdContratada > 0) {
+    const pct = Number(((qtd / qtdContratada) * 100).toFixed(4))
+    item.pct_input = String(pct)
+  } else {
+    item.pct_input = ''
   }
 }
 
-function isLinhaAlterada(item) {
-  return calcularQtdEPercentual(item).qtd > 0
+function onPctInputChange(item, novoVal) {
+  item.pct_input = novoVal
+  const pct = parseNumeroDecimal(novoVal)
+  const qtdContratada = Number(item.quantidade_contratada) || 0
+  if (pct > 0 && qtdContratada > 0) {
+    const qtd = Number(((pct / 100) * qtdContratada).toFixed(4))
+    item.qtd_atual_num = qtd
+    item.qtd_input = formatInputNumber(qtd)
+  } else {
+    item.qtd_atual_num = 0
+    item.qtd_input = ''
+  }
 }
 
 function getPaddingPorNivel(codigo) {
@@ -458,43 +613,158 @@ function getPaddingPorNivel(codigo) {
   return `${8 + dots * 10}px`
 }
 
-function calcularSubtotalPai(itemPai) {
-  if (!itemPai || !itemPai.codigo) return 0
-  const prefix = `${itemPai.codigo}.`
-  return itensPlanilha.value.reduce((acc, it) => {
-    if (!it.eh_item_pai && String(it.codigo).startsWith(prefix)) {
-      const qtd = calcularQtdEPercentual(it).qtd
-      const vunit = Number(it.valor_unitario_reajustado) || 0
-      return acc + (qtd * vunit)
+// Calcula toda a hierarquia (folhas + grupos na própria linha do título) em tempo real sem arredondar por item
+const linhasCalculadas = computed(() => {
+  const folhasMap = []
+  const tempRows = itensPlanilha.value.map(it => {
+    const nivel = (String(it.codigo || '').match(/\./g) || []).length
+    if (it.eh_item_pai) {
+      return { raw: it, nivel, isPai: true }
     }
-    return acc
-  }, 0)
-}
+    const F = Number(it.quantidade_contratada) || 0
+    const G = Number(it.valor_unitario_reajustado) || 0
+    const H = F * G
+
+    const I = Number(it.qtd_anterior) || 0
+    const J = F > 0 ? (I / F) * 100 : 0
+    const K = I * G
+
+    const L = Number(it.qtd_atual_num) || 0
+    const M = F > 0 ? (L / F) * 100 : 0
+    const N = L * G
+
+    const O = I + L
+    const P = F > 0 ? (O / F) * 100 : 0
+    const Q = O * G
+
+    const R = F - O
+    const S = F > 0 ? (R / F) * 100 : 0
+    const T = H - Q
+
+    const foiMedido = L > 0
+    const acimaContratado = (F > 0 && O > F + 1e-7) || (F === 0 && O > 0)
+
+    const folhaObj = {
+      raw: it,
+      nivel,
+      isPai: false,
+      qtdContratada: F,
+      valorUnitario: G,
+      valorTotalContratado: H,
+      qtdAnterior: I,
+      pctAnterior: J,
+      valorAnterior: K,
+      qtdAtual: L,
+      pctAtual: M,
+      valorAtual: N,
+      qtdAcumulada: O,
+      pctAcumulado: P,
+      valorAcumulado: Q,
+      qtdSaldo: R,
+      pctSaldo: S,
+      valorSaldo: T,
+      foiMedido,
+      acimaContratado,
+    }
+    folhasMap.push(folhaObj)
+    return folhaObj
+  })
+
+  return tempRows.map(row => {
+    if (!row.isPai) return row
+    const prefix = `${row.raw.codigo}.`
+    const desc = folhasMap.filter(f => String(f.raw.codigo).startsWith(prefix))
+    const H = desc.reduce((a, f) => a + f.valorTotalContratado, 0)
+    const K = desc.reduce((a, f) => a + f.valorAnterior, 0)
+    const N = desc.reduce((a, f) => a + f.valorAtual, 0)
+    const Q = desc.reduce((a, f) => a + f.valorAcumulado, 0)
+    const T = H - Q
+
+    return {
+      ...row,
+      qtdContratada: 0,
+      valorUnitario: 0,
+      valorTotalContratado: H,
+      qtdAnterior: 0,
+      pctAnterior: H > 0 ? (K / H) * 100 : 0,
+      valorAnterior: K,
+      qtdAtual: 0,
+      pctAtual: H > 0 ? (N / H) * 100 : 0,
+      valorAtual: N,
+      qtdAcumulada: 0,
+      pctAcumulado: H > 0 ? (Q / H) * 100 : 0,
+      valorAcumulado: Q,
+      qtdSaldo: 0,
+      pctSaldo: H > 0 ? (T / H) * 100 : 0,
+      valorSaldo: T,
+      foiMedido: N > 0,
+      acimaContratado: desc.some(f => f.acimaContratado),
+    }
+  })
+})
+
+const linhasCalculadasVisiveis = computed(() => {
+  let lista = linhasCalculadas.value
+  if (apenasComMedicao.value) {
+    lista = lista.filter(r => r.foiMedido)
+  }
+  const termo = (filtroBusca.value || '').trim().toLowerCase()
+  if (!termo) return lista
+
+  const folhasMatch = lista.filter(r =>
+    !r.isPai && (
+      String(r.raw.codigo || '').toLowerCase().includes(termo) ||
+      String(r.raw.codigo_composicao || '').toLowerCase().includes(termo) ||
+      String(r.raw.descricao || '').toLowerCase().includes(termo)
+    )
+  )
+  const ancestrais = new Set()
+  folhasMatch.forEach(f => {
+    const parts = String(f.raw.codigo || '').split('.')
+    for (let i = 1; i < parts.length; i++) {
+      ancestrais.add(parts.slice(0, i).join('.'))
+    }
+  })
+  return lista.filter(r =>
+    (r.isPai && (ancestrais.has(String(r.raw.codigo)) || String(r.raw.descricao || '').toLowerCase().includes(termo))) ||
+    (!r.isPai && folhasMatch.includes(r))
+  )
+})
+
+const resumoGeral = computed(() => {
+  const folhas = linhasCalculadas.value.filter(r => !r.isPai)
+  const H = folhas.reduce((a, f) => a + f.valorTotalContratado, 0)
+  const K = folhas.reduce((a, f) => a + f.valorAnterior, 0)
+  const N = folhas.reduce((a, f) => a + f.valorAtual, 0)
+  const Q = folhas.reduce((a, f) => a + f.valorAcumulado, 0)
+  const T = H - Q
+  return {
+    valorTotalContratado: H,
+    valorAnterior: K,
+    pctAnterior: H > 0 ? (K / H) * 100 : 0,
+    valorAtual: N,
+    pctAtual: H > 0 ? (N / H) * 100 : 0,
+    valorAcumulado: Q,
+    pctAcumulado: H > 0 ? (Q / H) * 100 : 0,
+    valorSaldo: T,
+    pctSaldo: H > 0 ? (T / H) * 100 : 0,
+    acimaContratadoCount: folhas.filter(f => f.acimaContratado).length,
+  }
+})
 
 const totalMedicaoCalculado = computed(() => {
   if (tipoMedicao.value === 'reajuste') {
     return Number(valorReajusteInput.value) || 0
   }
-  return itensPlanilha.value.reduce((acc, item) => {
-    if (item.eh_item_pai) return acc
-    const qtd = calcularQtdEPercentual(item).qtd
-    const vunit = Number(item.valor_unitario_reajustado) || 0
-    return acc + (qtd * vunit)
-  }, 0)
+  return resumoGeral.value.valorAtual
 })
 
 const valorTotalObraReferencia = computed(() => {
   if (tipoMedicao.value === 'reajuste') {
     return Number(demonstrativo.value?.reajuste_valor_previsto) || 0
   }
-  const folhas = itensPlanilha.value.filter(it => !it.eh_item_pai)
-  if (folhas.length > 0) {
-    const somaOrc = folhas.reduce((acc, it) => {
-      const qtd = Number(it.quantidade_contratada) || 0
-      const vunit = Number(it.valor_unitario_reajustado) || 0
-      return acc + (qtd * vunit)
-    }, 0)
-    if (somaOrc > 0) return somaOrc
+  if (resumoGeral.value.valorTotalContratado > 0) {
+    return resumoGeral.value.valorTotalContratado
   }
   return tipoMedicao.value === 'aditivo' ? 0 : (Number(obra.value?.valor_contrato) || 0)
 })
@@ -583,7 +853,7 @@ async function carregarDadosIniciais() {
     if (tipoMedicao.value !== 'reajuste') {
       await carregarOrcamentoResumo()
     }
-  } catch (err) {
+  } catch {
     $q.notify({ type: 'negative', message: 'Erro ao carregar dados iniciais da medição.' })
   } finally {
     loadingOrcamento.value = false
@@ -601,6 +871,7 @@ async function carregarOrcamentoResumo() {
   try {
     const params = { incluir_pais: true }
     if (orcamentoSelecionadoId.value) params.orcamento_id = orcamentoSelecionadoId.value
+    if (isEdicao.value && medicaoId.value) params.medicao_id = medicaoId.value
 
     const resResumo = await apiService.getOrcamentoResumo(obraId.value, params)
     const itens = Array.isArray(resResumo.data) ? resResumo.data : (resResumo.data?.itens || [])
@@ -614,19 +885,23 @@ async function carregarOrcamentoResumo() {
 
     itensPlanilha.value = itens.map(it => {
       const qtdContratada = Number(it.quantidade_contratada) || 0
-      const qtdJaAprovada = Number(it.total_medido_aprovado) || Number(it.quantidade_acumulada_medicoes) || 0
-      const saldo = it.saldo_quantidade !== undefined ? Number(it.saldo_quantidade) : Math.max(0, qtdContratada - qtdJaAprovada)
-      const qtdMedirVal = itensMedicaoMap[it.id]
-      let qtdMedir = ''
-      if (qtdMedirVal !== undefined && qtdMedirVal !== null && qtdMedirVal > 0 && qtdContratada > 0) {
-        const percExistente = Number(((qtdMedirVal / qtdContratada) * 100).toFixed(4))
-        qtdMedir = String(percExistente)
+      const qtdAnt = it.qtd_anterior !== undefined ? Number(it.qtd_anterior) : (Number(it.quantidade_acumulada_medicoes) || 0)
+      const qtdMedirVal = itensMedicaoMap[it.id] || 0
+      let qtdInput = ''
+      let pctInput = ''
+      if (qtdMedirVal > 0) {
+        qtdInput = formatInputNumber(qtdMedirVal)
+        if (qtdContratada > 0) {
+          pctInput = String(Number(((qtdMedirVal / qtdContratada) * 100).toFixed(4)))
+        }
       }
 
       return {
         ...it,
-        saldo_disponivel: saldo,
-        quantidade_medir: qtdMedir,
+        qtd_anterior: qtdAnt,
+        qtd_atual_num: qtdMedirVal > 0 ? Number(qtdMedirVal.toFixed(4)) : 0,
+        qtd_input: qtdInput,
+        pct_input: pctInput,
         valor_unitario_reajustado: Number(it.valor_unitario_reajustado) || Number(it.valor_unitario) || 0,
       }
     })
@@ -665,14 +940,14 @@ async function salvarMedicao(submeterAposSalvar = false) {
       return
     }
     const itensParaSalvar = itensPlanilha.value
-      .filter(it => !it.eh_item_pai && calcularQtdEPercentual(it).qtd > 0)
+      .filter(it => !it.eh_item_pai && Number(it.qtd_atual_num) > 0)
       .map(it => ({
         item_orcamento: it.id,
-        quantidade: calcularQtdEPercentual(it).qtd,
+        quantidade: Number(Number(it.qtd_atual_num).toFixed(4)),
       }))
 
     if (itensParaSalvar.length === 0) {
-      $q.notify({ type: 'warning', message: 'Informe a quantidade de pelo menos um item para registrar a medição.' })
+      $q.notify({ type: 'warning', message: 'Informe a quantidade ou percentual de pelo menos um item para registrar a medição.' })
       return
     }
     payload = {
@@ -741,25 +1016,66 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.tabela-orcamento {
+.tabela-boletim {
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: 12px;
 }
-.tabela-orcamento th,
-.tabela-orcamento td {
-  border: 1px solid #e0e0e0;
-  padding: 6px 8px;
+.tabela-boletim th,
+.tabela-boletim td {
+  border: 1px solid #d9e1ec;
+  padding: 5px 7px;
 }
-.linha-pai {
-  color: var(--q-primary, #21376b);
+.tabela-boletim thead th {
+  color: #ffffff;
+  font-weight: 700;
 }
-.linha-alterada,
+.th-base {
+  background-color: var(--q-primary);
+}
+.th-ant {
+  background-color: #364f78;
+}
+.th-atu {
+  background-color: #9c6500;
+}
+.th-acu {
+  background-color: var(--q-accent);
+}
+.th-sal {
+  background-color: var(--q-secondary);
+}
+.sep-bloco {
+  border-left: 2px solid #8a9bb2 !important;
+}
+.nowrap {
+  white-space: nowrap;
+}
+.cell-medicao-atual {
+  background-color: rgba(255, 193, 7, 0.10);
+}
+.input-compacto {
+  max-width: 98px;
+  margin: 0 auto;
+}
+.linha-grupo-n1 td {
+  background-color: #dbe7f5;
+  color: var(--q-primary);
+}
+.linha-grupo-sub td {
+  background-color: #edf2f7;
+  color: var(--q-dark);
+}
 .linha-alterada td {
   background-color: #fff9c4 !important;
-  transition: background-color 0.2s ease;
+  transition: background-color 0.15s ease;
 }
-.linha-alterada:hover,
-.linha-alterada:hover td {
-  background-color: #fff59d !important;
+.linha-acima td {
+  background-color: #fee2e2 !important;
+}
+.linha-total-geral td {
+  background-color: var(--q-primary);
+  color: #ffffff;
+  font-size: 13px;
+  padding: 8px 7px;
 }
 </style>

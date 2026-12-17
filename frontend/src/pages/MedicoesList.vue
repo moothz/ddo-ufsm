@@ -77,6 +77,22 @@
 
     <ObraTabNav :obra-id="obraId" active-tab="medicoes" :obra-data="obra" />
 
+    <!-- Abas: Boletins de Medição | Resumo de Quantidades Lado a Lado -->
+    <q-card class="card-rounded shadow-1 q-mb-md">
+      <q-tabs
+        v-model="abaMedicoes"
+        dense
+        align="left"
+        active-color="primary"
+        indicator-color="primary"
+        no-caps
+        @update:model-value="onAbaMedicoesChange"
+      >
+        <q-tab name="boletins" icon="receipt_long" label="Boletins de Medição" />
+        <q-tab name="resumo" icon="view_column" label="Resumo de Quantidades (Lado a Lado)" />
+      </q-tabs>
+    </q-card>
+
     <!-- Banner de Alerta de Medição Retornada (Empresa) -->
     <q-banner
       v-if="temMedicaoRetornada && authStore.isEmpresa"
@@ -92,6 +108,7 @@
       </div>
     </q-banner>
 
+    <template v-if="abaMedicoes === 'boletins'">
     <!-- Filtros e Busca -->
     <q-card class="card-rounded shadow-1 q-mb-lg">
       <q-card-section class="q-py-sm">
@@ -282,6 +299,119 @@
         </template>
       </q-table>
     </q-card>
+    </template>
+
+    <!-- Aba Resumo de Quantidades (Todas as Medições Lado a Lado) -->
+    <template v-else>
+      <q-card class="card-rounded shadow-1">
+        <q-card-section class="row items-center justify-between q-col-gutter-sm">
+          <div class="row items-center q-gutter-sm">
+            <q-icon name="view_column" color="primary" size="22px" />
+            <span class="text-subtitle1 text-weight-bold text-primary">
+              Resumo de Quantidades por Medição — {{ resumoQuantidades?.orcamento_titulo || 'Orçamento Original' }}
+            </span>
+          </div>
+          <div class="row items-center q-gutter-sm">
+            <q-select
+              v-if="orcamentosOptions.length > 1"
+              v-model="orcamentoResumoId"
+              :options="orcamentosOptions"
+              emit-value
+              map-options
+              dense
+              outlined
+              label="Planilha"
+              style="min-width: 200px;"
+              @update:model-value="carregarResumoQuantidades"
+            />
+            <q-input
+              v-model="buscaResumo"
+              dense
+              outlined
+              clearable
+              placeholder="Filtrar item..."
+              style="min-width: 200px;"
+            >
+              <template v-slot:prepend><q-icon name="search" size="18px" /></template>
+            </q-input>
+          </div>
+        </q-card-section>
+        <q-separator />
+
+        <q-card-section class="q-pa-none">
+          <div v-if="loadingResumo" class="text-center q-py-xl">
+            <q-spinner-dots size="48px" color="primary" />
+          </div>
+          <div v-else-if="!resumoQuantidades || !resumoQuantidades.itens?.length" class="text-center text-grey-6 q-py-xl">
+            Nenhum item orçamentário disponível nesta planilha.
+          </div>
+          <div v-else class="q-pa-sm overflow-auto">
+            <table class="tabela-resumo-qtd full-width">
+              <thead>
+                <tr>
+                  <th style="min-width: 58px;">Item</th>
+                  <th style="min-width: 72px;" class="text-center">Código</th>
+                  <th style="min-width: 250px;">Descrição</th>
+                  <th style="min-width: 48px;" class="text-center">Und.</th>
+                  <th style="min-width: 84px;" class="text-right">Quant. Contr.</th>
+                  <th
+                    v-for="mc in resumoQuantidades.medicoes"
+                    :key="mc.id"
+                    class="text-right cursor-pointer"
+                    style="min-width: 86px;"
+                    @click="router.push(getRotaDetalhe(mc))"
+                  >
+                    <div>{{ mc.label }}</div>
+                    <div class="text-weight-regular" style="font-size: 10px; opacity: 0.85;">{{ mc.status_display }}</div>
+                  </th>
+                  <th style="min-width: 90px;" class="text-right">Total Aprov.</th>
+                  <th style="min-width: 72px;" class="text-right">% Aprov.</th>
+                  <th style="min-width: 86px;" class="text-right">Saldo Qtd.</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="it in itensResumoFiltrados"
+                  :key="it.id"
+                  :class="{
+                    'linha-grupo': it.eh_item_pai,
+                    'linha-acima': !it.eh_item_pai && it.acima_contratado
+                  }"
+                >
+                  <td class="text-weight-bold nowrap">{{ it.codigo }}</td>
+                  <td class="text-center text-caption">{{ it.eh_item_pai ? '' : it.codigo_composicao }}</td>
+                  <td>
+                    {{ it.descricao }}
+                    <q-badge v-if="!it.eh_item_pai && it.acima_contratado" color="negative" dense class="q-ml-xs">
+                      Acima do contratado
+                    </q-badge>
+                  </td>
+                  <td class="text-center">{{ it.eh_item_pai ? '' : it.unidade }}</td>
+                  <td class="text-right nowrap">{{ it.eh_item_pai ? '' : formatQtd(it.quantidade_contratada) }}</td>
+                  <td
+                    v-for="mc in resumoQuantidades.medicoes"
+                    :key="mc.id"
+                    class="text-right nowrap"
+                    :class="(!it.eh_item_pai && (it.quantidades_por_medicao?.[String(mc.id)] || 0) > 0) ? 'text-primary text-weight-bold cell-medida' : 'text-grey-5'"
+                  >
+                    {{ it.eh_item_pai ? '' : formatQtd(it.quantidades_por_medicao?.[String(mc.id)] || 0) }}
+                  </td>
+                  <td class="text-right text-weight-bold nowrap">
+                    {{ it.eh_item_pai ? '' : formatQtd(it.total_medido_aprovado) }}
+                  </td>
+                  <td class="text-right nowrap">
+                    {{ it.eh_item_pai ? '' : formatPercentual(it.pct_acumulado) }}
+                  </td>
+                  <td class="text-right nowrap" :class="it.acima_contratado ? 'text-negative text-weight-bold' : ''">
+                    {{ it.eh_item_pai ? '' : formatQtd(it.saldo_quantidade) }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </q-card-section>
+      </q-card>
+    </template>
 
     <!-- Modal Seleção de Medições para Exportação em PDF -->
     <q-dialog v-model="modalExportarAberto">
@@ -406,6 +536,73 @@ const exportandoPdf = ref(false)
 const exportandoReajustePdf = ref(false)
 const filtroStatus = ref(null)
 const filtroTipo = ref(null)
+
+const abaMedicoes = ref('boletins')
+const orcamentosObra = ref([])
+const orcamentoResumoId = ref(null)
+const resumoQuantidades = ref(null)
+const loadingResumo = ref(false)
+const buscaResumo = ref('')
+
+const orcamentosOptions = computed(() =>
+  orcamentosObra.value.map(o => ({
+    label: o.titulo_exibicao || (o.tipo === 'aditivo' ? `Aditivo ${o.numero_aditivo}` : 'Orçamento Original'),
+    value: o.id,
+  }))
+)
+
+const itensResumoFiltrados = computed(() => {
+  const lista = resumoQuantidades.value?.itens || []
+  const termo = (buscaResumo.value || '').trim().toLowerCase()
+  if (!termo) return lista
+  return lista.filter(it =>
+    String(it.codigo || '').toLowerCase().includes(termo) ||
+    String(it.codigo_composicao || '').toLowerCase().includes(termo) ||
+    String(it.descricao || '').toLowerCase().includes(termo)
+  )
+})
+
+function formatQtd(val) {
+  const num = Number(val)
+  if (!num || isNaN(num)) return '0'
+  return Number(num.toFixed(4)).toLocaleString('pt-BR', { maximumFractionDigits: 4 })
+}
+
+async function onAbaMedicoesChange(novaAba) {
+  if (novaAba === 'resumo' && !resumoQuantidades.value) {
+    await carregarOrcamentosEResumo()
+  }
+}
+
+async function carregarOrcamentosEResumo() {
+  if (!obraId.value) return
+  try {
+    const resOrcs = await apiService.getOrcamentos(obraId.value)
+    orcamentosObra.value = Array.isArray(resOrcs.data) ? resOrcs.data : []
+    if (!orcamentoResumoId.value && orcamentosObra.value.length > 0) {
+      const orig = orcamentosObra.value.find(o => o.tipo === 'original') || orcamentosObra.value[0]
+      orcamentoResumoId.value = orig.id
+    }
+  } catch {
+    orcamentosObra.value = []
+  }
+  await carregarResumoQuantidades()
+}
+
+async function carregarResumoQuantidades() {
+  if (!obraId.value) return
+  loadingResumo.value = true
+  try {
+    const params = { obra: obraId.value }
+    if (orcamentoResumoId.value) params.orcamento_id = orcamentoResumoId.value
+    const res = await apiService.getResumoQuantidadesMedicoes(params)
+    resumoQuantidades.value = res.data
+  } catch {
+    resumoQuantidades.value = null
+  } finally {
+    loadingResumo.value = false
+  }
+}
 
 const novaMedicaoRoute = computed(() => {
   const tipo = filtroTipo.value || 'contrato'
@@ -626,3 +823,34 @@ onMounted(async () => {
   await carregarMedicoes()
 })
 </script>
+
+<style scoped>
+.tabela-resumo-qtd {
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.tabela-resumo-qtd th,
+.tabela-resumo-qtd td {
+  border: 1px solid #d9e1ec;
+  padding: 5px 7px;
+}
+.tabela-resumo-qtd thead th {
+  background-color: var(--q-primary);
+  color: #ffffff;
+  font-weight: 700;
+}
+.linha-grupo td {
+  background-color: #dbe7f5;
+  color: var(--q-primary);
+  font-weight: 700;
+}
+.linha-acima td {
+  background-color: #fee2e2 !important;
+}
+.cell-medida {
+  background-color: #fff9c4;
+}
+.nowrap {
+  white-space: nowrap;
+}
+</style>

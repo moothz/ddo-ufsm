@@ -30,12 +30,13 @@ class VistoriaViewSet(viewsets.ModelViewSet):
         queryset = Vistoria.objects.select_related(
             'obra',
             'engenheiro__usuario',
-            'medicao_vinculada'
         ).prefetch_related(
             'fotos',
             'pareceres__engenheiro__usuario',
             'pareceres__fotos',
-            'obra__engenheiros__usuario'
+            'obra__engenheiros__usuario',
+            'medicoes_vinculadas__orcamento',
+            'medicoes_vinculadas__itens__item_orcamento',
         ).all()
 
         # Isolamento por tipo de usuário
@@ -62,13 +63,12 @@ class VistoriaViewSet(viewsets.ModelViewSet):
         if status_param:
             queryset = queryset.filter(status=status_param)
 
-        # Filtro para vistorias disponíveis para vinculação em medição
+        # Filtro para vistorias disponíveis para vinculação em medição (1:N: concluídas permanecem disponíveis)
         disponivel_medicao = self.request.query_params.get('disponivel_medicao')
         if disponivel_medicao and disponivel_medicao.lower() in ['true', '1']:
             queryset = queryset.filter(
                 tipo=Vistoria.TIPO_PRE_MEDICAO,
                 status=Vistoria.STATUS_CONCLUIDA,
-                medicao_vinculada__isnull=True
             )
 
         # Filtro por período
@@ -91,6 +91,7 @@ class VistoriaViewSet(viewsets.ModelViewSet):
         obra = serializer.validated_data.get('obra')
         tipo = serializer.validated_data.get('tipo', Vistoria.TIPO_ORDINARIA)
         medicao_id = serializer.validated_data.pop('medicao_id', None)
+        medicoes_ids = serializer.validated_data.pop('medicoes_ids', None) or []
 
         if user.tipo == 'engenheiro' and hasattr(user, 'engenheiro'):
             if not obra.engenheiros.filter(id=user.engenheiro.id).exists():
@@ -108,13 +109,25 @@ class VistoriaViewSet(viewsets.ModelViewSet):
         if tipo == Vistoria.TIPO_PRE_MEDICAO and not obra.engenheiros.exists():
             raise ValidationError('A obra precisa ter ao menos um engenheiro fiscal vinculado para criar vistoria pré-medição.')
 
-        medicao_vinc = None
+        ids_para_vincular = []
         if medicao_id is not None:
+            ids_para_vincular.append(medicao_id)
+        for mid in medicoes_ids:
+            if mid is not None and mid not in ids_para_vincular:
+                ids_para_vincular.append(mid)
+
+        medicoes_vinc = []
+        if ids_para_vincular:
             if tipo != Vistoria.TIPO_PRE_MEDICAO:
                 raise ValidationError({'erro': 'Apenas vistorias do tipo Pré-Medição podem ser vinculadas a uma medição.'})
-            medicao_vinc = Medicao.objects.select_related('obra', 'vistoria_pre_medicao').filter(pk=medicao_id).first()
-            if not medicao_vinc:
-                raise ValidationError({'erro': 'A medição selecionada para vínculo não foi encontrada.'})
+            meds_map = {
+                m.id: m
+                for m in Medicao.objects.select_related('obra', 'vistoria_pre_medicao').filter(pk__in=ids_para_vincular)
+            }
+            for mid in ids_para_vincular:
+                if mid not in meds_map:
+                    raise ValidationError({'erro': f'A medição #{mid} selecionada para vínculo não foi encontrada.'})
+                medicoes_vinc.append(meds_map[mid])
 
         with transaction.atomic():
             vistoria = serializer.save(engenheiro=engenheiro)
@@ -129,13 +142,14 @@ class VistoriaViewSet(viewsets.ModelViewSet):
                 )
                 vistoria.atualizar_status_conclusao()
 
-            if medicao_vinc is not None:
-                vincular_vistoria_medicao(medicao_vinc, vistoria, user)
+            for med_vinc in medicoes_vinc:
+                vincular_vistoria_medicao(med_vinc, vistoria, user)
 
         # Notificações após persistência
         if tipo == Vistoria.TIPO_PRE_MEDICAO:
             fiscais_pendentes = vistoria.obra.engenheiros.exclude(id=engenheiro.id).select_related('usuario')
-            ref_medicao = f" referente à Medição #{medicao_vinc.numero}" if medicao_vinc else ""
+            nums_label = ', '.join(f"#{m.numero}" for m in medicoes_vinc)
+            ref_medicao = f" referente à(s) Medição(ões) {nums_label}" if medicoes_vinc else ""
             for f in fiscais_pendentes:
                 if f.usuario:
                     criar_notificacao(
@@ -151,13 +165,13 @@ class VistoriaViewSet(viewsets.ModelViewSet):
 
             if vistoria.status == Vistoria.STATUS_CONCLUIDA and obra.empresa and obra.empresa.usuario:
                 msg_empresa = (
-                    f"A vistoria pré-medição #{vistoria.id} para a Medição #{medicao_vinc.numero} foi concluída pela fiscalização."
-                    if medicao_vinc
+                    f"A vistoria pré-medição #{vistoria.id} para a(s) Medição(ões) {nums_label} foi concluída pela fiscalização."
+                    if medicoes_vinc
                     else f"Uma nova vistoria pré-medição (#{vistoria.id}) foi concluída pela fiscalização na obra {obra.id_obra}."
                 )
                 link_empresa = (
-                    f"/empresa/obras/{obra.id}/medicoes/{medicao_vinc.id}"
-                    if medicao_vinc
+                    f"/empresa/obras/{obra.id}/medicoes/{medicoes_vinc[0].id}"
+                    if medicoes_vinc
                     else f"/empresa/obras/{obra.id}/vistorias"
                 )
                 criar_notificacao(
@@ -182,9 +196,8 @@ class VistoriaViewSet(viewsets.ModelViewSet):
         user = self.request.user
         vistoria = self.get_object()
 
-        # Se estiver vinculada a uma medição aprovada (imutável), proíbe alteração
-        med_vinc = getattr(vistoria, 'medicao_vinculada', None)
-        if med_vinc and med_vinc.status == Medicao.STATUS_APROVADA:
+        # Se estiver vinculada a pelo menos uma medição aprovada (imutável), proíbe alteração
+        if vistoria.medicoes_vinculadas.filter(status=Medicao.STATUS_APROVADA).exists():
             raise PermissionDenied('Esta vistoria está vinculada a uma medição aprovada e não pode ser editada.')
 
         if user.tipo == 'engenheiro' and hasattr(user, 'engenheiro'):
@@ -200,8 +213,8 @@ class VistoriaViewSet(viewsets.ModelViewSet):
     def perform_destroy(self, instance):
         user = self.request.user
 
-        if getattr(instance, 'medicao_vinculada', None) is not None:
-            raise PermissionDenied('Esta vistoria está vinculada a uma medição e não pode ser excluída.')
+        if instance.medicoes_vinculadas.exists():
+            raise PermissionDenied('Esta vistoria está vinculada a uma ou mais medições e não pode ser excluída.')
 
         if user.tipo == 'engenheiro' and hasattr(user, 'engenheiro'):
             if instance.engenheiro_id != user.engenheiro.id and not instance.obra.engenheiros.filter(id=user.engenheiro.id).exists():
@@ -327,8 +340,7 @@ class VistoriaViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        med_vinc = getattr(vistoria, 'medicao_vinculada', None)
-        if med_vinc and med_vinc.status == Medicao.STATUS_APROVADA:
+        if vistoria.medicoes_vinculadas.filter(status=Medicao.STATUS_APROVADA).exists():
             return Response(
                 {'erro': 'Esta vistoria pré-medição está vinculada a uma medição já aprovada e não pode mais ser modificada.'},
                 status=status.HTTP_400_BAD_REQUEST
@@ -368,23 +380,26 @@ class VistoriaViewSet(viewsets.ModelViewSet):
 
         # Notifica fiscais e empresa quando todos os pareceres são concluídos
         if novo_status == Vistoria.STATUS_CONCLUIDA:
-            if med_vinc:
+            medicoes_vinc = list(vistoria.medicoes_vinculadas.all().order_by('numero', 'id'))
+            if medicoes_vinc:
+                nums_label = ', '.join(f"#{m.numero}" for m in medicoes_vinc)
+                primeira_med = medicoes_vinc[0]
                 for eng in vistoria.obra.engenheiros.select_related('usuario').all():
                     if eng.usuario and eng.id != engenheiro.id:
                         criar_notificacao(
                             destinatario=eng.usuario,
                             tipo='nova_vistoria',
-                            titulo=f"Vistoria Pré-Medição Concluída - Medição #{med_vinc.numero}",
-                            mensagem=f"Todos os pareceres da Vistoria #{vistoria.id} foram concluídos. A Medição #{med_vinc.numero} está pronta para aprovação.",
-                            link=f"/engenheiro/obras/{vistoria.obra_id}/medicoes/{med_vinc.id}"
+                            titulo=f"Vistoria Pré-Medição Concluída - Medição {nums_label}",
+                            mensagem=f"Todos os pareceres da Vistoria #{vistoria.id} foram concluídos. A(s) Medição(ões) {nums_label} está(ão) pronta(s) para aprovação.",
+                            link=f"/engenheiro/obras/{vistoria.obra_id}/medicoes/{primeira_med.id}"
                         )
                 if vistoria.obra.empresa and vistoria.obra.empresa.usuario:
                     criar_notificacao(
                         destinatario=vistoria.obra.empresa.usuario,
                         tipo='nova_vistoria',
                         titulo=f"Vistoria Pré-Medição Concluída - Obra {vistoria.obra.id_obra}",
-                        mensagem=f"Todos os fiscais concluíram seus pareceres na vistoria pré-medição da Medição #{med_vinc.numero}.",
-                        link=f"/empresa/obras/{vistoria.obra_id}/medicoes/{med_vinc.id}"
+                        mensagem=f"Todos os fiscais concluíram seus pareceres na vistoria pré-medição referente à(s) Medição(ões) {nums_label}.",
+                        link=f"/empresa/obras/{vistoria.obra_id}/medicoes/{primeira_med.id}"
                     )
             elif vistoria.obra.empresa and vistoria.obra.empresa.usuario:
                 criar_notificacao(
@@ -395,6 +410,8 @@ class VistoriaViewSet(viewsets.ModelViewSet):
                     link=f"/empresa/obras/{vistoria.obra_id}/vistorias"
                 )
 
+        if hasattr(vistoria, '_cached_medicoes_vinc'):
+            delattr(vistoria, '_cached_medicoes_vinc')
         serializer = self.get_serializer(vistoria)
         return Response({
             'mensagem': 'Parecer registrado com sucesso!',
@@ -403,28 +420,65 @@ class VistoriaViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['post'], url_path='vincular-medicao')
     def vincular_medicao(self, request, pk=None):
-        """Engenheiro fiscal vinculado ou PROINFRA vincula ou desvincula uma Medição a esta vistoria pré-medição."""
+        """
+        Engenheiro fiscal vinculado ou PROINFRA vincula (1 ou mais medições) ou desvincula
+        uma Medição desta vistoria pré-medição.
+        """
         vistoria = self.get_object()
         medicao_id = request.data.get('medicao_id')
+        medicoes_ids = request.data.get('medicoes_ids')
+        desvincular_raw = request.data.get('desvincular', False)
+        desvincular = (
+            desvincular_raw.lower() in ['true', '1', 't', 'yes']
+            if isinstance(desvincular_raw, str)
+            else bool(desvincular_raw)
+        )
 
-        if medicao_id in (None, ''):
-            med_atual = getattr(vistoria, 'medicao_vinculada', None)
-            if med_atual is not None:
-                vincular_vistoria_medicao(med_atual, None, request.user)
-                mensagem = f'Vínculo com a Medição #{med_atual.numero} removido com sucesso.'
-            else:
-                validar_usuario_fiscal_obra(request.user, vistoria.obra)
-                mensagem = 'Nenhuma medição estava vinculada a esta vistoria.'
-        else:
+        if desvincular and medicao_id not in (None, ''):
             try:
                 medicao_pk = int(medicao_id)
             except (ValueError, TypeError):
                 return Response({'erro': 'Identificador de medição inválido.'}, status=status.HTTP_400_BAD_REQUEST)
             medicao = get_object_or_404(Medicao, pk=medicao_pk)
-            vincular_vistoria_medicao(medicao, vistoria, request.user)
-            mensagem = f'Vistoria #{vistoria.id} vinculada à Medição #{medicao.numero} com sucesso!'
+            if medicao.vistoria_pre_medicao_id != vistoria.id:
+                return Response({'erro': 'Esta medição não está vinculada a esta vistoria.'}, status=status.HTTP_400_BAD_REQUEST)
+            vincular_vistoria_medicao(medicao, None, request.user)
+            mensagem = f'Vínculo com a Medição #{medicao.numero} removido com sucesso.'
+        elif medicao_id in (None, '') and not medicoes_ids:
+            meds_atuais = list(vistoria.medicoes_vinculadas.all())
+            if meds_atuais:
+                for med_atual in meds_atuais:
+                    vincular_vistoria_medicao(med_atual, None, request.user)
+                nums = ', '.join(f"#{m.numero}" for m in meds_atuais)
+                mensagem = f'Vínculo com a(s) Medição(ões) {nums} removido com sucesso.'
+            else:
+                validar_usuario_fiscal_obra(request.user, vistoria.obra)
+                mensagem = 'Nenhuma medição estava vinculada a esta vistoria.'
+        else:
+            ids_alvo = []
+            if isinstance(medicoes_ids, list) and medicoes_ids:
+                ids_alvo.extend(medicoes_ids)
+            if medicao_id not in (None, '') and medicao_id not in ids_alvo:
+                ids_alvo.append(medicao_id)
+
+            medicoes_obj = []
+            for raw_id in ids_alvo:
+                try:
+                    medicao_pk = int(raw_id)
+                except (ValueError, TypeError):
+                    return Response({'erro': 'Identificador de medição inválido.'}, status=status.HTTP_400_BAD_REQUEST)
+                medicoes_obj.append(get_object_or_404(Medicao, pk=medicao_pk))
+
+            with transaction.atomic():
+                for med in medicoes_obj:
+                    vincular_vistoria_medicao(med, vistoria, request.user)
+
+            nums = ', '.join(f"#{m.numero}" for m in medicoes_obj)
+            mensagem = f'Vistoria #{vistoria.id} vinculada à(s) Medição(ões) {nums} com sucesso!'
 
         vistoria.refresh_from_db()
+        if hasattr(vistoria, '_cached_medicoes_vinc'):
+            delattr(vistoria, '_cached_medicoes_vinc')
         serializer = self.get_serializer(vistoria)
         return Response({
             'mensagem': mensagem,
