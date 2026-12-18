@@ -164,6 +164,50 @@
       </q-card-section>
     </q-card>
 
+    <!-- Seleção Rápida de Medições (clique para abrir direto) -->
+    <q-card v-if="medicoesOrdenadas.length > 0" class="card-rounded shadow-1 q-mb-md">
+      <q-card-section class="q-py-sm q-px-md">
+        <div class="row items-center q-gutter-xs">
+          <div class="row items-center q-gutter-xs q-mr-sm">
+            <q-icon name="receipt_long" color="primary" size="18px" />
+            <span class="text-caption text-weight-bold text-primary">Abrir medição:</span>
+          </div>
+          <q-btn
+            v-for="m in medicoesOrdenadas"
+            :key="m.id"
+            outline
+            dense
+            no-caps
+            size="sm"
+            color="primary"
+            :to="getRotaDetalhe(m)"
+            class="q-px-sm medicao-quick-btn"
+          >
+            <span
+              class="status-dot q-mr-xs"
+              :class="`bg-${getStatusColor(m.status)}`"
+            />
+            <span class="text-weight-bold">Medição {{ m.numero }}</span>
+            <span v-if="getTipoSufixo(m)" class="q-ml-xs text-caption" style="opacity: 0.85;">
+              ({{ getTipoSufixo(m) }})
+            </span>
+            <q-tooltip>
+              <div class="text-weight-bold">
+                Medição #{{ String(m.numero).padStart(2, '0') }} — {{ getTipoLabel(m) }}
+              </div>
+              <div>
+                Status: {{ m.status_display || m.status }} | Valor: {{ formatMoeda(m.valor_total) }}
+              </div>
+              <div v-if="m.data_inicio && m.data_fim">
+                Período: {{ formatData(m.data_inicio) }} a {{ formatData(m.data_fim) }}
+              </div>
+              <div class="text-italic q-mt-xs">Clique para abrir esta medição</div>
+            </q-tooltip>
+          </q-btn>
+        </div>
+      </q-card-section>
+    </q-card>
+
     <!-- Tabela de Medições -->
     <q-card class="card-rounded shadow-1">
       <q-table
@@ -627,6 +671,24 @@ const temMedicaoRetornada = computed(() => {
   return medicoes.value.some(m => m.flag_retorno || m.status === 'retornada')
 })
 
+const TIPO_ORDER = { contrato: 0, aditivo: 1, reajuste: 2 }
+
+const medicoesOrdenadas = computed(() => {
+  return [...medicoes.value].sort((a, b) => {
+    const numDiff = (Number(a.numero) || 0) - (Number(b.numero) || 0)
+    if (numDiff !== 0) return numDiff
+    const tipoDiff = (TIPO_ORDER[a.tipo_medicao] ?? 9) - (TIPO_ORDER[b.tipo_medicao] ?? 9)
+    if (tipoDiff !== 0) return tipoDiff
+    return (Number(a.id) || 0) - (Number(b.id) || 0)
+  })
+})
+
+function getTipoSufixo(row) {
+  if (row.tipo_medicao === 'reajuste') return 'Reajuste'
+  if (row.tipo_medicao === 'aditivo') return `Aditivo ${row.orcamento_numero_aditivo || ''}`.trim()
+  return ''
+}
+
 function abrirModalExportar() {
   medicoesSelecionadasIds.value = medicoes.value.map(m => m.id)
   modalExportarAberto.value = true
@@ -852,5 +914,14 @@ onMounted(async () => {
 }
 .nowrap {
   white-space: nowrap;
+}
+.medicao-quick-btn {
+  border-radius: 6px;
+}
+.status-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
 }
 </style>
