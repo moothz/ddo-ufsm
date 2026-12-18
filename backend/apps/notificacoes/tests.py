@@ -1,5 +1,6 @@
 import io
 from PIL import Image
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -99,7 +100,7 @@ class NotificacoesMultiEmailTests(APITestCase):
         self.assertEqual(res_pub.status_code, status.HTTP_200_OK)
         self.assertIn('instituicao_nome', res_pub.data)
         self.assertIn('cor_primaria', res_pub.data)
-        self.assertEqual(res_pub.data['sistema_nome'], 'Controle de Obras')
+        self.assertEqual(res_pub.data['sistema_nome'], getattr(settings, 'SISTEMA_NOME', 'Controle de Obras'))
 
         # Admin atualiza identidade + logo via multipart
         buf = io.BytesIO()
